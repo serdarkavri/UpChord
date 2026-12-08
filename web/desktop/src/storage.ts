@@ -80,7 +80,7 @@ export class FileStorage {
       try {
         listener(changes, 'local');
       } catch (error) {
-        console.error('BitChord: storage listener', error);
+        console.error('UpChord: storage listener', error);
       }
     }
   }

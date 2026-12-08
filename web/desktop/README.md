@@ -1,4 +1,4 @@
-# BitChord Desktop
+# UpChord Desktop
 
 The web player (`web/app`) as an app for Windows, macOS and Linux, built with Electron. It needs no browser extension: the main process does the extension's work itself.
 
@@ -58,5 +58,5 @@ The icon is `build/icon.png`, rendered from `web/app/public/favicon.svg` by `cor
 None of the builds is code-signed yet.
 
 - **Windows**: SmartScreen warns on first run. Choose *More info*, then *Run anyway*.
-- **macOS**: Gatekeeper blocks the first launch. Right-click the app, choose *Open*, or run `xattr -cr /Applications/BitChord.app`. A Developer ID and notarization would remove this.
+- **macOS**: Gatekeeper blocks the first launch. Right-click the app, choose *Open*, or run `xattr -cr /Applications/UpChord.app`. A Developer ID and notarization would remove this.
 - **Linux**: on distributions that restrict unprivileged user namespaces (Ubuntu 24.04 and later), the AppImage may refuse to start. In that case, use the .deb, or start the AppImage with `--no-sandbox`.

@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BitChord"
+rootProject.name = "UpChord"
 include(":shared")
 include(":sharedUi")
 

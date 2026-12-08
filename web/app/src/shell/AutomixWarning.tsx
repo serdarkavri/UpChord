@@ -23,7 +23,7 @@ export function useTurnOnAutomix(): { turnOn: () => void; dialog: ReactNode } {
       <>
         <p>
           Automix listens to each new song with on-device models to find its beats, key and vocals. While it does, for about a
-          minute each time a new song comes up, BitChord can use up to around 1 GB of memory.
+          minute each time a new song comes up, UpChord can use up to around 1 GB of memory.
         </p>
         <p>The rest of the time it uses no more than usual. On a computer with little memory free, other apps may slow down meanwhile.</p>
       </>

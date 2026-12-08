@@ -1,8 +1,8 @@
-# BitChord desktop: Windows (NSIS installer), macOS (DMG, Apple silicon and
+# UpChord desktop: Windows (NSIS installer), macOS (DMG, Apple silicon and
 # Intel) and Linux (AppImage and .deb). Built in CI by
 # .github/workflows/desktop.yml, one runner per OS.
-appId: in.bitchord.desktop
-productName: BitChord
+appId: in.upchord.desktop
+productName: UpChord
 copyright: Copyright © Kushagra Singh
 directories:
   output: release
@@ -41,8 +41,8 @@ mac:
   gatekeeperAssess: false
 
 linux:
-  # The package name (@bitchord/desktop) can't name a file; Linux programs are lowercase.
-  executableName: bitchord
+  # The package name (@upchord/desktop) can't name a file; Linux programs are lowercase.
+  executableName: upchord
   category: AudioVideo;Audio;Player
   maintainer: Kushagra Singh
   synopsis: Music player for YouTube Music

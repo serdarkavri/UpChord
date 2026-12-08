@@ -59,7 +59,7 @@ export interface AddonManifest {
   /** `allowDownloads`; the desktop app has no downloads, but it is kept with the source. */
   downloadsAllowed: boolean;
   /** `bitchordAuth`: every request has to carry addon auth's token and proof. */
-  requiresBitChordAuth: boolean;
+  requiresUpChordAuth: boolean;
 }
 
 export const QUALITY_KEY = 'quality';
@@ -83,7 +83,7 @@ export function parseManifest(raw: unknown): AddonManifest {
     resources: strList(o.resources),
     settings,
     downloadsAllowed: asFlag(o.allowDownloads) ?? true,
-    requiresBitChordAuth: asFlag(o.bitchordAuth) ?? false,
+    requiresUpChordAuth: asFlag(o.bitchordAuth) ?? false,
   };
 }
 

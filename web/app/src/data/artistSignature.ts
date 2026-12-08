@@ -7,7 +7,7 @@ import { lyricsGet } from '@/lyrics/http';
 import { normalized } from './apple/artistPage';
 
 export const MAX_SIGNATURE_API_URL_LENGTH = 500;
-const USER_AGENT = 'BitChord/1.10.0 (Desktop; +https://github.com/kushagrasinghx/BitChord)';
+const USER_AGENT = 'UpChord/1.10.0 (Desktop; +https://github.com/serdarkavri/UpChord)';
 const PAPER_LUMINANCE = 0.92;
 const SCAN_WHITE_FRACTION = 0.55;
 

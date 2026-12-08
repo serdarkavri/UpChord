@@ -5,7 +5,7 @@ import {
   isBridgeRequest,
   type BridgeEvent,
   type BridgeEventMessage,
-} from '@bitchord/shared/bridge';
+} from '@upchord/shared/bridge';
 
 /**
  * The desktop app's half of the bridge's relay transport, the one the

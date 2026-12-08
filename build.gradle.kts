@@ -41,8 +41,16 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bitchordVersionCode"] = 43
-extra["bitchordVersionName"] = "1.10.1"
+/*
+ * CI overrides both from the command line so every push to main produces a
+ * release with a unique, increasing version:
+ *
+ *   ./gradlew assembleProdRelease -PupchordVersionCode=44 -PupchordVersionName=2.0.0-build.1
+ *
+ * Local builds keep the defaults below.
+ */
+extra["upchordVersionCode"] = providers.gradleProperty("upchordVersionCode").orNull?.toIntOrNull() ?: 44
+extra["upchordVersionName"] = providers.gradleProperty("upchordVersionName").orNull ?: "2.0.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
@@ -63,7 +71,7 @@ extra["bitchordVersionName"] = "1.10.1"
  * the phone compares the watch's installed APK with the one it carries, so a
  * beta watch app shows "Update available" as soon as the phone has the release.
  */
-extra["bitchordBetaSuffix"] = ""
+extra["upchordBetaSuffix"] = ""
 
 plugins {
     id("com.android.application") version "8.10.1" apply false

@@ -177,7 +177,7 @@ describe('navigationMemory', () => {
     expect(getLocationText()).toBe('/settings');
 
     // Exit Settings via Home link -> restores Home at y = 1180.
-    clickLink('a[href="/home"]:not([aria-label="BitChord, Home"])');
+    clickLink('a[href="/home"]:not([aria-label="UpChord, Home"])');
     expect(getLocationText()).toBe('/home');
     expect(host.querySelector<HTMLElement>('#scrollable-page')!.scrollTop).toBe(1180);
 

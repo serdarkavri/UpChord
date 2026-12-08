@@ -1,0 +1,54 @@
+# Changelog
+
+Notable changes to UpChord. The GitHub Releases page carries the same notes for
+each published APK.
+
+## 2.0.0
+
+First release under the UpChord name.
+
+### Renamed
+
+- Product name is UpChord everywhere it is shown: app label, notification
+  titles, widget labels, settings copy, TV and Wear OS labels, README, desktop
+  product name, web package names.
+- Android application id is `com.serdarkavri.upchord` (dev flavor
+  `com.serdarkavri.upchord.dev`, TV `com.serdarkavri.upchord.tv`). Kotlin
+  packages, JNI symbol names, ProGuard rules and the Wear OS protocol package
+  moved with it.
+- Gradle root project is `UpChord`; version properties are
+  `upchordVersionCode`, `upchordVersionName` and `upchordBetaSuffix`.
+- Web workspace packages are `@upchord/*`; the Electron app id is
+  `in.upchord.desktop`.
+- Backup files are written with the `upchord` app tag and named
+  `upchord-backup-<date>.json`. Backups written before the rename (`bitchord`
+  tag) still import.
+
+### Added
+
+- **Backup schema 2.** A backup now carries account playlists, Local Music
+  folder playlists and the current queue, in addition to settings and listening
+  history. Rows are copied whole so order and local-file URIs survive. A schema
+  1 file still imports and leaves the library on the device untouched.
+- **CI release pipeline.** Every push to `main` builds a signed prod APK and
+  publishes it, with generated release notes, to GitHub Releases. The version
+  code increases with the workflow run number.
+- `LocalPlaylistStore.replaceAll` and `OfflinePlaylists.replaceAll` for restore.
+- `BackupSongTest` covering the playlist and queue row round trip.
+
+### Kept deliberately
+
+- C++ namespaces `bitchord::*` and the native copyright headers, which record
+  upstream attribution and are not user-visible.
+- Internal preference file names (`bitchord_settings`, `bitchord_last_played`,
+  and so on). Renaming them would silently drop every existing user's settings.
+- Hostnames `bitchord.in`, `bitchord-8bw.pages.dev` and the party server
+  deployment, which are live infrastructure.
+- The Automix model download URL, which still points at the upstream release
+  that hosts the ONNX models.
+
+### Upgrade notes
+
+The application id changed, so this installs as a new app. Android does not
+migrate data between different application ids. Export a backup from the old
+build first, then import it in UpChord.

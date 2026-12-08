@@ -27,9 +27,9 @@ jobs:
         echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
         echo "ADDON_AUTH_SERVER=${{ secrets.ADDON_AUTH_SERVER }}" >> local.properties
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
+        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > upchord-release.p12
         {
-          echo "storeFile=bitchord-release.jks"
+          echo "storeFile=upchord-release.p12"
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
           echo "keyAlias=${{ secrets.KEY_ALIAS }}"
           echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
@@ -44,7 +44,7 @@ jobs:
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-prod-release-signed
+        name: upchord-prod-release-signed
         path: app/build/outputs/apk/prod/release/*.apk
 
     # Built by the same assembleProdRelease, with the same key. The watch app
@@ -53,7 +53,7 @@ jobs:
     - name: Upload Wear OS APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-wear-prod-release-signed
+        name: upchord-wear-prod-release-signed
         path: wearos/build/outputs/apk/prod/release/*.apk
 
     # The same assembleProdRelease builds the TV app too, with the same key, so
@@ -61,6 +61,6 @@ jobs:
     - name: Upload Android TV APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-tv-prod-release-signed
+        name: upchord-tv-prod-release-signed
         path: tv/build/outputs/apk/prod/release/*.apk
         if-no-files-found: error

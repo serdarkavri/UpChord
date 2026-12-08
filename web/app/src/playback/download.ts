@@ -12,7 +12,7 @@ import { toast } from '@/state/toast';
 
 /**
  * Saving a song for offline (the phone's Download row). On the desktop app the
- * file goes to Music/BitChord/downloads; in a browser, to its own downloads.
+ * file goes to Music/UpChord/downloads; in a browser, to its own downloads.
  *
  * Quality, as on the phone's Downloads settings:
  *  - Lossless: an addon's lossless file, else YouTube's best.

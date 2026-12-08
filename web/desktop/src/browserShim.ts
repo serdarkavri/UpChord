@@ -113,7 +113,7 @@ const shim = {
   runtime: {
     id: 'bitchord-desktop',
     getURL: (path: string) => `${EXTENSION_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`,
-    getManifest: () => ({ version: __BRIDGE_VERSION__, manifest_version: 3, name: 'BitChord' }),
+    getManifest: () => ({ version: __BRIDGE_VERSION__, manifest_version: 3, name: 'UpChord' }),
     getPlatformInfo: async () => ({ os: osName(), arch: process.arch === 'arm64' ? 'arm64' : 'x86-64' }),
   },
   cookies: {

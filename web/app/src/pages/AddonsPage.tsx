@@ -48,7 +48,7 @@ export default function AddonsPage() {
     return (
       <div className={settingsUi.centered}>
         <PageHeader title="Addons" back fallback="/settings" />
-        <p className={`${settingsUi.footer} mt-5`}>Addons are available in the BitChord desktop app and the Android app.</p>
+        <p className={`${settingsUi.footer} mt-5`}>Addons are available in the UpChord desktop app and the Android app.</p>
       </div>
     );
   }
@@ -99,7 +99,7 @@ export default function AddonsPage() {
           <AddAddon />
         </section>
         <p className={settingsUi.footer}>
-          An addon is a server you host or were given a link to. BitChord asks it for songs over plain HTTP; no code is downloaded or run.
+          An addon is a server you host or were given a link to. UpChord asks it for songs over plain HTTP; no code is downloaded or run.
           Addons are asked in this order, before YouTube Music.
         </p>
       </div>
@@ -145,7 +145,7 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
               Outdated addon
             </button>
           )}
-          {source.bitchordAuth === true && <span className={settingsUi.rowDetail}>Asks for BitChord verification</span>}
+          {source.bitchordAuth === true && <span className={settingsUi.rowDetail}>Asks for UpChord verification</span>}
         </div>
       </div>
       <div className="flex flex-none items-center gap-1.5">
@@ -184,12 +184,12 @@ function AddonRow({ source, first, last }: { source: AddonConfig; first: boolean
           }}
           onCancel={() => setConfirming(false)}
         >
-          BitChord stops asking it for songs. You can add it again with its URL.
+          UpChord stops asking it for songs. You can add it again with its URL.
         </ConfirmDialog>
       )}
       {explainOutdated && (
         <ConfirmDialog title="Outdated addon" confirmLabel="OK" onConfirm={() => setExplainOutdated(false)} onCancel={() => setExplainOutdated(false)}>
-          This addon is out of date. It still works, but ask its developer to update it by following the latest BitChord addon docs.
+          This addon is out of date. It still works, but ask its developer to update it by following the latest UpChord addon docs.
         </ConfirmDialog>
       )}
     </div>
@@ -209,7 +209,7 @@ function AddAddon() {
         </span>
         <span className={settingsUi.rowText}>
           <span className="text-key">Add an Addon</span>
-          <span className={settingsUi.rowDetail}>Point BitChord at an addon server you host or were given a link to</span>
+          <span className={settingsUi.rowDetail}>Point UpChord at an addon server you host or were given a link to</span>
         </span>
       </button>
       {open && <AddAddonDialog onClose={() => setOpen(false)} />}
@@ -237,7 +237,7 @@ function AddAddonDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog
       title="Add an Addon"
-      description="Paste the addon’s URL, either its root or its manifest.json. BitChord reads what it can search and stream, then asks it for tracks over plain HTTP."
+      description="Paste the addon’s URL, either its root or its manifest.json. UpChord reads what it can search and stream, then asks it for tracks over plain HTTP."
       onClose={onClose}
       onSubmit={submit}
       actions={

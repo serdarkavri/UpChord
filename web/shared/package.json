@@ -1,5 +1,5 @@
 {
-  "name": "@bitchord/shared",
+  "name": "@upchord/shared",
   "private": true,
   "type": "module",
   "exports": {

@@ -2,12 +2,12 @@
 set -euo pipefail
 
 ADB="${ADB:-adb}"
-APP="${APP:-com.dev.bitchord}"
-RECEIVER="$APP/com.music.bitchord.download.DownloadTestReceiver"
-ACTIVITY="$APP/com.music.bitchord.MainActivity"
-SEED="com.music.bitchord.debug.SEED_DOWNLOAD_DEATH_TEST"
-VERIFY="com.music.bitchord.debug.VERIFY_DOWNLOAD_DEATH_TEST"
-CLEAN="com.music.bitchord.debug.CLEAN_DOWNLOAD_DEATH_TEST"
+APP="${APP:-com.serdarkavri.upchord.dev}"
+RECEIVER="$APP/com.serdarkavri.upchord.download.DownloadTestReceiver"
+ACTIVITY="$APP/com.serdarkavri.upchord.MainActivity"
+SEED="com.serdarkavri.upchord.debug.SEED_DOWNLOAD_DEATH_TEST"
+VERIFY="com.serdarkavri.upchord.debug.VERIFY_DOWNLOAD_DEATH_TEST"
+CLEAN="com.serdarkavri.upchord.debug.CLEAN_DOWNLOAD_DEATH_TEST"
 
 device_cat() {
   "$ADB" shell run-as "$APP" cat "files/$1" 2>/dev/null | tr -d '\r'
