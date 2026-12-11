@@ -20,7 +20,6 @@ import de.sciss.jump3r.mp3.GainAnalysis
 import de.sciss.jump3r.mp3.ID3Tag
 import de.sciss.jump3r.mp3.Lame
 import de.sciss.jump3r.mp3.LameGlobalFlags
-import de.sciss.jump3r.mp3.MPGLib
 import de.sciss.jump3r.mp3.Parse
 import de.sciss.jump3r.mp3.Presets
 import de.sciss.jump3r.mp3.Quantize
@@ -31,6 +30,7 @@ import de.sciss.jump3r.mp3.VBRTag
 import de.sciss.jump3r.mp3.Version
 import de.sciss.jump3r.mpg.Common
 import de.sciss.jump3r.mpg.Interface
+import de.sciss.jump3r.mpg.MPGLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -67,7 +67,7 @@ internal object Transcoder {
         // it is documented with, and `.m4a` is the same container copied out.
         val tempExtension = if (format == DownloadFormat.M4A) ".mp4" else ".${format.extension}"
         val output = File.createTempFile("bitchord-${format.name.lowercase()}", tempExtension, context.cacheDir)
-        try {
+        return try {
             val converted = when (format) {
                 DownloadFormat.M4A -> transcodeM4a(context, input, output)
                 DownloadFormat.MP3 -> transcodeMp3(input, output)
@@ -177,7 +177,7 @@ internal object Transcoder {
     private class FileMediaSource(private val file: File) : MediaDataSource() {
         private val random = RandomAccessFile(file, "r")
 
-        override fun read(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
             random.seek(position)
             return random.read(buffer, offset, size)
         }
