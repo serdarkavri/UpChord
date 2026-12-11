@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Reading an invite or pairing QR, and only from the scan screen. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -102,6 +106,12 @@
             android:name="com.samsung.android.support.ongoing_activity"
             android:value="true" />
 
+        <!-- Crash reporting starts from Telemetry, and only once the listener
+             has opted in: Sentry's own startup provider must not pre-empt it. -->
+        <meta-data
+            android:name="io.sentry.auto-init"
+            android:value="false" />
+
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
@@ -139,6 +149,8 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:theme="@style/Theme.BitChord">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -277,6 +289,12 @@
                 <data android:mimeType="application/x-flac" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.QrScanActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:theme="@style/Theme.BitChord" />
 
         <!--
           The launcher entries live on aliases, not on MainActivity, so the user can

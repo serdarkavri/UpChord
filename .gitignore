@@ -50,3 +50,6 @@ AGENTS.md
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+
+# Release signing key, supplied to CI as a secret
+upchord-release.jks

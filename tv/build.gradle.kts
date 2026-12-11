@@ -34,6 +34,14 @@ val lastfmSecret: String = (
         ?: ""
     ).trim()
 
+// Read here too because Telemetry.kt is compiled from the phone sources; a TV
+// build without a DSN simply reports nothing.
+val sentryDsn: String = (
+    localProps.getProperty("SENTRY_DSN")
+        ?: System.getenv("SENTRY_DSN")
+        ?: ""
+    ).trim()
+
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
  * URL, and every device in a party has to be pointed at the same one — but it is
@@ -85,7 +93,7 @@ android {
     defaultConfig {
         // Its own id, so the TV app is a separate install from the phone app
         // rather than an upgrade over it (or under it).
-        applicationId = "com.music.bitchord.tv"
+        applicationId = "com.upchord.app.tv"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -111,6 +119,7 @@ android {
         // the updater installs the TV app here, never the phone app. See
         // AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChordTV-\"")
+        buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     splits {
@@ -158,12 +167,12 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.dev.bitchord.tv"
-            resValue("string", "app_name", "BitChord TV")
+            applicationId = "com.upchord.app.tv.dev"
+            resValue("string", "app_name", "Upchord TV")
         }
         create("prod") {
             dimension = "env"
-            resValue("string", "app_name", "BitChord TV")
+            resValue("string", "app_name", "Upchord TV")
         }
     }
 
@@ -414,6 +423,14 @@ dependencies {
 
     // ---- Discord Rich Presence: the gateway is a WebSocket, so Ktor needs the plugin ----
     implementation("io.ktor:ktor-client-websockets:3.5.2")
+
+    // Phone sources are compiled here too, so the features they now carry need
+    // their dependencies declared here as well — see app/build.gradle.kts.
+    implementation("io.sentry:sentry-android:8.68.0")
+    implementation("de.sciss:jump3r:1.0.5")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
 
     // ---- YouTube stream extraction: live-benchmarked client catalog + cipher tiers ----
     implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")

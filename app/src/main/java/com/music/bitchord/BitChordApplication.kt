@@ -151,6 +151,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.music.bitchord.telemetry.Telemetry.init(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
@@ -169,6 +170,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
         SearchHistory.init(this)
+        com.music.bitchord.data.sponsorblock.SponsorBlock.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
         com.music.bitchord.playback.PartyPersonalQueueStash.init(this)

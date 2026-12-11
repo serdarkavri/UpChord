@@ -173,6 +173,9 @@ import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
+import com.music.bitchord.download.DownloadFormat
+import com.music.bitchord.telemetry.Telemetry
+import com.music.bitchord.ui.QrScanActivity
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
@@ -239,6 +242,8 @@ fun SettingsScreen(
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
+    val crashReports by AppSettings.crashReportsEnabled.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
@@ -289,6 +294,7 @@ fun SettingsScreen(
     val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
+    val downloadFormat by AppSettings.downloadFormat.collectAsStateWithLifecycle()
     val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
@@ -414,6 +420,18 @@ fun SettingsScreen(
                 },
             )
         }
+    }
+    // Reading an invite QR: relays the same ACTION_VIEW a tapped link would,
+    // so JamInviteLink consumes it exactly as if it had been shared.
+    val qrScanner = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val text = result.data?.getStringExtra(QrScanActivity.EXTRA_RESULT)
+            ?: return@rememberLauncherForActivityResult
+        val opened = runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(text)).setPackage(context.packageName))
+        }.isSuccess
+        if (!opened) Toast.makeText(context, R.string.pair_device_invalid, Toast.LENGTH_SHORT).show()
     }
     var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
     var showLastfmLoginDialog by remember { mutableStateOf(false) }
@@ -627,6 +645,22 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.download_quality_subtitle, downloadQuality.perTrack),
                     value = downloadQuality.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_QUALITY) },
+                )
+            }
+            val downloadFormatTitle = stringResource(R.string.download_format)
+            row(downloadFormatTitle, "format", "convert") {
+                SettingsRow(
+                    icon = SfIcons.Extension,
+                    title = downloadFormatTitle,
+                    subtitle = stringResource(R.string.download_format_subtitle),
+                    value = stringResource(
+                        when (downloadFormat) {
+                            DownloadFormat.ORIGINAL -> R.string.download_format_original
+                            DownloadFormat.M4A -> R.string.download_format_m4a
+                            DownloadFormat.MP3 -> R.string.download_format_mp3
+                        },
+                    ),
+                    onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_FORMAT) },
                 )
             }
             // Reads as part of Download quality above it, not as a setting
@@ -963,6 +997,52 @@ fun SettingsScreen(
                         onClick = { AppSettings.setSkipSilence(!skipSilence) },
                     )
                 }
+            }
+            val sponsorBlockTitle = stringResource(R.string.sponsor_block)
+            row(sponsorBlockTitle, "sponsor", "block") {
+                SettingsRow(
+                    icon = SfIcons.PlayNext,
+                    title = sponsorBlockTitle,
+                    subtitle = stringResource(R.string.sponsor_block_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = sponsorBlockEnabled,
+                            onCheckedChange = AppSettings::setSponsorBlockEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
+                )
+            }
+            val crashReportsTitle = stringResource(R.string.crash_reports)
+            row(crashReportsTitle, "crash", "report") {
+                SettingsRow(
+                    icon = SfIcons.ErrorOutline,
+                    title = crashReportsTitle,
+                    subtitle = stringResource(R.string.crash_reports_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = crashReports,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setCrashReportsEnabled(enabled)
+                                Telemetry.setEnabled(context, enabled)
+                            },
+                        )
+                    },
+                    onClick = {
+                        val enabled = !crashReports
+                        AppSettings.setCrashReportsEnabled(enabled)
+                        Telemetry.setEnabled(context, enabled)
+                    },
+                )
+            }
+            val pairDeviceTitle = stringResource(R.string.pair_device)
+            row(pairDeviceTitle, "qr", "pair") {
+                SettingsRow(
+                    icon = SfIcons.Phone,
+                    title = pairDeviceTitle,
+                    subtitle = stringResource(R.string.pair_device_subtitle),
+                    onClick = { qrScanner.launch(Intent(context, QrScanActivity::class.java)) },
+                )
             }
             val sleepTimerFadeOutTitle = stringResource(R.string.sleep_timer_fade_out)
             row(sleepTimerFadeOutTitle, "sleep", "timer", "fade") {
@@ -3087,6 +3167,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    DOWNLOAD_FORMAT(R.string.download_format),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -3166,6 +3247,27 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.download_quality_dialog_subtitle),
                 ) { quality ->
                     AppSettings.setDownloadQuality(quality)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.DOWNLOAD_FORMAT -> {
+                val selected by AppSettings.downloadFormat.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = DownloadFormat.entries,
+                    selected = selected,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                DownloadFormat.ORIGINAL -> R.string.download_format_original
+                                DownloadFormat.M4A -> R.string.download_format_m4a
+                                DownloadFormat.MP3 -> R.string.download_format_mp3
+                            },
+                        )
+                    },
+                    footer = stringResource(R.string.download_format_subtitle),
+                ) { format ->
+                    AppSettings.setDownloadFormat(format)
                     onChosen()
                 }
             }

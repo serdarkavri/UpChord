@@ -29,6 +29,12 @@ val lastfmApiKey: String = (
         ?: System.getenv("LASTFM_API_KEY")
         ?: ""
     ).trim()
+
+val sentryDsn: String = (
+    localProps.getProperty("SENTRY_DSN")
+        ?: System.getenv("SENTRY_DSN")
+        ?: ""
+    ).trim()
 val lastfmSecret: String = (
     localProps.getProperty("LASTFM_SECRET")
         ?: System.getenv("LASTFM_SECRET")
@@ -86,7 +92,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.music.bitchord"
+        applicationId = "com.upchord.app"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -113,6 +119,9 @@ android {
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"BitChord-\"")
+        // Empty unless the build was given one: crash reporting then stays off
+        // no matter what the settings say.
+        buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     splits {
@@ -144,8 +153,8 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.dev.bitchord"
-            resValue("string", "app_name", "BitChord Dev")
+            applicationId = "com.upchord.app.dev"
+            resValue("string", "app_name", "Upchord Dev")
         }
         create("prod") {
             dimension = "env"
@@ -385,6 +394,12 @@ dependencies {
     // the rest of the app rather than a stock black-and-white bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
+    // Reading a pair/invite QR on the device itself: preview, lifecycle-bound
+    // analysis, and the frame callback ZXing's luminance source is fed from.
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+
     // ---- Markdown rendering (release notes in the update dialog) ----
     // Pure Compose, not an AndroidView wrapper — needed so the text composes
     // correctly under the dialog's Haze blur.
@@ -402,6 +417,14 @@ dependencies {
 
     // ---- Discord Rich Presence: the gateway is a WebSocket, so Ktor needs the plugin ----
     implementation("io.ktor:ktor-client-websockets:3.5.2")
+
+    // Crash reporting, opt-in — see Telemetry and AppSettings.crashReportsEnabled.
+    implementation("io.sentry:sentry-android:8.68.0")
+
+    // MP3 encoding for downloaded tracks: a pure-Java port of LAME, so the
+    // conversion needs no second native library beside libffmpegJNI (which is
+    // decode-only). LGPL-2.1, as LAME itself is.
+    implementation("de.sciss:jump3r:1.0.5")
 
     // ---- YouTube stream extraction: live-benchmarked client catalog + cipher tiers ----
     implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")

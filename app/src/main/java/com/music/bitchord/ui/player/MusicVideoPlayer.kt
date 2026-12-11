@@ -564,12 +564,22 @@ internal fun AndroidMusicVideo(
     modifier: Modifier,
     /** Which surface wins when two are mounted: the full player's, over the mini player's. */
     priority: Int = 1,
+    /**
+     * Claims the picture even when the activity is not RESUMED — the PiP
+     * window is a paused-but-visible activity, which [rememberIsForeground]
+     * deliberately reports as not on screen.
+     */
+    forceForeground: Boolean = false,
 ) {
     val foreground = rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
-    DisposableEffect(view, foreground, priority) {
+    DisposableEffect(view, foreground, priority, forceForeground) {
         val target = view
-        val release = if (target != null && foreground) MusicVideoEngine.claim(target, priority) else null
+        val release = if (target != null && (foreground || forceForeground)) {
+            MusicVideoEngine.claim(target, priority)
+        } else {
+            null
+        }
         onDispose { release?.invoke() }
     }
 

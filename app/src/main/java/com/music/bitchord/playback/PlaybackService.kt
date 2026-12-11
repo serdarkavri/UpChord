@@ -150,6 +150,7 @@ import com.music.bitchord.data.settings.BitPerfectMode
 import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.settings.EqualizerMode
 import com.music.bitchord.data.settings.OutputPcmMode
+import com.music.bitchord.data.sponsorblock.SponsorBlock
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
@@ -2002,6 +2003,7 @@ class PlaybackService : MediaLibraryService() {
 
         reportProgress()
         watchDirectWindow()
+        watchSponsorBlock()
 
         val controller = createCrossfadeController()
         crossfade = controller
@@ -7353,12 +7355,53 @@ class PlaybackService : MediaLibraryService() {
     /** When the listener last seeked, so [driveDirectWindow] can tell a scrub from playback. */
     private var lastSeekAt = 0L
 
+    /** The segment last skipped past, and when, so one segment is not seeked twice. */
+    private var sponsorBlockSkip: Pair<Long, Long>? = null
+
     /** Ticks [driveDirectWindow] for as long as the service runs. */
     private fun watchDirectWindow() {
         scope.launch {
             while (isActive) {
                 driveDirectWindow()
                 delay(DIRECT_WINDOW_STEP_MS)
+            }
+        }
+    }
+
+    /**
+     * Skips SponsorBlock-flagged segments by seeking past their end as soon as
+     * the playhead stands inside one. Off unless the listener asked for it; the
+     * segments themselves are cached per video — see [SponsorBlock].
+     */
+    private fun watchSponsorBlock() {
+        if (!AppSettings.sponsorBlockEnabled.value) {
+            // The setting is read again on every tick, so a listener turning it
+            // on later still gets the loop without a restart.
+            scope.launch {
+                while (isActive && !AppSettings.sponsorBlockEnabled.value) delay(SPONSOR_BLOCK_STEP_MS)
+                watchSponsorBlock()
+            }
+            return
+        }
+        scope.launch {
+            while (isActive) {
+                val exoPlayer = player
+                val mediaId = exoPlayer?.currentMediaItem?.mediaId
+                if (exoPlayer != null && exoPlayer.isPlaying && mediaId != null && YOUTUBE_ID.matches(mediaId)) {
+                    val position = exoPlayer.currentPosition
+                    val endMs = SponsorBlock.skipTargetAt(mediaId, position)
+                    if (endMs != null && endMs > position) {
+                        // The playhead catches up a beat after the seek, so the
+                        // next tick can still read inside the same segment.
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        val previous = sponsorBlockSkip
+                        if (previous == null || previous.first != endMs || now - previous.second > 1_500L) {
+                            sponsorBlockSkip = endMs to now
+                            exoPlayer.seekTo(exoPlayer.currentMediaItemIndex, endMs)
+                        }
+                    }
+                }
+                delay(SPONSOR_BLOCK_STEP_MS)
             }
         }
     }
@@ -10568,6 +10611,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
+
+        /** How often [watchSponsorBlock] checks the playhead against the skip segments. */
+        const val SPONSOR_BLOCK_STEP_MS = 500L
+
+        /** What a YouTube upload's id looks like, as opposed to a local URI. */
+        val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
         /**
          * How long the playhead has to run on its own after a seek before the

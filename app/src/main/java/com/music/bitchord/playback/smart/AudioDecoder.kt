@@ -158,6 +158,23 @@ object AudioDecoder {
             onChunk(toMono(buffer, info, channels), info.presentationTimeUs / 1_000_000.0, rate)
         }
 
+    /**
+     * As [streamRegion], but with the platform decoder's own 16-bit samples,
+     * one array per channel, for [com.music.bitchord.download.Transcoder]'s
+     * MP3 encoder — a LAME port that wants exactly those samples, not a mix.
+     */
+    fun streamRegionStereo16(
+        source: MediaDataSource,
+        startSeconds: Double,
+        endSeconds: Double,
+        abort: () -> Boolean = { false },
+        onChunk: (left: ShortArray, right: ShortArray, sampleRate: Int) -> Unit,
+    ): Pair<Double, Double>? =
+        decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
+            val (left, right) = toStereo16(buffer, info, channels)
+            onChunk(left, right, rate)
+        }
+
     /** Concatenates the decoded chunks into one contiguous buffer. */
     private fun flatten(chunks: List<FloatArray>): FloatArray {
         val samples = FloatArray(chunks.sumOf { it.size })
@@ -306,6 +323,26 @@ object AudioDecoder {
             mono[index] = (sum / safeChannels.toFloat()) / 32768f
         }
         return mono
+    }
+
+    /** Splits one 16-bit PCM output buffer into planar shorts, widened to stereo. */
+    private fun toStereo16(buffer: ByteBuffer, info: MediaCodec.BufferInfo, channels: Int): Pair<ShortArray, ShortArray> {
+        val safeChannels = max(1, channels)
+        val shorts = buffer.duplicate().apply {
+            order(ByteOrder.LITTLE_ENDIAN)
+            position(info.offset)
+            limit(info.offset + info.size)
+        }.asShortBuffer()
+        val frames = shorts.remaining() / safeChannels
+        val left = ShortArray(frames)
+        val right = ShortArray(frames)
+        val frame = ShortArray(safeChannels)
+        for (index in 0 until frames) {
+            shorts.get(frame, 0, safeChannels)
+            left[index] = frame[0]
+            right[index] = if (safeChannels > 1) frame[1] else frame[0]
+        }
+        return left to right
     }
 
     /**

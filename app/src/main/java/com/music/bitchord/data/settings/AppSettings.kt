@@ -15,6 +15,7 @@ import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.sources.SourceKind
+import com.music.bitchord.download.DownloadFormat
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
@@ -231,6 +232,13 @@ object AppSettings {
     val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
 
     /**
+     * Convert a finished download to this container. [DownloadFormat.ORIGINAL]
+     * keeps the source's own; the others run a transcode over the committed
+     * file — see `Transcoder`.
+     */
+    val downloadFormat = MutableStateFlow(DownloadFormat.ORIGINAL)
+
+    /**
      * Refuse to start a download while the connection charges for data.
      *
      * Metered rather than literally-Wi-Fi, the same test [effectiveAudioQuality]
@@ -300,6 +308,15 @@ object AppSettings {
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
     val skipSilence = MutableStateFlow(false)
+
+    /** Skip SponsorBlock-flagged segments (intros, sponsors, outros) while playing a video. */
+    val sponsorBlockEnabled = MutableStateFlow(false)
+
+    /**
+     * Send crash reports and error events to Sentry. Off by default, and the
+     * only switch that starts the SDK — see `Telemetry`.
+     */
+    val crashReportsEnabled = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
@@ -1050,6 +1067,9 @@ object AppSettings {
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
+        downloadFormat.value = runCatching {
+            DownloadFormat.valueOf(prefs.getString(KEY_DOWNLOAD_FORMAT, null) ?: DownloadFormat.ORIGINAL.name)
+        }.getOrDefault(DownloadFormat.ORIGINAL)
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1067,6 +1087,8 @@ object AppSettings {
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
+        crashReportsEnabled.value = prefs.getBoolean(KEY_CRASH_REPORTS, false)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1373,6 +1395,11 @@ object AppSettings {
         prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.name).apply()
     }
 
+    fun setDownloadFormat(value: DownloadFormat) {
+        downloadFormat.value = value
+        prefs.edit().putString(KEY_DOWNLOAD_FORMAT, value.name).apply()
+    }
+
     fun setWifiOnlyDownloads(value: Boolean) {
         wifiOnlyDownloads.value = value
         prefs.edit().putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value).apply()
@@ -1433,6 +1460,16 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    }
+
+    fun setSponsorBlockEnabled(value: Boolean) {
+        sponsorBlockEnabled.value = value
+        prefs.edit().putBoolean(KEY_SPONSOR_BLOCK_ENABLED, value).apply()
+    }
+
+    fun setCrashReportsEnabled(value: Boolean) {
+        crashReportsEnabled.value = value
+        prefs.edit().putBoolean(KEY_CRASH_REPORTS, value).apply()
     }
 
     fun setDolbyAtmos(value: Boolean) {
@@ -2410,6 +2447,7 @@ object AppSettings {
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
     private const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
+    private const val KEY_DOWNLOAD_FORMAT = "download_format"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
@@ -2421,6 +2459,8 @@ object AppSettings {
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_SKIP_SILENCE = "skip_silence"
+    private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
+    private const val KEY_CRASH_REPORTS = "crash_reports"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_BIT_PERFECT_MODE = "bit_perfect_mode"

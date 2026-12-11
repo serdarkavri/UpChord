@@ -1,9 +1,12 @@
-name: Android Release APK
+name: Upchord Release APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/ymusic-features]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-prod-release:
@@ -26,10 +29,12 @@ jobs:
         echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
         echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
         echo "ADDON_AUTH_SERVER=${{ secrets.ADDON_AUTH_SERVER }}" >> local.properties
+        echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}" >> local.properties
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
+        # The project's own signing key. Kept in repository secrets, never here.
+        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > upchord-release.jks
         {
-          echo "storeFile=bitchord-release.jks"
+          echo "storeFile=upchord-release.jks"
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
           echo "keyAlias=${{ secrets.KEY_ALIAS }}"
           echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
@@ -44,7 +49,7 @@ jobs:
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-prod-release-signed
+        name: upchord-prod-release-signed
         path: app/build/outputs/apk/prod/release/*.apk
 
     # Built by the same assembleProdRelease, with the same key. The watch app
@@ -53,7 +58,7 @@ jobs:
     - name: Upload Wear OS APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-wear-prod-release-signed
+        name: upchord-wear-prod-release-signed
         path: wearos/build/outputs/apk/prod/release/*.apk
 
     # The same assembleProdRelease builds the TV app too, with the same key, so
@@ -61,6 +66,35 @@ jobs:
     - name: Upload Android TV APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-tv-prod-release-signed
+        name: upchord-tv-prod-release-signed
         path: tv/build/outputs/apk/prod/release/*.apk
         if-no-files-found: error
+
+    - name: Read version
+      id: version
+      run: |
+        VERSION="$(grep -oP 'extra\["bitchordVersionName"\] = "\K[^"]+' build.gradle.kts)"
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "tag=upchord-v$VERSION-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+    # Every push that builds is a release: the APKs from this run, attached to
+    # a tag of their own. The previous release is left alone.
+    - name: Publish GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ steps.version.outputs.tag }}
+        name: Upchord ${{ steps.version.outputs.version }} (build ${{ github.run_number }})
+        body: |
+          Automated build of `${{ github.sha }}` from `${{ github.ref_name }}`.
+
+          - Phone: `com.upchord.app`
+          - App name: Upchord
+          - Signed with the project's own release key.
+        draft: false
+        prerelease: false
+        files: |
+          app/build/outputs/apk/prod/release/*.apk
+          wearos/build/outputs/apk/prod/release/*.apk
+          tv/build/outputs/apk/prod/release/*.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

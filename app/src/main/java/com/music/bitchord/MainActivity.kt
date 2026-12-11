@@ -326,6 +326,8 @@ import com.music.bitchord.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
 import com.music.bitchord.ui.player.MixViewRequest
 import com.music.bitchord.ui.player.MusicVideoEngine
+import com.music.bitchord.ui.player.PictureInPicture
+import com.music.bitchord.ui.player.PictureInPictureVideo
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -429,6 +431,7 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PictureInPicture.attach(this)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
@@ -441,6 +444,8 @@ class MainActivity : AppCompatActivity() {
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+            val inPictureInPicture by PictureInPicture.inPictureInPicture.collectAsStateWithLifecycle()
+            val pictureInPictureVideo by PictureInPicture.videoId.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
@@ -486,13 +491,24 @@ class MainActivity : AppCompatActivity() {
                 // longer exists and a page squeezed to a sliver to pay for it.
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BitChordApp(
-                        darkTheme = darkTheme,
-                        windowWidth = maxWidth,
-                        windowHeight = maxHeight,
-                        appBackdrop = appBackdrop,
-                    )
+                if (inPictureInPicture) {
+                    // A PiP window draws the picture alone: the page, the sheet
+                    // and every bar would only be scaled into it.
+                    val videoId = pictureInPictureVideo
+                    if (videoId != null) {
+                        PictureInPictureVideo(videoId)
+                    } else {
+                        Box(Modifier.fillMaxSize().background(Color.Black))
+                    }
+                } else {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        BitChordApp(
+                            darkTheme = darkTheme,
+                            windowWidth = maxWidth,
+                            windowHeight = maxHeight,
+                            appBackdrop = appBackdrop,
+                        )
+                    }
                 }
                 }
             }
@@ -543,6 +559,26 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+    }
+
+    /**
+     * Pre-Android 12 leaves the decision to us: going home while a music video
+     * has a picture is the one leave that opens a PiP window — see
+     * [PictureInPicture]. 12+ enters on its own, so the call there is a no-op.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        PictureInPicture.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PictureInPicture.onPictureInPictureModeChanged(isInPictureInPictureMode)
+    }
+
+    override fun onDestroy() {
+        PictureInPicture.detach(this)
+        super.onDestroy()
     }
 }
 
@@ -1132,6 +1168,11 @@ private fun BitChordApp(
     DisposableEffect(controller) {
         MusicVideoEngine.attach(controller)
         onDispose { MusicVideoEngine.attach(null) }
+    }
+    // The PiP window follows the now-playing item; whether going home should
+    // open one and at which aspect ratio is posted from here on every change.
+    LaunchedEffect(player.song?.videoId) {
+        PictureInPicture.update(player.song)
     }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so

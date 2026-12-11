@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">BitChord</string>
+    <string name="app_name" translatable="false">Upchord</string>
     <string name="playback_channel_name">Now playing</string>
     <string name="download_channel_name">Downloads</string>
     <string name="download_channel_description">Songs being saved to your Music folder</string>
@@ -1498,4 +1498,17 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+    <!-- Ported from YMusic; awaiting translations, so excluded from the locale parity test. -->
+    <string name="sponsor_block" translatable="false">SponsorBlock</string>
+    <string name="sponsor_block_subtitle" translatable="false">Skip sponsor, intro and outro segments while a video plays</string>
+    <string name="download_format" translatable="false">Download format</string>
+    <string name="download_format_subtitle" translatable="false">Convert finished downloads to this container</string>
+    <string name="download_format_original" translatable="false">Original</string>
+    <string name="download_format_m4a" translatable="false">M4A (AAC)</string>
+    <string name="download_format_mp3" translatable="false">MP3</string>
+    <string name="crash_reports" translatable="false">Crash reports</string>
+    <string name="crash_reports_subtitle" translatable="false">Send anonymous crash and error reports when this build has a reporting project</string>
+    <string name="pair_device" translatable="false">Scan a QR code</string>
+    <string name="pair_device_subtitle" translatable="false">Read a party invite or pairing link with the camera</string>
+    <string name="pair_device_invalid" translatable="false">That code is not a BitChord link</string>
 </resources>
