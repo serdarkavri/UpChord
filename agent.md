@@ -29,7 +29,8 @@ bağlayıcı çalışma kurallarını tanımlar. Buradaki kurallar genel alışk
 
 - Android SDK yoksa derleme doğrulaması **GitHub Actions** üzerinden yapılır:
   `.github/workflows/android.yml`.
-- Her `main` / `feat/ymusic-features` push'u imzalı APK üretir ve GitHub Releases'e yayınlar.
+- `feat/ymusic-features` push'u imzalı APK üretir ve (prerelease olarak) GitHub
+  Releases'e yayınlar. `main` kendi 2.0.x hattını ayrı workflow ile yayınlar.
 - Bir değişikliği "tamam" saymadan önce: derleme + en az bir ilgili birim testi.
 - Spotless/ktlint elle çalıştırılmıyorsa en azından `git diff --check` temiz olmalı.
 

@@ -1,8 +1,10 @@
 name: Upchord Release APK
 
 on:
+  # This branch is the Upchord feature line; `main` has its own release
+  # workflow and its own versioning, so do not publish from there twice.
   push:
-    branches: [main, feat/ymusic-features]
+    branches: [feat/ymusic-features]
   workflow_dispatch:
 
 permissions:
@@ -91,7 +93,8 @@ jobs:
           - App name: Upchord
           - Signed with the project's own release key.
         draft: false
-        prerelease: false
+        prerelease: true
+        make_latest: "false"
         files: |
           app/build/outputs/apk/prod/release/*.apk
           wearos/build/outputs/apk/prod/release/*.apk

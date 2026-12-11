@@ -49,12 +49,15 @@ Yeni bir oturumda önce burası okunur, sonra `agent.md` ve `roadmap.md`.
 - QR, TV'nin `TvAuthServer` uzaktan kumandasına bağlanmıyor; yalnız davet bağlantısı okuyor.
 - SponsorBlock beyaz liste için oynatıcı menüsünde UI yok (API hazır).
 - Sentry Proguard mapping yükleme adımı yok; stack trace'ler okunaksız olabilir.
-- Fork'un `main` dalı upstream ile ayrışmış durumda; force-push yapılmadı.
+- Fork'un `main` dalı ayrı bir UpChord 2.0.x hattı içeriyor (namespace `com.serdarkavri.upchord`).
+  Bu dal ondan bağımsız; birleştirme ayrı bir iş olarak duruyor.
 
 ## CI notları
 
 - Workflow: `.github/workflows/android.yml` (`Upchord Release APK`).
-- Tetikleyiciler: `push` → `main`, `feat/ymusic-features`; `workflow_dispatch`.
+- Tetikleyiciler: `push` → `feat/ymusic-features`; `workflow_dispatch`. `main` kendi
+  `release-apk.yml` dosyasıyla ayrı bir 2.0.x hattı yayınlıyor; çakışmaması için bu
+  workflow main'de çalışmaz.
 - Gerekli secret'lar: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`,
   `KEY_PASSWORD`, `SENTRY_DSN`, `LASTFM_API_KEY`, `LASTFM_SECRET`,
   `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER`.
