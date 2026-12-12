@@ -131,9 +131,9 @@ These facts were established before the web port and remain reference points:
 - The analyzer deliberately does not use `-ffast-math`; its log/mel-adjacent
   arithmetic is tuned against exact IEEE behaviour. The loop-mix renderer does
   use fast-math, where nothing depends on exact IEEE behaviour.
-- DST is LGPL and kept as its own library (`bitchord_dst`) so it can be
+- DST is LGPL and kept as its own library (`upchord_dst`) so it can be
   rebuilt or swapped without touching the rest.
-- `bitchord_exclusive` exports JNI only through `bitperfect/exports.map`; Oboe
+- `upchord_exclusive` exports JNI only through `bitperfect/exports.map`; Oboe
   is static and its symbols must not be exported.
 
 ## Known failure modes
@@ -170,9 +170,12 @@ These facts were established before the web port and remain reference points:
   `com.serdarkavri.upchord.tv`. This is a new install, not an upgrade. Existing
   users must export a backup from the old build and import it.
 - Kotlin packages, JNI symbols, ProGuard rules, Gradle version properties and
-  the Wear OS protocol package moved with the id. C++ namespaces
-  (`bitchord::*`), native copyright headers, internal preference file names and
-  live hostnames were kept on purpose; see `docs/UPCHORD_MIGRATION.md`.
+  the Wear OS protocol package moved with the id. A second pass renamed the
+  internal names that are neither stored nor exchanged (native libraries, C++
+  namespaces, string resource keys, Gradle properties). Preference file names,
+  the `bitchord://` track URI scheme, the addon `bitchordAuth` field and proof
+  context, Wear capability and Data Layer paths, hostnames and native copyright
+  headers keep the old name on purpose; see `docs/UPCHORD_MIGRATION.md`.
 - The release key is PKCS#12, alias `upchord`, and lives outside the repository.
   GitHub Actions reads it from `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
   `KEY_ALIAS` and `KEY_PASSWORD`. `app/build.gradle.kts` derives `storeType`

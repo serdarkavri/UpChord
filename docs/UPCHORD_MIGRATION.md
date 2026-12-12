@@ -18,16 +18,35 @@ for users.
 | Web packages | `@bitchord/*` | `@upchord/*` |
 | Electron app id | `in.bitchord.desktop` | `in.upchord.desktop` |
 | Backup tag | `bitchord` | `upchord` (old tag still accepted) |
+| Native libraries | `libbitchord_*.so` | `libupchord_*.so` |
+| C++ namespaces | `bitchord::*` | `upchord::*` |
+| String resource keys | `*_bitchord*` | `*_upchord*` |
+| Gradle properties | `bitchord.bundleWear`, `bitchord.wearDebuggable` | `upchord.bundleWear`, `upchord.wearDebuggable` |
+| Baseline profile rules | `com/music/bitchord/**` | `com/serdarkavri/upchord/**` |
 
 The Kotlin source trees were moved with `git mv` so history follows the files.
 Every text reference to the old package, JNI prefix and Gradle property name was
 rewritten in the same change.
 
+The second group (native libraries through baseline profile) was renamed in a
+later pass. None of those names is stored on a device or sent to another party.
+The baseline profile still named the pre-rename package, so it matched none of
+the app's classes until that pass.
+
 ## What was not renamed, and why
 
-- **C++ namespaces `bitchord::*`.** They are internal linkage names, not part of
-  the app identity, and renaming them would touch every native translation unit
-  for no user-visible gain.
+- **Stored and exchanged identifiers.** These keep `bitchord` because a
+  rename would lose data or break a peer:
+  - the `bitchord://watch` and `bitchord://source` track URIs saved in the
+    library, downloads and queue snapshots;
+  - the addon manifest field `bitchordAuth`, the `bitchord-addon-proof/v1`
+    signing context and the `x-bitchord-*` headers, which addons and the auth
+    server already implement;
+  - Wear OS capability names (`bitchord_phone`, `bitchord_watch`), Data Layer
+    paths (`/bitchord/...`) and the `bitchord-wear` scheme;
+  - the `BITCHORD_LYRICS` tag written into downloaded files;
+  - Android Keystore aliases and encrypted preference files: the file name is
+    part of the encryption's associated data, so a renamed file cannot be read.
 - **Native copyright headers.** They attribute the original adaptation and must
   stay intact under the GPL.
 - **Internal preference file names.** `bitchord_settings`,

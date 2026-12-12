@@ -30,12 +30,12 @@
 
 #include "iso_packet_policy.h"
 
-using bitchord::usb::IsoPacketView;
-using bitchord::usb::packetCompleted;
-using bitchord::usb::packetMusicBytes;
-using bitchord::usb::packetShort;
-using bitchord::usb::packetUnsentLength;
-using bitchord::usb::packetUnsentOffset;
+using upchord::usb::IsoPacketView;
+using upchord::usb::packetCompleted;
+using upchord::usb::packetMusicBytes;
+using upchord::usb::packetShort;
+using upchord::usb::packetUnsentLength;
+using upchord::usb::packetUnsentOffset;
 
 #include <algorithm>
 #include <chrono>

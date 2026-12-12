@@ -242,8 +242,8 @@ object SpotifyToken {
 
     private val HOOK_SCRIPT = """
         (function () {
-          if (window.__bitchordTokenHook) return;
-          window.__bitchordTokenHook = true;
+          if (window.__upchordTokenHook) return;
+          window.__upchordTokenHook = true;
           var report = function (body) {
             try { $BRIDGE_NAME.onTokenPayload(body); } catch (e) {}
           };
@@ -267,7 +267,7 @@ object SpotifyToken {
           }
           var origOpen = XMLHttpRequest.prototype.open;
           XMLHttpRequest.prototype.open = function (method, url) {
-            this.__bitchordUrl = url;
+            this.__upchordUrl = url;
             return origOpen.apply(this, arguments);
           };
           var origSend = XMLHttpRequest.prototype.send;
@@ -275,7 +275,7 @@ object SpotifyToken {
             var xhr = this;
             try {
               xhr.addEventListener('load', function () {
-                if (isToken(xhr.__bitchordUrl)) {
+                if (isToken(xhr.__upchordUrl)) {
                   try { report(xhr.responseText); } catch (e) {}
                 }
               });

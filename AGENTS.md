@@ -66,7 +66,7 @@ Gradle, from the repository root:
 
 ```bash
 ./gradlew assembleDevDebug                 # phone dev APK (also builds and bundles the watch APK)
-./gradlew assembleDevDebug -Pbitchord.bundleWear=false   # skip the watch build
+./gradlew assembleDevDebug -Pupchord.bundleWear=false   # skip the watch build
 ./gradlew testDevDebugUnitTest             # phone unit tests (what CI runs)
 ./gradlew testDevDebugUnitTest --tests "com.serdarkavri.upchord.playback.audio.DirectAudioStreamingRegressionTest"
 ./gradlew :tv:assembleDevDebug             # Android TV
