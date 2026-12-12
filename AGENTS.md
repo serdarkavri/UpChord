@@ -23,7 +23,7 @@ Platforms share Kotlin code through two Kotlin Multiplatform modules; the web
 stack is a separate TypeScript port.
 
 - `shared/` — KMP (Android + JVM): data models, YouTube Music/InnerTube client,
-  addon sources, lyrics providers, Listen Together client. A custom
+  addon sources, lyrics providers. A custom
   `jvmSharedMain` source set sits under both `androidMain` and `jvmMain`
   because the default hierarchy gives the two JVM targets no common set.
 - `sharedUi/` — KMP Compose UI shared by phone, TV and desktop JVM: theming,
@@ -45,9 +45,6 @@ stack is a separate TypeScript port.
   the extension's request handling through a shim), `shared`, plus `fixtures/`
   of captured real responses. The Kotlin implementation is the specification
   for web behaviour.
-- `backend/` — Go Listen Together party server: in-memory parties,
-  server-anchored clock sync, no database. Protocol and `JAM_*` settings are in
-  `backend/README.md`.
 - `docs/` — migration notes, lyrics translation pipeline, web build brief.
 
 ## Toolchain
@@ -58,7 +55,6 @@ stack is a separate TypeScript port.
   Android SDK is found (`local.properties` `sdk.dir`, `ANDROID_HOME` or
   `ANDROID_SDK_ROOT`). Without one, only `:shared` and `:sharedUi` configure.
 - Web: Node 22+, corepack pnpm, run from `web/`.
-- Backend: Go version from `backend/go.mod`.
 
 ## Commands
 
@@ -86,16 +82,8 @@ pnpm dev                     # site on http://localhost:5173 (strictPort)
 pnpm dev:ext                 # extension, Chromium; dev:ext:firefox for Firefox
 pnpm typecheck && pnpm test  # all packages (vitest)
 pnpm --filter @upchord/app exec vitest run <path>   # one test file
-VITE_PARTY_SERVER_URL=https://party.example.com pnpm build   # build fails without it
+pnpm build
 pnpm --filter @upchord/desktop build:app              # Electron app
-```
-
-Backend, from `backend/`:
-
-```bash
-go build ./... && go vet ./... && go test ./...
-go run .
-go test -run TestName ./party/
 ```
 
 ## GitHub workflow and releases
@@ -110,7 +98,7 @@ not required. Releases are produced only by CI.
 - Any push to `main` therefore ships a release, including documentation-only
   pushes. Group changes before pushing to `main`; use a branch and a PR for
   work in progress.
-- `check.yml` runs Android unit tests, the dev APK and Go checks on pushes to
+- `check.yml` runs Android unit tests and the dev APK on pushes to
   `main` and on every PR. `tv.yml`, `web.yml` and `desktop.yml` are
   path-filtered. The release workflow does not run tests itself, so wait for
   `Check` on the PR before merging.
@@ -120,7 +108,7 @@ not required. Releases are produced only by CI.
   reads `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
   Losing the key makes updates over existing installs impossible.
 - Optional build secrets: `LASTFM_API_KEY`, `LASTFM_SECRET`,
-  `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER`, `DEBUG_KEYSTORE_BASE64`.
+  `ADDON_AUTH_SERVER`, `DEBUG_KEYSTORE_BASE64`.
   When one is unset, the feature that needs it is built without its endpoint
   or key.
 
