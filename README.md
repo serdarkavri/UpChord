@@ -14,7 +14,6 @@
 [![Latest release](https://img.shields.io/github/v/release/serdarkavri/UpChord?style=for-the-badge&labelColor=0d1117)](https://github.com/serdarkavri/UpChord/releases)
 [![License](https://img.shields.io/github/license/serdarkavri/UpChord?style=for-the-badge&labelColor=0d1117)](https://github.com/serdarkavri/UpChord/blob/main/LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/serdarkavri/UpChord/total?style=for-the-badge&labelColor=0d1117)](https://github.com/serdarkavri/UpChord/releases)
-[![Listening now](https://api.bitchord.kushagrasingh.in/api/stats/live/badge.svg)](https://api.bitchord.kushagrasingh.in/api/stats/live)
 
 <br/>
 
