@@ -2,7 +2,8 @@
 
 Durable context for coding agents. This file records decisions and failure
 modes that are expensive to rediscover. It is not a changelog. Read
-`AGENTS.md` for the repository map, commands and conventions.
+`AGENTS.md` for the repository map, commands, release workflow and
+conventions.
 
 ## Product identity
 
@@ -140,8 +141,6 @@ These facts were established before the web port and remain reference points:
 - A watch build only pairs with a phone build of the same flavor *and* the same
   signing key. A local prod watch APK will not pair with a CI-signed prod
   phone; release watch APKs must come from CI.
-- `AGENTS.md` is listed under "AI agent configuration" in `.gitignore`.
-  Creating or editing it does not make it tracked.
 - Web `vite build` fails without `VITE_PARTY_SERVER_URL`. CI supplies a
   placeholder; real deploys use the Pages variable.
 - The web app's extension download/version check reads
@@ -159,7 +158,8 @@ These facts were established before the web port and remain reference points:
   commits or PRs.
 - Never commit keystores, `keystore.properties`, `local.properties`, API keys,
   APKs, AABs or build output.
-- `.claude/` and agent configuration are local-only.
+- `.claude/` is local-only. `AGENTS.md` and the per-agent `*.md` files are
+  tracked so work from GitHub has the same instructions.
 - Keep comments that record measured failure modes; they are part of the
   project's engineering memory.
 
@@ -194,3 +194,28 @@ These facts were established before the web port and remain reference points:
   start playback; the next cold start restores it.
 - Drive backup still carries settings and listening months. Library sync
   through Drive is not implemented yet.
+
+## GitHub-first workflow (2026-12-13)
+
+- Work is pushed to `serdarkavri/UpChord` and verified by GitHub Actions; the
+  maintainer works without a local Android SDK. Release APKs come only from
+  `release-apk.yml` on push to `main`. See `AGENTS.md` for the procedure.
+- The repository is a fork of `kushagrasinghx/BitChord`. Some runtime and CI
+  endpoints still point at upstream: Automix models download from upstream
+  `BitChord` releases (`AutomixModels.kt`), Listen Together invite links and
+  presence use upstream hosts, `deploy-backend.yml` health-checks
+  `api.bitchord.kushagrasingh.in`, and `FUNDING.yml` names the upstream
+  author. Changing any of them needs a replacement endpoint first.
+- As of this date the repository holds only the four release-signing secrets.
+  `LASTFM_*`, `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER`,
+  `DEBUG_KEYSTORE_BASE64`, `ORACLE_*` and `VITE_PARTY_SERVER_URL` are unset,
+  so CI release APKs ship without Last.fm keys, a Listen Together server or
+  addon auth, and `deploy-backend.yml` fails on every backend push.
+- `feat/ymusic-features` branched before the UpChord rename. It uses
+  `com.music.bitchord` packages, application id `com.upchord.app`, version
+  1.10.1, and publishes pre-releases tagged `upchord-v1.10.1-<run>` from its own
+  `android.yml`. It is a different app id from `main`'s
+  `com.serdarkavri.upchord`; the two install side by side and do not update
+  each other. It also adds lowercase `memory.md`/`agent.md`, which collide with
+  `Memory.md` on case-insensitive filesystems (Android shared storage, Windows,
+  macOS). Port its features onto `main` rather than merging it as is.

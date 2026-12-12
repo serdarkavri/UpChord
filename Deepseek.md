@@ -30,8 +30,7 @@ only DeepSeek-specific working rules.
 
 ## Environment notes
 
-- `AGENTS.md` and `.claude/` are gitignored here; local agent files are not
-  tracked by default.
+- `AGENTS.md` is tracked; `.claude/` is gitignored.
 - Android modules are included only when an SDK is present.
 - Use the Gradle wrapper, JDK 17, Node 22+ and corepack pnpm.
 - Never touch secrets, keystores, `local.properties` or build artifacts.

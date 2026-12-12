@@ -34,8 +34,7 @@ only Gemini-specific working rules.
 
 ## Environment notes
 
-- `AGENTS.md` and `.claude/` are gitignored here; local agent files stay local
-  unless the ignore rule is deliberately changed.
+- `AGENTS.md` is tracked; `.claude/` is gitignored.
 - Android modules `:app`, `:tv` and `:wearos` are included only when an Android
   SDK is present.
 - Use the Gradle wrapper (`./gradlew`), JDK 17, Node 22+ and corepack pnpm.

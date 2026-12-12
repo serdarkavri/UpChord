@@ -21,8 +21,8 @@ only OpenCode-specific working rules.
 
 - This repository has no OpenCode-specific configuration; `AGENTS.md` is the
   canonical instruction file.
-- `AGENTS.md` is gitignored here, along with `.claude/`. Local agent files stay
-  local unless the ignore rule is deliberately changed.
+- `AGENTS.md` is tracked; `.claude/` and other local agent session files are
+  gitignored.
 - Use the Gradle wrapper (`./gradlew`), not a system Gradle.
 - Android modules `:app`, `:tv` and `:wearos` are included only when an Android
   SDK is present.
