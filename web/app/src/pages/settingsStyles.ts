@@ -1,6 +1,6 @@
 /*
  * Grouped inset rows, the settings idiom the app uses elsewhere: the
- * Extension, Settings, Discord and Listen Together pages.
+ * Extension, Settings and Discord pages.
  */
 
 const row = 'relative flex items-center justify-between px-4 py-[14px] type-title-3 hairline-[16px] transition-colors duration-150 hover:bg-white/5';

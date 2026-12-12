@@ -51,7 +51,7 @@ almost never usable, so nearly every mix took its plain-crossfade fallback:
 
 AutoMix plays whole decoded files through `signalsmith-stretch` worklets.
 UpChord streams YouTube through Shaka into two `<audio>` decks, which the
-lyrics, video, Listen Together and Media Session code all read. So:
+lyrics, video and Media Session code all read. So:
 
 - `engine/deck.ts` keeps AutoMix's Deck interface (Timeline mirror,
   3-band EQ, gain, `playAt` / `pauseAt` / `setRate`, scheduled changes posted
