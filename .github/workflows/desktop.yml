@@ -97,10 +97,10 @@ jobs:
           echo "Desktop version $version"
 
       - name: Typecheck
-        run: pnpm --filter @bitchord/desktop typecheck
+        run: pnpm --filter @upchord/desktop typecheck
 
       - name: Build the site and the app
-        run: pnpm --filter @bitchord/desktop build:app
+        run: pnpm --filter @upchord/desktop build:app
         env:
           BITCHORD_ADDON_AUTH_URL: ${{ secrets.BITCHORD_ADDON_AUTH_URL }}
 
