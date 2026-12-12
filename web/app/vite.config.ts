@@ -14,24 +14,22 @@ function devExtensionId(): string {
   }
 }
 
-export default defineConfig(() => {
-  return {
-    plugins: [react(), tailwindcss()],
-    define: {
-      DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),
-    },
-    resolve: {
-      alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-    },
-    // AutoMix's analysis worker (playback/automix): essentia.js's 2021-era
-    // Emscripten glue breaks under dep pre-bundling, and the worker is a module.
-    optimizeDeps: { exclude: ['essentia.js'] },
-    worker: { format: 'es' },
-    server: {
-      // The extension's externally_connectable and DNR rules name this origin
-      // exactly, so the port must not drift to 5174 when 5173 is busy.
-      port: 5173,
-      strictPort: true,
-    },
-  };
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  define: {
+    DEV_EXTENSION_ID: JSON.stringify(devExtensionId()),
+  },
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  // AutoMix's analysis worker (playback/automix): essentia.js's 2021-era
+  // Emscripten glue breaks under dep pre-bundling, and the worker is a module.
+  optimizeDeps: { exclude: ['essentia.js'] },
+  worker: { format: 'es' },
+  server: {
+    // The extension's externally_connectable and DNR rules name this origin
+    // exactly, so the port must not drift to 5174 when 5173 is busy.
+    port: 5173,
+    strictPort: true,
+  },
 });
