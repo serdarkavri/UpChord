@@ -372,6 +372,12 @@
     <string name="history_sign_in_required">ลงชื่อเข้าใช้เพื่อดูสิ่งที่คุณเคยฟัง</string>
     <string name="history_empty">ยังไม่มีการเล่นเพลง</string>
     <string name="no_results">ไม่มีผลลัพธ์</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">รูปทรงโค้งมนขึ้น พื้นผิวโทนสี และสีที่คุณเลือก</string>
+    <string name="background_color">สีพื้นหลัง</string>
+    <string name="accent_color">สีเน้น</string>
+    <string name="color_default">ค่าเริ่มต้น</string>
+    <string name="color_wallpaper">วอลเปเปอร์</string>
     <string name="add_media_server">เพิ่ม Jellyfin หรือ Navidrome</string>
     <string name="add_media_server_detail">เล่น FLAC และไฟล์อื่นจากเซิร์ฟเวอร์เพลงของคุณเอง</string>
     <string name="media_server_description">เซิร์ฟเวอร์ Jellyfin, Navidrome หรือ Subsonic อื่นของคุณ เพลงจะแสดงใต้ส่วนเสริมในการค้นหา และเพลงที่เพิ่มเข้าคิวจากที่ใดก็ตามจะเล่นจากเซิร์ฟเวอร์ของคุณเมื่อมีเพลงนั้น</string>

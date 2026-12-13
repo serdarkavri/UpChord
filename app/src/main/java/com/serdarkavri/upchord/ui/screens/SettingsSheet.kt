@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,6 +49,9 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.FormatColorFill
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
@@ -120,7 +124,13 @@ import androidx.compose.ui.input.pointer.positionChanged
 import kotlin.math.abs
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -273,6 +283,9 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
+    val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
+    val expressiveAccent by AppSettings.expressiveAccent.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1145,6 +1158,41 @@ fun SettingsScreen(
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
+            }
+            val expressiveTitle = stringResource(R.string.material_expressive)
+            row(expressiveTitle, "material", "expressive", "material you", "colour", "color", "theme") {
+                SettingsRow(
+                    icon = Icons.Rounded.Palette,
+                    title = expressiveTitle,
+                    subtitle = stringResource(R.string.material_expressive_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = materialExpressive,
+                            onCheckedChange = AppSettings::setMaterialExpressive,
+                        )
+                    },
+                    onClick = { AppSettings.setMaterialExpressive(!materialExpressive) },
+                )
+            }
+            if (materialExpressive) {
+                val backgroundTitle = stringResource(R.string.background_color)
+                row(backgroundTitle, "background", "colour", "color", "black", "white") {
+                    SettingsRow(icon = Icons.Rounded.FormatColorFill, title = backgroundTitle)
+                    ThemeColorSwatches(
+                        options = BACKGROUND_SWATCHES,
+                        selected = expressiveBackground,
+                        onSelect = AppSettings::setExpressiveBackground,
+                    )
+                }
+                val accentTitle = stringResource(R.string.accent_color)
+                row(accentTitle, "accent", "button", "colour", "color", "wallpaper") {
+                    SettingsRow(icon = Icons.Rounded.ColorLens, title = accentTitle)
+                    ThemeColorSwatches(
+                        options = accentSwatches(),
+                        selected = expressiveAccent,
+                        onSelect = AppSettings::setExpressiveAccent,
+                    )
+                }
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -3390,6 +3438,109 @@ private fun HiddenEntry(title: String, subtitle: String, onUnhide: () -> Unit) {
         }
         TextButton(onClick = onUnhide) {
             Text(stringResource(R.string.unhide))
+        }
+    }
+}
+
+/** One colour a theme setting can take: its stored value and what it looks like. */
+private class ThemeSwatch(val value: String, val color: Color?)
+
+private val BACKGROUND_SWATCHES = listOf(
+    ThemeSwatch(AppSettings.THEME_COLOR_DEFAULT, null),
+    ThemeSwatch("#000000", Color(0xFF000000)),
+    ThemeSwatch("#121212", Color(0xFF121212)),
+    ThemeSwatch("#1C1416", Color(0xFF1C1416)),
+    ThemeSwatch("#0F1622", Color(0xFF0F1622)),
+    ThemeSwatch("#101A14", Color(0xFF101A14)),
+    ThemeSwatch("#FBF7F2", Color(0xFFFBF7F2)),
+    ThemeSwatch("#FFFFFF", Color(0xFFFFFFFF)),
+)
+
+/** The accents on offer; the wallpaper's only where Android has one to give. */
+private fun accentSwatches(): List<ThemeSwatch> = buildList {
+    add(ThemeSwatch(AppSettings.THEME_COLOR_DEFAULT, null))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(ThemeSwatch(AppSettings.THEME_COLOR_WALLPAPER, null))
+    add(ThemeSwatch("#FFFFFF", Color(0xFFFFFFFF)))
+    add(ThemeSwatch("#FFB3AE", Color(0xFFFFB3AE)))
+    add(ThemeSwatch("#FA2D48", Color(0xFFFA2D48)))
+    add(ThemeSwatch("#FF9F0A", Color(0xFFFF9F0A)))
+    add(ThemeSwatch("#FFD60A", Color(0xFFFFD60A)))
+    add(ThemeSwatch("#30D158", Color(0xFF30D158)))
+    add(ThemeSwatch("#64D2FF", Color(0xFF64D2FF)))
+    add(ThemeSwatch("#0A84FF", Color(0xFF0A84FF)))
+    add(ThemeSwatch("#BF5AF2", Color(0xFFBF5AF2)))
+    add(ThemeSwatch("#000000", Color(0xFF000000)))
+}
+
+/**
+ * A row of colour circles for a theme setting, the chosen one ringed.
+ *
+ * "Default" is drawn half black, half white — it is whatever the theme says —
+ * and "wallpaper" as a colour wheel, since the colour it stands for depends on
+ * the phone.
+ */
+@Composable
+private fun ThemeColorSwatches(
+    options: List<ThemeSwatch>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    val ring = MaterialTheme.colorScheme.onBackground
+    val outline = MaterialTheme.colorScheme.outline
+    val defaultLabel = stringResource(R.string.color_default)
+    val wallpaperLabel = stringResource(R.string.color_wallpaper)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        options.forEach { swatch ->
+            val isSelected = swatch.value == selected
+            val fill: Brush = when (swatch.value) {
+                AppSettings.THEME_COLOR_DEFAULT -> Brush.horizontalGradient(
+                    0f to Color.Black, 0.5f to Color.Black, 0.5f to Color.White, 1f to Color.White,
+                )
+                AppSettings.THEME_COLOR_WALLPAPER -> Brush.sweepGradient(
+                    listOf(
+                        Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7BE495),
+                        Color(0xFF4FACFE), Color(0xFFB06AB3), Color(0xFFFF5F6D),
+                    ),
+                )
+                else -> SolidColor(swatch.color ?: Color.Transparent)
+            }
+            val label = when (swatch.value) {
+                AppSettings.THEME_COLOR_DEFAULT -> defaultLabel
+                AppSettings.THEME_COLOR_WALLPAPER -> wallpaperLabel
+                else -> swatch.value
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .border(2.dp, if (isSelected) ring else Color.Transparent, CircleShape)
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(1.dp, outline, CircleShape)
+                    .clickable { onSelect(swatch.value) }
+                    .semantics {
+                        contentDescription = label
+                        this.selected = isSelected
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) {
+                    val tint = swatch.color?.let { if (it.luminance() > 0.45f) Color.Black else Color.White }
+                        ?: Color.White
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }

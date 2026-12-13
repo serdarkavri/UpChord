@@ -377,6 +377,8 @@ import com.serdarkavri.upchord.ui.replay.ReplayStories
 import com.serdarkavri.upchord.ui.replay.ReplayStoryPage
 import com.serdarkavri.upchord.ui.replay.rememberReplayState
 import com.serdarkavri.upchord.ui.theme.UpChordTheme
+import com.serdarkavri.upchord.ui.theme.expressiveStyleOf
+import com.serdarkavri.upchord.ui.theme.isEffectivelyDark
 import com.serdarkavri.upchord.ui.theme.rememberArtworkPalette
 import com.serdarkavri.upchord.data.canvas.AppleArtistArtRepository
 import com.serdarkavri.upchord.data.canvas.keyColors
@@ -438,6 +440,9 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
+            val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
+            val expressiveAccent by AppSettings.expressiveAccent.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -446,12 +451,21 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
-            val darkTheme = when (theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+            val expressive = remember(materialExpressive, expressiveBackground, expressiveAccent) {
+                expressiveStyleOf(materialExpressive, expressiveBackground, expressiveAccent)
             }
-            UpChordTheme(darkTheme = darkTheme, font = appFont) {
+            // An Expressive background decides light or dark by itself; see
+            // [isEffectivelyDark]. Everything below — the status-bar icons
+            // included — follows the answer.
+            val darkTheme = isEffectivelyDark(
+                themeDark = when (theme) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                },
+                style = expressive,
+            )
+            UpChordTheme(darkTheme = darkTheme, font = appFont, expressive = expressive) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for UpChord, is a page that
                 // paints no background of its own. Everywhere a page is not

@@ -352,6 +352,12 @@
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
     <string name="no_results">אין תוצאות</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">צורות מעוגלות יותר, משטחים טונאליים וצבעים לבחירתך</string>
+    <string name="background_color">צבע רקע</string>
+    <string name="accent_color">צבע הדגשה</string>
+    <string name="color_default">ברירת מחדל</string>
+    <string name="color_wallpaper">טפט</string>
     <string name="add_media_server">הוספת Jellyfin או Navidrome</string>
     <string name="add_media_server_detail">ניגון FLAC וקבצים אחרים משרת המוזיקה שלך</string>
     <string name="media_server_description">שרת Jellyfin,‏ Navidrome או Subsonic אחר שלך. השירים שלו מופיעים בחיפוש תחת תוספים, ושיר שנוסף לתור מכל מקום מתנגן מהשרת שלך כשהוא נמצא בו.</string>

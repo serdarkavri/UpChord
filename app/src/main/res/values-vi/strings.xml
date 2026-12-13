@@ -392,6 +392,12 @@
     <string name="history_sign_in_required">Đăng nhập để xem những gì bạn đã nghe gần đây</string>
     <string name="history_empty">Chưa phát bài nào</string>
     <string name="no_results">Không có kết quả</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">Hình dạng bo tròn hơn, bề mặt theo tông màu và màu sắc bạn chọn</string>
+    <string name="background_color">Màu nền</string>
+    <string name="accent_color">Màu nhấn</string>
+    <string name="color_default">Mặc định</string>
+    <string name="color_wallpaper">Hình nền</string>
     <string name="add_media_server">Thêm Jellyfin hoặc Navidrome</string>
     <string name="add_media_server_detail">Phát FLAC và các tệp khác từ máy chủ nhạc của riêng bạn</string>
     <string name="media_server_description">Máy chủ Jellyfin, Navidrome hoặc Subsonic khác của bạn. Bài hát của nó xuất hiện trong mục Tiện ích bổ sung khi tìm kiếm, và bài hát thêm vào hàng chờ từ bất kỳ đâu sẽ phát từ máy chủ của bạn nếu có.</string>

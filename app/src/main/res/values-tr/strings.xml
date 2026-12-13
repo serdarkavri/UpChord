@@ -378,6 +378,12 @@
     <string name="history_sign_in_required">Ne dinlediğini görmek için giriş yap</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
     <string name="no_results">Sonuç yok</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">Daha yuvarlak şekiller, tonlu yüzeyler ve seçtiğin renkler</string>
+    <string name="background_color">Arka plan rengi</string>
+    <string name="accent_color">Vurgu rengi</string>
+    <string name="color_default">Varsayılan</string>
+    <string name="color_wallpaper">Duvar kağıdı</string>
     <string name="add_media_server">Jellyfin veya Navidrome ekle</string>
     <string name="add_media_server_detail">Kendi müzik sunucundaki FLAC ve diğer dosyaları çal</string>
     <string name="media_server_description">Jellyfin, Navidrome veya başka bir Subsonic sunucun. Şarkıları Arama\'da Eklentiler altında çıkar; nereden sıraya eklenirse eklensin, sunucunda olan şarkı oradan çalar.</string>
