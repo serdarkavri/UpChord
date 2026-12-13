@@ -7,6 +7,12 @@ each published APK.
 
 ### Changed
 
+- **A new app icon and logo.** The mark is now three nested U arches in white on
+  the same red gradient. It replaces the old wordmark everywhere the app draws
+  it: the launcher icon in every style, the themed and notification icons, the
+  Home heading, the Mixes tiles, the Top Picks corners, the Replay cards and
+  stories, and the welcome page. Because the new mark is nearly square where the
+  old one was wide, those places were resized to match.
 - **Convert to audio on a Videos tab video keeps its own sound.** It used to
   search YouTube Music for a song by the video's title, which for an ordinary
   video found nothing or a stranger's song. Now the picture is dropped and the
