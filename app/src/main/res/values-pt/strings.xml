@@ -238,6 +238,9 @@
     <string name="hide_volume_bar_subtitle">Remove o controle de volume do player principal</string>
     <string name="hide_status_bar_in_player">Ocultar barra de status no player</string>
     <string name="hide_status_bar_in_player_subtitle">Oculta o relógio, a bateria e os ícones de notificação enquanto o player principal está aberto</string>
+    <string name="crash_reports">Relatórios de falhas</string>
+    <string name="crash_reports_none">Nenhuma falha registrada. Os relatórios ficam neste dispositivo até você compartilhar um.</string>
+    <string name="crash_reports_latest">Última falha %1$s. Toque para compartilhar o relatório.</string>
     <string name="hide_song_status">Ocultar status da música</string>
     <string name="hide_song_status_subtitle">Oculta o texto “Tocando de” ou “Tocado por” no player principal</string>
     <string name="off">Desativado</string>
