@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -75,6 +76,7 @@ object StreamResolver {
      */
     fun forgetResolved() {
         recent.clear()
+        sabrPlans.clear()
     }
 
     private const val TAG = "UpChord"
@@ -375,6 +377,8 @@ object StreamResolver {
     fun onSessionChanged() {
         InnerTubeXResolver.onSessionChanged()
         unplayable.clear()
+        sabrPlans.clear()
+        sabrFailed.clear()
         UploadedTracks.clear()
     }
 
@@ -449,6 +453,10 @@ object StreamResolver {
                     if (!isLiveUrl(found.url)) found
                     else timed("$videoId live HLS") { liveHlsStream(videoId) } ?: found
                 }
+                // Between the two on purpose: it costs one extraction and either
+                // answers or says no, where the scrape below can hold the call
+                // open for the better part of a minute before saying the same.
+                ?: sabrStream(videoId)
                 ?: run {
                     TrackLog.w(TAG, "InnerTubeX found no usable stream for $videoId; falling back to extraction")
                     timed("$videoId newPipeStream") { newPipeStream(videoId, ::pickForQuality) }
@@ -597,7 +605,92 @@ object StreamResolver {
 
     /** The headers a media fetch for [url] must carry to match whoever minted it. */
     fun mediaHeadersFor(url: String): Map<String, String> =
-        InnerTubeXResolver.headersFor(url) ?: PlayerClient.forStreamUrl(url).mediaHeaders()
+        // A SABR session is not fetched from a URL, so there is nothing to dress.
+        if (isSabrUrl(url)) emptyMap()
+        else InnerTubeXResolver.headersFor(url) ?: PlayerClient.forStreamUrl(url).mediaHeaders()
+
+    // ---- SABR ---------------------------------------------------------------
+
+    /**
+     * The "URL" a track served over SABR is known by.
+     *
+     * Everything that hands a resolved stream around — the resolver chain, the
+     * cache's record of who served it, read-ahead's pins — deals in URLs, and
+     * a SABR session has none. This stands in for one so it can travel through
+     * all of them untouched; the data source at the bottom of the chain is the
+     * only thing that reads it, and looks the session up by [videoId]. The host
+     * is googlevideo's so the cache files the bytes under YouTube, which is whose
+     * they are.
+     */
+    fun sabrUrl(videoId: String): String = "$SABR_SCHEME://googlevideo.com/?v=$videoId"
+
+    fun isSabrUrl(url: String): Boolean = url.startsWith("$SABR_SCHEME://")
+
+    const val SABR_SCHEME = "sabr"
+
+    private class SabrEntry(val plan: InnerTubeXResolver.SabrPlan, val at: Long)
+
+    private val sabrPlans = ConcurrentHashMap<String, SabrEntry>()
+
+    /** Tracks whose SABR session failed, and when: not asked for again until [SABR_RETRY_MS] has passed. */
+    private val sabrFailed = ConcurrentHashMap<String, Long>()
+
+    /** The live SABR session for [videoId], if [resolve] settled on one. */
+    fun sabrPlanFor(videoId: String): InnerTubeXResolver.SabrPlan? =
+        sabrPlans[videoId]?.takeIf { MonotonicClock.nowMs() - it.at < URL_TTL_MS }?.plan
+
+    /**
+     * [videoId]'s SABR session failed while playing. It is forgotten, so the
+     * retry ExoPlayer is about to make resolves afresh, and not offered again
+     * for a while: the same session would fail the same way, and the walk
+     * should reach the scrape instead of coming back here.
+     */
+    fun onSabrFailed(videoId: String, error: Throwable) {
+        sabrPlans.remove(videoId)
+        recent.remove(videoId)
+        sabrFailed[videoId] = MonotonicClock.nowMs()
+        TrackLog.w(TAG, "SABR failed for $videoId: ${error.javaClass.simpleName}: ${error.message}")
+    }
+
+    /**
+     * A SABR session for [videoId], when no client would give a URL.
+     *
+     * Bounded by [SABR_PLAN_TIMEOUT_MS]: this is a fallback inserted in front of
+     * a slow one, and is only worth having if it is faster than what it saves.
+     * Every failure is an answer of "no" rather than an error, so the scrape
+     * still gets its turn — including the permanent ones, which it re-derives
+     * and is better placed to word.
+     */
+    private suspend fun sabrStream(videoId: String): Stream? {
+        sabrFailed[videoId]?.let { failedAt ->
+            if (MonotonicClock.nowMs() - failedAt < SABR_RETRY_MS) return null
+            sabrFailed.remove(videoId)
+        }
+        val plan = try {
+            timed("$videoId SABR plan") {
+                withTimeoutOrNull(SABR_PLAN_TIMEOUT_MS) {
+                    InnerTubeXResolver.extractSabr(
+                        videoId = videoId,
+                        maxKbps = maxKbps(),
+                        uploaded = UploadedTracks.contains(videoId),
+                        premium = premiumAudio(),
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "SABR found no session for $videoId: ${e.javaClass.simpleName}: ${e.message}")
+            return null
+        } ?: return null
+        if (sabrPlans.size >= MAX_REMEMBERED) sabrPlans.clear()
+        sabrPlans[videoId] = SabrEntry(plan, MonotonicClock.nowMs())
+        TrackLog.d(TAG, "resolved $videoId over SABR via ${plan.profileId} @ ${plan.kbps}kbps")
+        return Stream(sabrUrl(videoId), plan.kbps, plan.mimeType, plan.loudnessDb)
+    }
+
+    private const val SABR_PLAN_TIMEOUT_MS = 20_000L
+    private const val SABR_RETRY_MS = 10 * 60 * 1000L
 
     private const val INNERTUBEX_ATTEMPTS = 3
 
@@ -1224,8 +1317,12 @@ object StreamResolver {
      * so read-ahead would have no way to know when it was finished. Resolving
      * is memoised, so asking costs nothing beyond the first time.
      */
-    suspend fun contentLength(videoId: String): Long? =
-        resolve(videoId).toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
+    suspend fun contentLength(videoId: String): Long? {
+        val url = resolve(videoId)
+        // A SABR session states its size up front instead of in a URL.
+        if (isSabrUrl(url)) return sabrPlanFor(videoId)?.bootstrap?.contentLengthBytes
+        return url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
+    }
 
     private class Resolved(val url: String, val at: Long)
 

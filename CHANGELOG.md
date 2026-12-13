@@ -44,6 +44,13 @@ each published APK.
 
 ### Added
 
+- **Tracks YouTube only serves over SABR now play.** When no client hands out a
+  plain stream URL, the resolver asks for a SABR session before it falls back to the
+  slow page scrape, and a new data source reads the session's bytes for the
+  player. SABR is the protocol YouTube's own web player streams with; more clients
+  are being moved onto it, and a track they would only offer that way used to sit on
+  "Loading lossless" until the scrape gave up. Tracks that already resolve to a URL
+  are untouched.
 - **Your own Jellyfin or Navidrome server as a source.** Settings → Sources has
   a new "Add Jellyfin or Navidrome" row: type the server's address, username
   and password, and UpChord finds out which kind it is and signs in. Navidrome

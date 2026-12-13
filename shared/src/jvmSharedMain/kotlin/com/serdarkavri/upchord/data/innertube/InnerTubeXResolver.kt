@@ -18,6 +18,10 @@ import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeLocale
+import com.metrolist.innertubex.sabr.ExperimentalSabrApi
+import com.metrolist.innertubex.sabr.SabrAudioStream
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrChunk
 import com.serdarkavri.upchord.data.Http
 import com.serdarkavri.upchord.data.TrackLog
 import io.ktor.client.HttpClient
@@ -31,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -165,6 +170,21 @@ object InnerTubeXResolver {
         expectSuccess = false
     }
 
+    /**
+     * What SABR requests go through. Not [http]: that one negotiates JSON and
+     * would tag every request with an `Accept: application/json` the media
+     * server has no use for, on bodies that are protobuf.
+     */
+    private val sabrHttp = HttpClient(OkHttp) {
+        engine { preconfigured = Http.client }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 15_000
+            socketTimeoutMillis = 20_000
+        }
+        expectSuccess = false
+    }
+
     private val logger = InnerTubeLogger { event ->
         if (event.level == InnerTubeLogLevel.DEBUG && !debugLogging) return@InnerTubeLogger
         val details = if (event.details.isEmpty()) "" else event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
@@ -273,6 +293,129 @@ object InnerTubeXResolver {
         if (minted.size >= MAX_REMEMBERED) minted.clear()
         minted[extracted.url] = extracted
         return extracted
+    }
+
+    /**
+     * A track YouTube will only hand over through SABR, the streaming protocol
+     * its web player speaks, instead of as a URL that can be fetched.
+     *
+     * There is nothing to put in a request header here: the session, the PoToken
+     * and the server's own configuration all travel inside [bootstrap], and the
+     * bytes arrive through [sabrChunks] rather than from a URL.
+     */
+    class SabrPlan(
+        val videoId: String,
+        val bootstrap: SabrBootstrap,
+        val kbps: Int,
+        val mimeType: String,
+        val loudnessDb: Double?,
+        /** InnerTubeX's catalog id for the client that minted [bootstrap]; what a refusal skips. */
+        val profileId: String,
+        /** Mints the streaming PoToken the server asks for part-way through, when [bootstrap] carries none. */
+        val tokenSupplier: (suspend () -> ByteArray?)?,
+    )
+
+    /**
+     * The SABR session for [videoId], for when no client will give a plain URL.
+     *
+     * SABR is asked for alone (`sabrFirst`) rather than alongside URLs: this is
+     * only reached after the URL walk has found nothing, and a second walk that
+     * could again settle on a refused URL would repeat that failure instead of
+     * trying the one route not yet tried.
+     *
+     * @return null when no client offered a SABR session, or the ones that did
+     *   are ruled out by [skipClients].
+     * @throws com.metrolist.innertubex.extraction.StreamResolveException with a
+     *   reason when InnerTubeX exhausted its catalog.
+     */
+    @OptIn(ExperimentalSabrApi::class)
+    suspend fun extractSabr(
+        videoId: String,
+        maxKbps: Int,
+        skipClients: Set<String> = emptySet(),
+        uploaded: Boolean = false,
+        premium: Boolean = false,
+    ): SabrPlan? {
+        innerTube.cookie = Innertube.cookie
+        innerTube.visitorData = Innertube.ensureVisitorData()
+        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+        val stream = extractor.extract(
+            videoId = videoId,
+            hints = ContentHints(isUploaded = true.takeIf { uploaded }, sabrFirst = true)
+                .withPremium(premium && maxKbps >= PREMIUM_OPUS_KBPS)
+                .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
+            excludedClients = excludedFor(videoId) + skipClients,
+            audioQuality = when {
+                maxKbps <= LOW_KBPS -> AudioQuality.LOW
+                else -> AudioQuality.AUTO
+            },
+            clientPlaybackNonce = generateClientPlaybackNonce(),
+        ) ?: return null
+        val bootstrap = stream.sabrBootstrap ?: return null
+        val mime = stream.mimeType?.takeIf { it.isNotBlank() } ?: bootstrap.mimeType
+        val kbps = (stream.bitrate ?: 0).takeIf { it > 0 }?.div(1000)
+            ?: bootstrap.contentLengthBytes?.takeIf { bootstrap.durationMs > 0 }
+                ?.let { (it * 8 / bootstrap.durationMs).toInt() }
+            ?: 0
+        return SabrPlan(
+            videoId = videoId,
+            bootstrap = bootstrap,
+            kbps = kbps,
+            mimeType = if (stream.codecs.isNullOrBlank()) mime else "$mime; codecs=\"${stream.codecs}\"",
+            loudnessDb = stream.loudnessDb,
+            profileId = stream.profileId,
+            tokenSupplier = streamingTokenSupplier(bootstrap),
+        )
+    }
+
+    /**
+     * [plan]'s audio as the contiguous bytes of one file, from the start.
+     *
+     * Chunks arrive in order with `startRange` naming where each belongs, so a
+     * consumer that appends them has the same file a plain download would have
+     * written. Not paced against playback: the point is to have the bytes the
+     * player is waiting on as soon as the network can bring them.
+     */
+    @OptIn(ExperimentalSabrApi::class)
+    fun sabrChunks(plan: SabrPlan): Flow<SabrChunk> =
+        SabrAudioStream(
+            httpClient = sabrHttp,
+            bootstrap = plan.bootstrap,
+            maxRequestsWithoutProgress = 3,
+            tokenSupplier = plan.tokenSupplier,
+            logger = logger,
+        ).chunks()
+
+    /** Tells the PoToken provider its attestation was refused, so the next mint starts afresh. */
+    suspend fun invalidateAttestation() {
+        runCatching { poTokens?.invalidateAttestation() }
+    }
+
+    /**
+     * The streaming PoToken for [bootstrap], decoded to the bytes SABR carries,
+     * or null when it already holds one or nothing here can mint one.
+     *
+     * Called by the stream when the server asks for a streaming token, so it is
+     * minted on demand rather than up front.
+     */
+    private fun streamingTokenSupplier(bootstrap: SabrBootstrap): (suspend () -> ByteArray?)? {
+        if (bootstrap.poToken != null || poTokens == null) return null
+        return supplier@{
+            val provider = poTokens ?: return@supplier null
+            val visitor = bootstrap.tokenVisitorData?.takeIf { it.isNotBlank() }
+                ?: Innertube.ensureVisitorData()
+                ?: return@supplier null
+            val result = provider.getPoToken(bootstrap.videoId, visitor, null)
+            if (result == null || result.visitorData != visitor) return@supplier null
+            val token = result.streamingDataToken
+            if (token.isBlank() || token.length > MAX_STREAMING_TOKEN_CHARS) return@supplier null
+            // URL-safe on the wire from some providers, standard from others.
+            val standard = token.replace('-', '+').replace('_', '/')
+            runCatching {
+                java.util.Base64.getDecoder()
+                    .decode(standard.padEnd(standard.length + (4 - standard.length % 4) % 4, '='))
+            }.getOrNull()?.takeIf { it.isNotEmpty() && it.size <= MAX_STREAMING_TOKEN_BYTES }
+        }
     }
 
     /** A music video's picture: a video-only stream, and the identity its fetch has to wear. */
@@ -417,6 +560,9 @@ object InnerTubeXResolver {
     private const val PREMIUM_OPUS_KBPS = 256
     private const val EXCLUDE_MS = 10 * 60 * 1000L
     private const val MAX_REMEMBERED = 64
+
+    private const val MAX_STREAMING_TOKEN_CHARS = 21_848
+    private const val MAX_STREAMING_TOKEN_BYTES = 16 * 1024
     /** Off the cold-start path; the first tap on a track is rarely sooner. */
     private const val WARM_DELAY_MS = 2_000L
     private const val KEPT_PLAYERS = 3
