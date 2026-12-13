@@ -602,6 +602,14 @@
     <string name="history_sign_in_required">Sign in to see what you have been listening to</string>
     <string name="history_empty">Nothing played yet</string>
     <string name="no_results">No results</string>
+    <string name="videos">Videos</string>
+    <string name="search_videos_hint">Search videos</string>
+    <string name="videos_trending">Trending</string>
+    <string name="videos_music">Music</string>
+    <string name="videos_gaming">Gaming</string>
+    <string name="videos_news">News</string>
+    <string name="videos_sports">Sports</string>
+    <string name="videos_podcasts">Podcasts</string>
     <string name="downloaded_playlist_empty">Nothing from this playlist remains on this device</string>
     <string name="no_local_audio_found">No audio files found on this device</string>
     <string name="no_internet_connection">No internet connection</string>

@@ -16,6 +16,13 @@ each published APK.
 
 ### Added
 
+- **A Videos tab** between Library and Search. It lists videos from all of
+  YouTube, not only music videos: a row of subjects (trending, music, gaming,
+  news, sports, podcasts) to start from, and a search field in the bar for
+  anything else. Tapping a video plays it with the rest of the list behind it.
+  The list loads more as you scroll. It asks YouTube anonymously, with no
+  account, and the rows have the same menu as any other song: queue, save,
+  hide, share.
 - **SponsorBlock for music videos** (Settings › Content Preferences, off by
   default). A music video playing its own audio skips the spans the
   SponsorBlock community marked as not music: intros, skits, outros, sponsor

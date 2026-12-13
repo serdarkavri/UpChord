@@ -378,6 +378,14 @@
     <string name="history_sign_in_required">Ne dinlediğini görmek için giriş yap</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
     <string name="no_results">Sonuç yok</string>
+    <string name="videos">Videolar</string>
+    <string name="search_videos_hint">Video ara</string>
+    <string name="videos_trending">Trendler</string>
+    <string name="videos_music">Müzik</string>
+    <string name="videos_gaming">Oyun</string>
+    <string name="videos_news">Haberler</string>
+    <string name="videos_sports">Spor</string>
+    <string name="videos_podcasts">Podcast\'ler</string>
     <string name="downloaded_playlist_empty">Bu çalma listesinden bu cihazda hiçbir şey kalmadı</string>
     <string name="no_local_audio_found">Bu cihazda ses dosyası bulunamadı</string>
     <string name="no_internet_connection">İnternet bağlantısı yok</string>

@@ -364,6 +364,14 @@
     <string name="history_sign_in_required">Inicia sesión para ver lo que has escuchado</string>
     <string name="history_empty">Todavía no has reproducido nada</string>
     <string name="no_results">No hay resultados</string>
+    <string name="videos">Vídeos</string>
+    <string name="search_videos_hint">Buscar vídeos</string>
+    <string name="videos_trending">Tendencias</string>
+    <string name="videos_music">Música</string>
+    <string name="videos_gaming">Videojuegos</string>
+    <string name="videos_news">Noticias</string>
+    <string name="videos_sports">Deportes</string>
+    <string name="videos_podcasts">Pódcasts</string>
     <string name="downloaded_playlist_empty">Ya no queda ninguna canción de esta playlist en el dispositivo</string>
     <string name="no_local_audio_found">No se encontraron archivos de audio en este dispositivo</string>
     <string name="no_internet_connection">Sin conexión a Internet</string>
