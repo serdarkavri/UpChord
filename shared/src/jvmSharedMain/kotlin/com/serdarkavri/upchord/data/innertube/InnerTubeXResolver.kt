@@ -395,9 +395,8 @@ object InnerTubeXResolver {
      * The streaming PoToken for [bootstrap], decoded to the bytes SABR carries,
      * or null when it already holds one or nothing here can mint one.
      *
-     * Asked for again by the stream when the server reports protection status
-     * 2 — see `yt-media/SABR.md` in Visually, which documents the same turn of
-     * events — so it is minted on demand rather than up front.
+     * Called by the stream when the server asks for a streaming token, so it is
+     * minted on demand rather than up front.
      */
     private fun streamingTokenSupplier(bootstrap: SabrBootstrap): (suspend () -> ByteArray?)? {
         if (bootstrap.poToken != null || poTokens == null) return null
@@ -405,6 +404,7 @@ object InnerTubeXResolver {
             val provider = poTokens ?: return@supplier null
             val visitor = bootstrap.tokenVisitorData?.takeIf { it.isNotBlank() }
                 ?: Innertube.ensureVisitorData()
+                ?: return@supplier null
             val result = provider.getPoToken(bootstrap.videoId, visitor, null)
             if (result == null || result.visitorData != visitor) return@supplier null
             val token = result.streamingDataToken
