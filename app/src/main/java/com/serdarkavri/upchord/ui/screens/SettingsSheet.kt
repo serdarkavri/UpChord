@@ -162,6 +162,7 @@ import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
 import com.serdarkavri.upchord.data.settings.BitPerfectMode
 import com.serdarkavri.upchord.playback.AudioOutputStatus
@@ -289,6 +290,7 @@ fun SettingsScreen(
     val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
+    val downloadFormat by AppSettings.downloadFormat.collectAsStateWithLifecycle()
     val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
     val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
@@ -606,6 +608,16 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.download_quality_subtitle, downloadQuality.perTrack),
                     value = downloadQuality.localizedLabel(),
                     onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_QUALITY) },
+                )
+            }
+            val downloadFormatTitle = stringResource(R.string.download_format)
+            row(downloadFormatTitle, "format", "convert", "mp3", "m4a", "aac") {
+                SettingsRow(
+                    icon = SfIcons.Extension,
+                    title = downloadFormatTitle,
+                    subtitle = stringResource(R.string.download_format_subtitle),
+                    value = stringResource(downloadFormat.label),
+                    onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_FORMAT) },
                 )
             }
             // Reads as part of Download quality above it, not as a setting
@@ -3133,6 +3145,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    DOWNLOAD_FORMAT(R.string.download_format),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -3212,6 +3225,19 @@ fun SettingsChoicePage(
                     footer = stringResource(R.string.download_quality_dialog_subtitle),
                 ) { quality ->
                     AppSettings.setDownloadQuality(quality)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.DOWNLOAD_FORMAT -> {
+                val selected by AppSettings.downloadFormat.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = DownloadFormat.entries,
+                    selected = selected,
+                    label = { stringResource(it.label) },
+                    footer = stringResource(R.string.download_format_footer),
+                ) { format ->
+                    AppSettings.setDownloadFormat(format)
                     onChosen()
                 }
             }

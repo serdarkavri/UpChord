@@ -29,6 +29,10 @@
     <string name="listen_now">Jetzt hören</string>
     <string name="downloads">Downloads</string>
     <string name="shortcut_continue_playing">Weiter abspielen</string>
+    <string name="download_format">Download-Format</string>
+    <string name="download_format_subtitle">Fertige Downloads in M4A oder MP3 umwandeln</string>
+    <string name="download_format_original">Original</string>
+    <string name="download_format_footer">Die Umwandlung läuft nach dem Download und ersetzt die Datei. Ein verlustfreier Download verliert dabei seine verlustfreie Qualität. Schlägt sie fehl, bleibt die Originaldatei erhalten.</string>
     <string name="downloaded_songs">Heruntergeladene Songs</string>
     <string name="local_music">Lokale Musik</string>
     <string name="audio_files_on_device">Audiodateien auf dem Gerät</string>

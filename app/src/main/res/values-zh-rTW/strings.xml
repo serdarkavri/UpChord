@@ -28,6 +28,10 @@
     <string name="listen_now">立即收聽</string>
     <string name="downloads">下載內容</string>
     <string name="shortcut_continue_playing">繼續播放</string>
+    <string name="download_format">下載格式</string>
+    <string name="download_format_subtitle">將完成的下載轉換為 M4A 或 MP3</string>
+    <string name="download_format_original">原始</string>
+    <string name="download_format_footer">轉換會在下載完成後進行，並取代原檔案。轉換無損下載會失去無損音質。轉換失敗時會保留原檔案。</string>
     <string name="downloaded_songs">已下載的歌曲</string>
     <string name="local_music">本地音樂</string>
     <string name="audio_files_on_device">裝置上的音訊檔案</string>

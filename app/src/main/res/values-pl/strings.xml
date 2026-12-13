@@ -32,6 +32,10 @@
     <string name="listen_now">Posłuchaj teraz</string>
     <string name="downloads">Pobrane</string>
     <string name="shortcut_continue_playing">Wznów odtwarzanie</string>
+    <string name="download_format">Format pobierania</string>
+    <string name="download_format_subtitle">Konwertuj ukończone pobrania do M4A lub MP3</string>
+    <string name="download_format_original">Oryginalny</string>
+    <string name="download_format_footer">Konwersja odbywa się po pobraniu i zastępuje plik. Pobranie bezstratne traci wtedy jakość bezstratną. Jeśli konwersja się nie uda, zostaje oryginalny plik.</string>
     <string name="downloaded_songs">Pobrane piosenki</string>
     <string name="local_music">Muzyka lokalna</string>
     <string name="audio_files_on_device">Pliki audio na urządzeniu</string>

@@ -28,6 +28,10 @@
     <string name="listen_now">今すぐ聴く</string>
     <string name="downloads">ダウンロード</string>
     <string name="shortcut_continue_playing">再生を続ける</string>
+    <string name="download_format">ダウンロード形式</string>
+    <string name="download_format_subtitle">完了したダウンロードを M4A または MP3 に変換</string>
+    <string name="download_format_original">元の形式</string>
+    <string name="download_format_footer">変換はダウンロード完了後に行われ、ファイルを置き換えます。ロスレスのダウンロードを変換するとロスレス品質は失われます。変換に失敗した場合は元のファイルが残ります。</string>
     <string name="downloaded_songs">ダウンロード済みの曲</string>
     <string name="local_music">ローカルの音楽</string>
     <string name="audio_files_on_device">デバイス内のオーディオファイル</string>

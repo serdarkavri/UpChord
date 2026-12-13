@@ -29,6 +29,12 @@
     <string name="listen_now">Listen Now</string>
     <string name="downloads">Downloads</string>
     <string name="shortcut_continue_playing">Continue playing</string>
+    <string name="download_format">Download format</string>
+    <string name="download_format_subtitle">Convert finished downloads to M4A or MP3</string>
+    <string name="download_format_original">Original</string>
+    <string name="download_format_footer">Conversion runs after a download finishes and replaces the file. Converting a lossless download loses its lossless quality. If a conversion fails, the original file is kept.</string>
+    <string name="download_format_m4a" translatable="false">M4A (AAC)</string>
+    <string name="download_format_mp3" translatable="false">MP3</string>
     <string name="downloaded_songs">Downloaded songs</string>
     <string name="local_music">Local Music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>

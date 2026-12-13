@@ -28,6 +28,10 @@
     <string name="listen_now">ฟังตอนนี้</string>
     <string name="downloads">การดาวน์โหลด</string>
     <string name="shortcut_continue_playing">เล่นต่อ</string>
+    <string name="download_format">รูปแบบการดาวน์โหลด</string>
+    <string name="download_format_subtitle">แปลงไฟล์ที่ดาวน์โหลดเสร็จเป็น M4A หรือ MP3</string>
+    <string name="download_format_original">ต้นฉบับ</string>
+    <string name="download_format_footer">การแปลงจะทำหลังดาวน์โหลดเสร็จและแทนที่ไฟล์ การแปลงไฟล์ lossless จะทำให้สูญเสียคุณภาพ lossless หากแปลงไม่สำเร็จ ไฟล์ต้นฉบับจะยังอยู่</string>
     <string name="downloaded_songs">เพลงที่ดาวน์โหลดไว้</string>
     <string name="local_music">เพลงในเครื่อง</string>
     <string name="audio_files_on_device">ไฟล์เสียงในอุปกรณ์</string>

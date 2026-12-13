@@ -31,6 +31,10 @@
     <string name="listen_now">Ouvir agora</string>
     <string name="downloads">Downloads</string>
     <string name="shortcut_continue_playing">Continuar tocando</string>
+    <string name="download_format">Formato do download</string>
+    <string name="download_format_subtitle">Converter downloads concluídos para M4A ou MP3</string>
+    <string name="download_format_original">Original</string>
+    <string name="download_format_footer">A conversão roda depois que o download termina e substitui o arquivo. Converter um download sem perdas faz perder essa qualidade. Se falhar, o arquivo original é mantido.</string>
     <string name="downloaded_songs">Músicas baixadas</string>
     <string name="local_music">Música local</string>
     <string name="audio_files_on_device">Arquivos de áudio no dispositivo</string>

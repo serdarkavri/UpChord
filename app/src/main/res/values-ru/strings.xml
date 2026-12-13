@@ -31,6 +31,10 @@
     <string name="listen_now">Слушать сейчас</string>
     <string name="downloads">Загрузки</string>
     <string name="shortcut_continue_playing">Продолжить</string>
+    <string name="download_format">Формат загрузок</string>
+    <string name="download_format_subtitle">Конвертировать завершённые загрузки в M4A или MP3</string>
+    <string name="download_format_original">Исходный</string>
+    <string name="download_format_footer">Конвертация выполняется после загрузки и заменяет файл. Загрузка без потерь при этом теряет качество без потерь. Если конвертация не удалась, исходный файл сохраняется.</string>
     <string name="downloaded_songs">Загруженные песни</string>
     <string name="local_music">Локальная музыка</string>
     <string name="audio_files_on_device">Аудиофайлы на устройстве</string>

@@ -29,6 +29,10 @@
     <string name="listen_now">지금 듣기</string>
     <string name="downloads">다운로드</string>
     <string name="shortcut_continue_playing">계속 재생</string>
+    <string name="download_format">다운로드 형식</string>
+    <string name="download_format_subtitle">완료된 다운로드를 M4A 또는 MP3로 변환</string>
+    <string name="download_format_original">원본</string>
+    <string name="download_format_footer">변환은 다운로드가 끝난 뒤 실행되며 파일을 대체합니다. 무손실 다운로드를 변환하면 무손실 품질을 잃습니다. 변환에 실패하면 원본 파일이 유지됩니다.</string>
     <string name="downloaded_songs">다운로드한 곡</string>
     <string name="local_music">로컬 음악</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>

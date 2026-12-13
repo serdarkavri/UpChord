@@ -29,6 +29,10 @@
     <string name="listen_now">अभी सुनें</string>
     <string name="downloads">डाउनलोड</string>
     <string name="shortcut_continue_playing">चलाना जारी रखें</string>
+    <string name="download_format">डाउनलोड फ़ॉर्मैट</string>
+    <string name="download_format_subtitle">पूरे हुए डाउनलोड को M4A या MP3 में बदलें</string>
+    <string name="download_format_original">मूल</string>
+    <string name="download_format_footer">डाउनलोड पूरा होने के बाद बदलाव होता है और फ़ाइल की जगह लेता है। लॉसलेस डाउनलोड बदलने पर उसकी लॉसलेस गुणवत्ता चली जाती है। बदलाव विफल होने पर मूल फ़ाइल रखी जाती है।</string>
     <string name="downloaded_songs">डाउनलोड किए गए गाने</string>
     <string name="local_music">लोकल संगीत</string>
     <string name="audio_files_on_device">डिवाइस पर ऑडियो फ़ाइलें</string>

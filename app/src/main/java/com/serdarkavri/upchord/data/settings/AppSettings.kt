@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import androidx.media3.common.Player
 import com.serdarkavri.upchord.BuildConfig
 import com.serdarkavri.upchord.auth.AuthStore
+import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.scrobbling.ScrobbleRetry
 import com.serdarkavri.upchord.data.canvas.SpotifyToken
 import com.serdarkavri.upchord.data.innertube.StreamResolver
@@ -229,6 +230,13 @@ object AppSettings {
      * keeps it that way for the people it didn't.
      */
     val downloadQuality = MutableStateFlow(DownloadQuality.LOSSLESS)
+
+    /**
+     * Convert a finished download to this container. [DownloadFormat.ORIGINAL]
+     * keeps the file as the source served it — see
+     * [com.serdarkavri.upchord.download.Transcoder].
+     */
+    val downloadFormat = MutableStateFlow(DownloadFormat.ORIGINAL)
 
     /**
      * Refuse to start a download while the connection charges for data.
@@ -1054,6 +1062,9 @@ object AppSettings {
         ).coerceIn(MIN_UPGRADE_LENGTH_SLACK_SECONDS, MAX_UPGRADE_LENGTH_SLACK_SECONDS)
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
+        downloadFormat.value = runCatching {
+            DownloadFormat.valueOf(prefs.getString(KEY_DOWNLOAD_FORMAT, null) ?: DownloadFormat.ORIGINAL.name)
+        }.getOrDefault(DownloadFormat.ORIGINAL)
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1375,6 +1386,11 @@ object AppSettings {
     fun setDownloadQuality(value: DownloadQuality) {
         downloadQuality.value = value
         prefs.edit().putString(KEY_QUALITY_DOWNLOAD, value.name).apply()
+    }
+
+    fun setDownloadFormat(value: DownloadFormat) {
+        downloadFormat.value = value
+        prefs.edit().putString(KEY_DOWNLOAD_FORMAT, value.name).apply()
     }
 
     fun setWifiOnlyDownloads(value: Boolean) {
@@ -2466,6 +2482,7 @@ object AppSettings {
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
+    private const val KEY_DOWNLOAD_FORMAT = "download_format"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"

@@ -1426,9 +1426,19 @@ object Downloads {
                 // concurrent album workers from exposing untagged tracks.
                 MediaTagger.embed(context, destination.tagUri, track, route.extension, words, cover)
                 val artworkUri = MediaTagger.persistArtwork(context, track.thumbnailUrl, cover)
-                val savedUri = destination.commit()
+                var savedUri = destination.commit()
                 pending = null
-                remember(song, track, savedUri, route.downloadFormat, artworkUri)
+                var badge = route.downloadFormat
+                // Converted after the transfer, over the committed file, so a
+                // failed conversion still leaves the download that succeeded.
+                val format = AppSettings.downloadFormat.value
+                if (format.converts && !route.extension.equals(format.extension, ignoreCase = true)) {
+                    convert(context, track, savedUri, format, words, cover)?.let { converted ->
+                        savedUri = converted
+                        badge = format.badge
+                    }
+                }
+                remember(song, track, savedUri, badge, artworkUri)
                 DownloadSession.done(id)
                 clear(id)
                 Log.d(TAG, "saved $name")
@@ -1444,6 +1454,49 @@ object Downloads {
             // a lyrics search per already-downloaded track.
             lyrics?.cancel()
             artwork?.cancel()
+        }
+    }
+
+    /**
+     * Re-files [source], a committed download, under [format]'s extension,
+     * tagged the same way, and deletes the original once the copy is in place.
+     *
+     * Null when either the transcode or the second commit failed: the caller
+     * then keeps the original, which is a download that already succeeded.
+     */
+    private suspend fun convert(
+        context: Context,
+        track: Song,
+        source: Uri,
+        format: DownloadFormat,
+        lyrics: LyricsTag.Embeddable?,
+        artwork: MediaTagger.Artwork?,
+    ): Uri? {
+        val converted = Transcoder.transcode(context, source, format) ?: return null
+        return try {
+            val name = DownloadStore.fileNameFor(track, format.extension)
+            val destination = DownloadStore.reserveAndBegin(context, name, format.mimeType)
+            try {
+                destination.openStream().use { sink ->
+                    converted.inputStream().use { it.copyTo(sink) }
+                }
+                MediaTagger.embed(context, destination.tagUri, track, format.extension, lyrics, artwork)
+                val uri = destination.commit()
+                if (DownloadStore.delete(context, source)) {
+                    Log.d(TAG, "converted ${track.videoId} to .${format.extension}")
+                }
+                uri
+            } catch (e: Throwable) {
+                destination.abort()
+                throw e
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "conversion to ${format.name} failed; keeping the original", e)
+            null
+        } finally {
+            converted.delete()
         }
     }
 
