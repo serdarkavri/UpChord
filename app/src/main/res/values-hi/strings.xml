@@ -353,6 +353,8 @@
     <string name="no_results">कोई नतीजे नहीं मिले</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">ज़्यादा गोल आकार, टोनल सतहें और आपके चुने हुए रंग</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">प्लेयर, टैब बार, मिनी प्लेयर और स्विच भी Expressive स्टाइल में</string>
     <string name="background_color">बैकग्राउंड का रंग</string>
     <string name="accent_color">एक्सेंट रंग</string>
     <string name="color_default">डिफ़ॉल्ट</string>

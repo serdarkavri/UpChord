@@ -470,6 +470,13 @@ object AppSettings {
      */
     val expressiveAccent = MutableStateFlow(THEME_COLOR_DEFAULT)
 
+    /**
+     * Material 3 Expressive+: the player, the tab bar, the mini player and the
+     * switches drawn in the Expressive style as well. Only read while
+     * [materialExpressive] is on.
+     */
+    val expressivePlus = MutableStateFlow(false)
+
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
@@ -1135,6 +1142,7 @@ object AppSettings {
         materialExpressive.value = prefs.getBoolean(KEY_MATERIAL_EXPRESSIVE, false)
         expressiveBackground.value = prefs.getString(KEY_EXPRESSIVE_BACKGROUND, null) ?: THEME_COLOR_DEFAULT
         expressiveAccent.value = prefs.getString(KEY_EXPRESSIVE_ACCENT, null) ?: THEME_COLOR_DEFAULT
+        expressivePlus.value = prefs.getBoolean(KEY_EXPRESSIVE_PLUS, false)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -1597,6 +1605,11 @@ object AppSettings {
     fun setExpressiveAccent(value: String) {
         expressiveAccent.value = value
         prefs.edit().putString(KEY_EXPRESSIVE_ACCENT, value).apply()
+    }
+
+    fun setExpressivePlus(value: Boolean) {
+        expressivePlus.value = value
+        prefs.edit().putBoolean(KEY_EXPRESSIVE_PLUS, value).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2498,6 +2511,7 @@ object AppSettings {
     private const val KEY_MATERIAL_EXPRESSIVE = "material_expressive"
     private const val KEY_EXPRESSIVE_BACKGROUND = "expressive_background"
     private const val KEY_EXPRESSIVE_ACCENT = "expressive_accent"
+    private const val KEY_EXPRESSIVE_PLUS = "expressive_plus"
 
     /** A theme colour left to the theme itself. */
     const val THEME_COLOR_DEFAULT = "default"

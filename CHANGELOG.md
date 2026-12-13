@@ -44,6 +44,13 @@ each published APK.
 
 ### Added
 
+- **Material 3 Expressive+.** With the Expressive look on, a second switch carries
+  it past the pages: the player gets a plain tonal page, the cover as a rounded
+  card, a wavy seek bar in the accent that waves while the music plays, and
+  Expressive transport buttons whose play button turns from a circle into a
+  rounded square as it plays. The tab bar gets Material's pill indicator, the mini
+  player a solid accent card, and switches Material's own style. Liquid glass
+  stands down while it is on.
 - **Material 3 Expressive look.** Settings → Appearance has a new "Material 3
   Expressive" switch. It turns on rounder shapes and tonal surfaces, and lets you pick
   the background colour (black, graphite, plum, navy, forest, cream or white) and the

@@ -1020,7 +1020,11 @@ fun NowPlayingScreen(
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
     val fullCanvasWindow = playerFillsWindow(windowWidth)
-    val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    val fullBleedArtSetting by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
+    // Expressive+ shows the cover as a rounded card on a plain tonal page, as
+    // its reference screens do, so the full-bleed banner stands down under it.
+    val expressivePlus = LocalExpressivePlus.current
+    val fullBleedArt = fullBleedArtSetting && !expressivePlus
     val sessionCanvas = rememberCanvasArtwork(song)?.takeUnless { videoMode }
         ?.nowPlayingRendition(fullCanvasWindow)
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
@@ -2235,6 +2239,7 @@ fun NowPlayingScreen(
                                 ?.let { it.start..it.end },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
+                            playing = isPlaying,
                         ) {
                             PlaybackQualityLabel(
                                 song = song,
@@ -2514,6 +2519,7 @@ fun NowPlayingScreen(
                                         ?.let { it.start..it.end },
                                     onScrub = onScrub,
                                     onScrubFinished = onScrubFinished,
+                                    playing = isPlaying,
                                 ) {
                                     PlaybackQualityLabel(
                                         song = song,
@@ -2668,11 +2674,17 @@ fun NowPlayingScreen(
                 // Default: the artwork's own mesh under the main player, with the
                 // blurred cover fading in over it for the lyrics and queue, which
                 // have no sleeve for a mesh to carry on from.
+                //
+                // Expressive+ sets all three aside for a plain tonal page — see
+                // [expressivePlayerBackground] — under the player and its panels alike.
                 val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
-                    playerTheme == PlayerTheme.LEGACY
-                val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
+                    playerTheme == PlayerTheme.LEGACY && !expressivePlus
+                val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT && !expressivePlus
+                val expressiveBackdrop = expressivePlus && !tabletArtworkBackdrop
+                val expressiveBackdropColor = expressivePlayerBackground()
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
+                        !expressiveBackdrop &&
                         !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
                         (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
@@ -2693,6 +2705,14 @@ fun NowPlayingScreen(
                         .recordBackdrop(backdropLayer)
                         .hazeSource(playerHaze, zIndex = -1f),
                 ) {
+                    if (expressiveBackdrop) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
+                                .background(expressiveBackdropColor),
+                        )
+                    }
                     if (legacyMeshBackdrop) {
                         // v1.5's backdrop, restored verbatim: no seam, because the blobs
                         // are not anchored to anything on screen — they fill the player and
@@ -3585,7 +3605,7 @@ fun NowPlayingScreen(
                         // it docks.
                         fun sleeveShown(): Float = bannerShown() * dockT()
                         fun sleeveCorner(): Dp {
-                            val corner = 8.dp * (1f - sleeveShown())
+                            val corner = (if (expressivePlus) EXPRESSIVE_SLEEVE_CORNER else 8.dp) * (1f - sleeveShown())
                             val t = dockT()
                             return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
                         }
@@ -4564,6 +4584,7 @@ fun NowPlayingScreen(
                             ?.let { it.start..it.end },
                         onScrub = onScrub,
                         onScrubFinished = onScrubFinished,
+                        playing = isPlaying,
                     ) {
                         PlaybackQualityLabel(
                             song = song,

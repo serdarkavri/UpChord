@@ -221,6 +221,8 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    /** Whether the music is moving: Expressive+'s wavy bar only waves while it is. */
+    playing: Boolean = true,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -236,7 +238,21 @@ internal fun PlayerScrubber(
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
-        ThinSlider(
+        if (LocalExpressivePlus.current) {
+            // Material 3 Expressive's wavy bar in the accent. The Automix
+            // window and sheen are ThinSlider's own and are not drawn here;
+            // the "Mixing" label below still says when a blend is running.
+            WavySlider(
+                value = shown,
+                onValueChange = onScrub,
+                onValueChangeFinished = onScrubFinished,
+                playing = playing,
+                loading = loading,
+                reduceMotion = reduceAnimation,
+                activeColor = expressivePlayerAccent(),
+                inactiveColor = Color.White.copy(alpha = 0.22f),
+            )
+        } else ThinSlider(
             value = shown,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
@@ -627,6 +643,20 @@ internal fun TransportRow(
 ) {
     val playSize = if (compact) 58.dp else 74.dp
     val playTouch = if (compact) 76.dp else 92.dp
+    if (LocalExpressivePlus.current) {
+        ExpressiveTransportRow(
+            isPlaying = isPlaying,
+            isLoading = isLoading,
+            previousEnabled = previousEnabled,
+            nextEnabled = nextEnabled,
+            onPrevious = onPrevious,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            compact = compact,
+            rowHeight = playTouch,
+        )
+        return
+    }
     val skipSize = if (compact) 44.dp else PLAYER_SKIP_ICON_SIZE
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val previousMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)

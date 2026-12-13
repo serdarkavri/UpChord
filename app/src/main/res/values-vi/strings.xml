@@ -394,6 +394,8 @@
     <string name="no_results">Không có kết quả</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Hình dạng bo tròn hơn, bề mặt theo tông màu và màu sắc bạn chọn</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">Trình phát, thanh thẻ, trình phát mini và công tắc cũng theo phong cách Expressive</string>
     <string name="background_color">Màu nền</string>
     <string name="accent_color">Màu nhấn</string>
     <string name="color_default">Mặc định</string>

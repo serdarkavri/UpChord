@@ -355,6 +355,8 @@
     <string name="no_results">Sem resultados</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Formas mais arredondadas, superfícies tonais e cores à sua escolha</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">O player, a barra de abas, o miniplayer e os interruptores também no estilo Expressive</string>
     <string name="background_color">Cor de fundo</string>
     <string name="accent_color">Cor de destaque</string>
     <string name="color_default">Padrão</string>

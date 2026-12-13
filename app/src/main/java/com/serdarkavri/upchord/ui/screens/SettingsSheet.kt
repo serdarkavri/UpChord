@@ -286,6 +286,7 @@ fun SettingsScreen(
     val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
     val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
     val expressiveAccent by AppSettings.expressiveAccent.collectAsStateWithLifecycle()
+    val expressivePlus by AppSettings.expressivePlus.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -1175,6 +1176,21 @@ fun SettingsScreen(
                 )
             }
             if (materialExpressive) {
+                val plusTitle = stringResource(R.string.material_expressive_plus)
+                row(plusTitle, "expressive+", "expressive plus", "player", "material") {
+                    SettingsRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = plusTitle,
+                        subtitle = stringResource(R.string.material_expressive_plus_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = expressivePlus,
+                                onCheckedChange = AppSettings::setExpressivePlus,
+                            )
+                        },
+                        onClick = { AppSettings.setExpressivePlus(!expressivePlus) },
+                    )
+                }
                 val backgroundTitle = stringResource(R.string.background_color)
                 row(backgroundTitle, "background", "colour", "color", "black", "white") {
                     SettingsRow(icon = Icons.Rounded.FormatColorFill, title = backgroundTitle)

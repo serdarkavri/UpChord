@@ -348,6 +348,8 @@
     <string name="no_results">Tidak ada hasil</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Bentuk lebih bulat, permukaan bernada, dan warna pilihanmu</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">Pemutar, bilah tab, pemutar mini, dan sakelar juga bergaya Expressive</string>
     <string name="background_color">Warna latar</string>
     <string name="accent_color">Warna aksen</string>
     <string name="color_default">Default</string>

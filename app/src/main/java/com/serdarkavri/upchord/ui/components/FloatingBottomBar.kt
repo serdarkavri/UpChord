@@ -41,6 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
+import com.serdarkavri.upchord.ui.player.LocalExpressivePlus
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -127,6 +132,13 @@ internal val TAB_ICON_LABEL_GAP = 1.dp
  */
 internal val TAB_ICON_SIZE = 28.dp
 
+/**
+ * Expressive+'s indicator behind the selected glyph: Material 3's 56 × 32 pill,
+ * a little shorter here so it stays inside the tab's own padding.
+ */
+private val EXPRESSIVE_INDICATOR_WIDTH = 56.dp
+private val EXPRESSIVE_INDICATOR_HEIGHT = 30.dp
+
 /** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
 @Composable
 internal fun tabLabelStyle(): TextStyle =
@@ -185,7 +197,10 @@ fun FloatingBottomBar(
     onActiveTabTap: () -> Unit = {},
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
-    val container = MaterialTheme.colorScheme.surface
+    // Expressive+: a solid tonal bar with Material's pill indicator behind the
+    // selected glyph, in place of the glass and its sliding selection.
+    val expressive = LocalExpressivePlus.current
+    val container = if (expressive) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -256,7 +271,7 @@ fun FloatingBottomBar(
             .fillMaxWidth()
             .clip(pillShape)
             .then(
-                if (reduceDynamicBlur) {
+                if (reduceDynamicBlur || expressive) {
                     Modifier.background(container)
                 } else if (useGlass) {
                     Modifier.liquidGlass(shape = pillShape)
@@ -267,10 +282,10 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            .then(if (expressive) Modifier else Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape))
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
-        if (tabWidthPx > 0f) {
+        if (tabWidthPx > 0f && !expressive) {
             Box(
                 modifier = Modifier
                     .width(with(density) { tabWidthPx.toDp() })
@@ -349,6 +364,7 @@ fun FloatingBottomBar(
                 BottomBarItem(
                     tab = tab,
                     selected = index == selectedIndex,
+                    expressive = expressive,
                     glassSpec = glassSpec,
                     selectedTint = adaptiveTint,
                     unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
@@ -365,6 +381,8 @@ fun FloatingBottomBar(
 private fun BottomBarItem(
     tab: BottomTab,
     selected: Boolean,
+    /** Expressive+'s pill indicator behind the glyph — see [FloatingBottomBar]. */
+    expressive: Boolean,
     glassSpec: AnimationSpec<Float>,
     onClick: () -> Unit,
     onActiveTabTap: () -> Unit,
@@ -390,11 +408,35 @@ private fun BottomBarItem(
         animationSpec = tween(200),
         label = "tabTint",
     )
+    // Material 3's indicator: a pill that opens out from the glyph's centre,
+    // filled with the accent, the glyph drawn on it in the accent's content colour.
+    val indicator by animateFloatAsState(
+        targetValue = if (selected && expressive) 1f else 0f,
+        animationSpec = if (expressive) spring(dampingRatio = 0.6f, stiffness = 500f) else snap(),
+        label = "tabIndicator",
+    )
+    val indicatorColor = MaterialTheme.colorScheme.primary
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            !expressive -> tint
+            selected -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(200),
+        label = "tabIconTint",
+    )
+    val labelTint = when {
+        !expressive -> tint
+        selected -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
+            // Not under Expressive+: the indicator reaches past the glyph into
+            // the item's padding, and the round clip would bite its corners.
+            .then(if (expressive) Modifier else Modifier.clip(RoundedCornerShape(percent = 50)))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -411,9 +453,21 @@ private fun BottomBarItem(
         Icon(
             imageVector = tab.icon,
             contentDescription = tab.label,
-            tint = tint,
+            tint = iconTint,
             modifier = Modifier
                 .size(TAB_ICON_SIZE)
+                .drawBehind {
+                    if (indicator > 0f) {
+                        val w = EXPRESSIVE_INDICATOR_WIDTH.toPx() * indicator
+                        val h = EXPRESSIVE_INDICATOR_HEIGHT.toPx()
+                        drawRoundRect(
+                            color = indicatorColor.copy(alpha = indicatorColor.alpha * indicator.coerceIn(0f, 1f)),
+                            topLeft = Offset((size.width - w) / 2f, (size.height - h) / 2f),
+                            size = Size(w, h),
+                            cornerRadius = CornerRadius(h / 2f),
+                        )
+                    }
+                }
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -423,7 +477,7 @@ private fun BottomBarItem(
         Text(
             text = tab.label,
             style = tabLabelStyle(),
-            color = tint,
+            color = labelTint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
