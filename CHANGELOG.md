@@ -31,6 +31,10 @@ each published APK.
   video shown as artwork under Prefer music-only leaves the ordinary way.
 - **Launcher shortcuts.** Long-pressing the app icon offers Continue playing,
   Search, Library and Downloads.
+- **Hide songs and artists from recommendations.** A song's menu offers
+  "Don't recommend this song" and "Don't recommend this artist". Hidden
+  entries are left out of AutoPlay, stations and the Home feed, and still play
+  when picked by hand. Settings › Content Preferences lists them for undoing.
 
 ## 2.0.6
 

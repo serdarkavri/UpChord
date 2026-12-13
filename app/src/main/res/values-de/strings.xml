@@ -1011,6 +1011,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">Musikvideos überspringen Teile, die die SponsorBlock-Community als keine Musik markiert hat, etwa Intros, Sketche und Outros</string>
+    <string name="dont_recommend_song">Diesen Song nicht empfehlen</string>
+    <string name="recommend_song_again">Diesen Song wieder empfehlen</string>
+    <string name="dont_recommend_artist">Diesen Künstler nicht empfehlen</string>
+    <string name="recommend_artist_again">Diesen Künstler wieder empfehlen</string>
+    <string name="hidden_from_recommendations">Aus Empfehlungen ausgeblendet</string>
+    <string name="hidden_from_recommendations_none">Nichts ausgeblendet. Blende einen Song oder Künstler über sein Menü aus; selbst gewählt spielt er weiterhin.</string>
+    <string name="hidden_from_recommendations_count">%1$d ausgeblendet</string>
+    <string name="hidden_kind_artist">Künstler</string>
+    <string name="unhide">Einblenden</string>
     <string name="smart_version_alignment">Intelligente Audio-Ausrichtung</string>
     <string name="smart_version_alignment_subtitle">Analysiert Wellenformen, um genau die passende Wiedergabestelle zu finden</string>
 

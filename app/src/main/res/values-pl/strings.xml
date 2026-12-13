@@ -1050,6 +1050,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">Teledyski pomijają fragmenty oznaczone przez społeczność SponsorBlock jako niemuzyczne, np. intra, skecze i outra</string>
+    <string name="dont_recommend_song">Nie polecaj tego utworu</string>
+    <string name="recommend_song_again">Polecaj ten utwór ponownie</string>
+    <string name="dont_recommend_artist">Nie polecaj tego wykonawcy</string>
+    <string name="recommend_artist_again">Polecaj tego wykonawcę ponownie</string>
+    <string name="hidden_from_recommendations">Ukryte w rekomendacjach</string>
+    <string name="hidden_from_recommendations_none">Nic nie ukryto. Ukryj utwór lub wykonawcę z jego menu; nadal zagra, gdy sam go wybierzesz.</string>
+    <string name="hidden_from_recommendations_count">Ukryte: %1$d</string>
+    <string name="hidden_kind_artist">Wykonawca</string>
+    <string name="unhide">Pokaż</string>
     <string name="smart_version_alignment">Inteligentne dopasowanie dźwięku</string>
 
     <string name="smart_version_alignment_subtitle">Analizuje ścieżkę dźwiękową, by idealnie zgrać moment utworu (np. omijając intro w wideo)</string>

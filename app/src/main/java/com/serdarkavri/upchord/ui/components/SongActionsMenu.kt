@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.LikeStatus
 import com.serdarkavri.upchord.data.model.ROW_ART_PX
 import com.serdarkavri.upchord.data.model.Song
@@ -389,6 +390,31 @@ fun SongActionsMenu(
         if (song.localUri != null) {
             ActionRow(SfIcons.Draw, stringResource(R.string.edit_song_info), accent = palette.accent) {
                 editingInfo = true
+            }
+        }
+
+        // What AutoPlay, stations and Home may pick — see [Blocklist]. Toggled
+        // in place, as the rating is, so the new state shows before the menu
+        // closes. Not for a device file, which nothing recommends.
+        if (!isOffline) {
+            if (startsGroup()) IosMenuSeparator()
+            val hidden by Blocklist.rules.collectAsStateWithLifecycle()
+            val songHidden = hidden.blocksSong(song.videoId)
+            ActionRow(
+                SfIcons.VisibilityOff,
+                stringResource(if (songHidden) R.string.recommend_song_again else R.string.dont_recommend_song),
+                tint = if (songHidden) palette.accent else null,
+                accent = palette.accent,
+            ) { Blocklist.setSongBlocked(song, !songHidden) }
+            Blocklist.leadArtistOf(song)?.let { artist ->
+                val artistHidden = hidden.blocksArtist(artist.id, artist.name)
+                ActionRow(
+                    SfIcons.VisibilityOff,
+                    stringResource(if (artistHidden) R.string.recommend_artist_again else R.string.dont_recommend_artist),
+                    tint = if (artistHidden) palette.accent else null,
+                    accent = palette.accent,
+                    description = artist.name,
+                ) { Blocklist.setArtistBlocked(artist, !artistHidden) }
             }
         }
 

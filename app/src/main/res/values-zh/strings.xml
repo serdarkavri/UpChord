@@ -990,6 +990,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">音乐视频会跳过 SponsorBlock 社区标记为非音乐的片段，例如片头、短剧和片尾</string>
+    <string name="dont_recommend_song">不再推荐这首歌</string>
+    <string name="recommend_song_again">重新推荐这首歌</string>
+    <string name="dont_recommend_artist">不再推荐这位艺人</string>
+    <string name="recommend_artist_again">重新推荐这位艺人</string>
+    <string name="hidden_from_recommendations">已从推荐中隐藏</string>
+    <string name="hidden_from_recommendations_none">没有隐藏的内容。可从歌曲或艺人的菜单中隐藏；你自己选择时仍会播放。</string>
+    <string name="hidden_from_recommendations_count">已隐藏 %1$d 项</string>
+    <string name="hidden_kind_artist">艺人</string>
+    <string name="unhide">取消隐藏</string>
     <string name="smart_version_alignment">智能音频对齐</string>
     <string name="smart_version_alignment_subtitle">分析音频波形，精确匹配对应的播放时刻</string>
 

@@ -50,6 +50,8 @@ import com.serdarkavri.upchord.data.model.Account
 import com.serdarkavri.upchord.data.model.AccountChannel
 import com.serdarkavri.upchord.data.model.BrowseType
 import com.serdarkavri.upchord.data.model.DetailPage
+import com.serdarkavri.upchord.data.blocklist.Blocklist
+import com.serdarkavri.upchord.data.blocklist.withoutBlocked
 import com.serdarkavri.upchord.data.model.HomeShelf
 import com.serdarkavri.upchord.data.model.withoutRepeatsOf
 import com.serdarkavri.upchord.data.model.LibraryPage
@@ -129,7 +131,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
     private val _home = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
+
+    /** Home as loaded, less the cards the listener hid — see [Blocklist]. */
+    val home: StateFlow<UiState<List<HomeShelf>>> = combine(_home, Blocklist.rules) { state, rules ->
+        if (state is UiState.Success && !rules.isEmpty) UiState.Success(state.data.withoutBlocked(rules)) else state
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, _home.value)
 
     /**
      * Token for the next page of Home shelves; null once there's nothing

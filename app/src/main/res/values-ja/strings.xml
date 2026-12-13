@@ -991,6 +991,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">ミュージックビデオで、SponsorBlockコミュニティが音楽以外とマークした部分（イントロ、寸劇、アウトロなど）をスキップします</string>
+    <string name="dont_recommend_song">この曲をおすすめしない</string>
+    <string name="recommend_song_again">この曲を再びおすすめする</string>
+    <string name="dont_recommend_artist">このアーティストをおすすめしない</string>
+    <string name="recommend_artist_again">このアーティストを再びおすすめする</string>
+    <string name="hidden_from_recommendations">おすすめから非表示</string>
+    <string name="hidden_from_recommendations_none">非表示の項目はありません。曲やアーティストはメニューから非表示にできます。自分で選べば再生されます。</string>
+    <string name="hidden_from_recommendations_count">%1$d 件を非表示</string>
+    <string name="hidden_kind_artist">アーティスト</string>
+    <string name="unhide">再表示</string>
     <string name="smart_version_alignment">スマート音声同期</string>
     <string name="smart_version_alignment_subtitle">波形を解析して、対応する再生位置を正確に合わせます</string>
 
