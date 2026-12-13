@@ -5,6 +5,15 @@ each published APK.
 
 ## Unreleased
 
+### Changed
+
+- **Automix models come from UpChord's own release.** The app downloads the
+  two ONNX models from this repository's `automix-models-v1` release instead
+  of upstream's latest release. The files and their checksums are unchanged,
+  so installs that already have them download nothing.
+
+## 2.0.4
+
 ### Removed
 
 - **Listen Together.** The party feature is gone from the phone, TV, web and
