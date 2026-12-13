@@ -1273,6 +1273,7 @@
     <string name="song_info_retry">Riprova</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Preparazione del video…</string>
     <string name="opened_file">File aperto</string>
     <string name="folders">Cartelle</string>
     <string name="folder">Cartella</string>

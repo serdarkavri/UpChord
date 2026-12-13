@@ -1306,6 +1306,7 @@
     <string name="song_info_retry">Reintentar</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Preparando el vídeo…</string>
     <string name="opened_file">Archivo abierto</string>
     <string name="folders">Carpetas</string>
     <string name="folder">Carpeta</string>

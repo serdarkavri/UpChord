@@ -1286,6 +1286,7 @@
     <string name="find_your_mood">Find Your Mood</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Preparing the video…</string>
     <string name="queue_removed_song">Removed %1$s</string>
     <string name="queue_undo_action">Undo</string>
     <string name="queue_cleared">Queue cleared</string>

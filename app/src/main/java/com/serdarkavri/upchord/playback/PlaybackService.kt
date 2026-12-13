@@ -284,8 +284,15 @@ private const val INITIAL_STATION_TRACKS = 24
  * both starts the fetch and waits on it, so this is the wait a listener sees
  * with the bar running. Shared by the two heads, which are fetched in
  * parallel, so it bounds the pair rather than being paid twice.
+ *
+ * This and [ALIGNMENT_MEASURE_TIMEOUT_MS] used to be 20 s and 30 s. A switch
+ * to the video of a song YouTube does not pair officially then sat for up to
+ * fifty seconds with nothing on screen but a sheen on the bar, which a
+ * listener cannot tell from a switch that has hung. Together they now bound
+ * the wait at fourteen seconds, after which the swap goes out with no shift —
+ * what it already did when a measurement failed.
  */
-private const val ALIGNMENT_HEAD_TIMEOUT_MS = 20_000L
+private const val ALIGNMENT_HEAD_TIMEOUT_MS = 6_000L
 
 /**
  * How long the cross-correlation itself may take once both heads are on disk.
@@ -299,7 +306,7 @@ private const val ALIGNMENT_HEAD_TIMEOUT_MS = 20_000L
  * offset had been computed and cached. Better a longer bar than a wrong
  * second.
  */
-private const val ALIGNMENT_MEASURE_TIMEOUT_MS = 30_000L
+private const val ALIGNMENT_MEASURE_TIMEOUT_MS = 8_000L
 
 private fun Song.canStartStation(): Boolean =
     videoId.isNotBlank() &&
@@ -2735,11 +2742,20 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val token = VersionAudioAligner.beginAttempt(sourceId, targetId)
+        val startedAt = SystemClock.elapsedRealtime()
         try {
             VersionAudioAligner.publishPhase(token, VersionAudioAligner.CutPhase.FETCHING)
             val deferred = measureVersionAlignmentAsync(sourceSong, targetSong)
             VersionAudioAligner.publishPhase(token, VersionAudioAligner.CutPhase.MEASURING)
             val measured = deferred.await()
+            // For the next report of a slow switch: how long the wait on the
+            // measurement was, whichever way it ended.
+            TrackLog.d(
+                "UpChord",
+                "version alignment took ${SystemClock.elapsedRealtime() - startedAt} ms " +
+                    "(${if (measured == null) "no result" else "offset $measured ms"})",
+                sourceId,
+            )
             if (measured == null) {
                 TrackLog.w(
                     "UpChord",
