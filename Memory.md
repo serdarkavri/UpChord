@@ -197,8 +197,10 @@ These facts were established before the web port and remain reference points:
 - Work is pushed to `serdarkavri/UpChord` and verified by GitHub Actions; the
   maintainer works without a local Android SDK. Release APKs come only from
   `release-apk.yml` on push to `main`. See `AGENTS.md` for the procedure.
-- The repository is a fork of `kushagrasinghx/BitChord`. `FUNDING.yml` still
-  names the upstream author.
+- The repository is a fork of `kushagrasinghx/BitChord`. Upstream's donation
+  links, badges and contact details were removed on 2026-12-13; the README
+  Credits section, `MAINTAINERS.md`, the copyright headers and the developer
+  credit in Settings keep the attribution GPLv3 and courtesy ask for.
 - Automix models download from this repository's `automix-models-v1` release
   (`AutomixModels.kt`), not from upstream. That release is a pre-release never
   marked latest, because the update checker reads `releases/latest`.
