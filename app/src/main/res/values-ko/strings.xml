@@ -553,6 +553,12 @@
     <string name="history_sign_in_required">로그인하여 무엇을 들었는지 확인하세요</string>
     <string name="history_empty">아직 재생한 항목 없음</string>
     <string name="no_results">결과 없음</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">더 둥근 모양, 톤 있는 표면, 직접 고른 색상</string>
+    <string name="background_color">배경 색상</string>
+    <string name="accent_color">강조 색상</string>
+    <string name="color_default">기본값</string>
+    <string name="color_wallpaper">배경화면</string>
     <string name="add_media_server">Jellyfin 또는 Navidrome 추가</string>
     <string name="add_media_server_detail">내 음악 서버의 FLAC 및 기타 파일 재생</string>
     <string name="media_server_description">내 Jellyfin, Navidrome 또는 기타 Subsonic 서버입니다. 노래는 검색의 애드온 아래에 표시되며, 어디서 대기열에 추가한 노래든 서버에 있으면 서버에서 재생됩니다.</string>

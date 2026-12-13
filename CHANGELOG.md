@@ -44,6 +44,12 @@ each published APK.
 
 ### Added
 
+- **Material 3 Expressive look.** Settings → Appearance has a new "Material 3
+  Expressive" switch. It turns on rounder shapes and tonal surfaces, and lets you pick
+  the background colour (black, graphite, plum, navy, forest, cream or white) and the
+  accent colour that buttons, toggles and highlights are drawn in. On Android 12 and
+  later the accent can follow the wallpaper. A background you pick decides by itself
+  whether the app is drawn light or dark, so text and status-bar icons stay readable.
 - **Tracks YouTube only serves over SABR now play.** When no client hands out a
   plain stream URL, the resolver asks for a SABR session before it falls back to the
   slow page scrape, and a new data source reads the session's bytes for the

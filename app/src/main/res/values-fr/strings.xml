@@ -352,6 +352,12 @@
     <string name="history_sign_in_required">Connectez-vous pour voir ce que vous avez écouté</string>
     <string name="history_empty">Rien n\'a encore été joué</string>
     <string name="no_results">Aucun résultat</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">Formes plus arrondies, surfaces tonales et couleurs de votre choix</string>
+    <string name="background_color">Couleur d\'arrière-plan</string>
+    <string name="accent_color">Couleur d\'accent</string>
+    <string name="color_default">Par défaut</string>
+    <string name="color_wallpaper">Fond d\'écran</string>
     <string name="add_media_server">Ajouter Jellyfin ou Navidrome</string>
     <string name="add_media_server_detail">Lire les FLAC et autres fichiers de votre propre serveur de musique</string>
     <string name="media_server_description">Votre serveur Jellyfin, Navidrome ou autre Subsonic. Ses titres apparaissent sous Modules dans la recherche, et un titre ajouté depuis n\'importe où est lu depuis votre serveur s\'il l\'a.</string>

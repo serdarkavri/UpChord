@@ -351,6 +351,12 @@
     <string name="history_sign_in_required">आपने क्या सुना है, यह देखने के लिए साइन इन करें</string>
     <string name="history_empty">अभी तक कुछ नहीं चलाया गया</string>
     <string name="no_results">कोई नतीजे नहीं मिले</string>
+    <string name="material_expressive">Material 3 Expressive</string>
+    <string name="material_expressive_subtitle">ज़्यादा गोल आकार, टोनल सतहें और आपके चुने हुए रंग</string>
+    <string name="background_color">बैकग्राउंड का रंग</string>
+    <string name="accent_color">एक्सेंट रंग</string>
+    <string name="color_default">डिफ़ॉल्ट</string>
+    <string name="color_wallpaper">वॉलपेपर</string>
     <string name="add_media_server">Jellyfin या Navidrome जोड़ें</string>
     <string name="add_media_server_detail">अपने म्यूज़िक सर्वर की FLAC और अन्य फ़ाइलें चलाएँ</string>
     <string name="media_server_description">आपका Jellyfin, Navidrome या अन्य Subsonic सर्वर। इसके गाने खोज में ऐड-ऑन के अंतर्गत दिखते हैं, और कहीं से भी कतार में जोड़ा गया गाना आपके सर्वर पर हो तो वहीं से चलता है।</string>

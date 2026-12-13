@@ -455,6 +455,21 @@ object AppSettings {
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
+    /** The Material 3 Expressive look: rounder shapes and the two colours below. */
+    val materialExpressive = MutableStateFlow(false)
+
+    /**
+     * The Expressive background: [THEME_COLOR_DEFAULT], or `#RRGGBB`. Only read
+     * while [materialExpressive] is on.
+     */
+    val expressiveBackground = MutableStateFlow(THEME_COLOR_DEFAULT)
+
+    /**
+     * The Expressive accent, which buttons, toggles and highlights are drawn in:
+     * [THEME_COLOR_DEFAULT], [THEME_COLOR_WALLPAPER] or `#RRGGBB`.
+     */
+    val expressiveAccent = MutableStateFlow(THEME_COLOR_DEFAULT)
+
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
@@ -1117,6 +1132,9 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        materialExpressive.value = prefs.getBoolean(KEY_MATERIAL_EXPRESSIVE, false)
+        expressiveBackground.value = prefs.getString(KEY_EXPRESSIVE_BACKGROUND, null) ?: THEME_COLOR_DEFAULT
+        expressiveAccent.value = prefs.getString(KEY_EXPRESSIVE_ACCENT, null) ?: THEME_COLOR_DEFAULT
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
@@ -1564,6 +1582,21 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setMaterialExpressive(value: Boolean) {
+        materialExpressive.value = value
+        prefs.edit().putBoolean(KEY_MATERIAL_EXPRESSIVE, value).apply()
+    }
+
+    fun setExpressiveBackground(value: String) {
+        expressiveBackground.value = value
+        prefs.edit().putString(KEY_EXPRESSIVE_BACKGROUND, value).apply()
+    }
+
+    fun setExpressiveAccent(value: String) {
+        expressiveAccent.value = value
+        prefs.edit().putString(KEY_EXPRESSIVE_ACCENT, value).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2462,6 +2495,15 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
+    private const val KEY_MATERIAL_EXPRESSIVE = "material_expressive"
+    private const val KEY_EXPRESSIVE_BACKGROUND = "expressive_background"
+    private const val KEY_EXPRESSIVE_ACCENT = "expressive_accent"
+
+    /** A theme colour left to the theme itself. */
+    const val THEME_COLOR_DEFAULT = "default"
+
+    /** The accent taken from the wallpaper, on Android 12 and later. */
+    const val THEME_COLOR_WALLPAPER = "wallpaper"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
     private const val KEY_REPEAT_MODE = "repeat_mode"
