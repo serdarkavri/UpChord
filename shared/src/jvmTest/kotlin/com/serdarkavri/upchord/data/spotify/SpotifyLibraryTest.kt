@@ -65,4 +65,35 @@ class SpotifyLibraryTest {
         assertNull(SpotifyImporter.extractPlaylistId("https://open.spotify.com/playlist/short"))
         assertNull(SpotifyImporter.extractPlaylistId(""))
     }
+
+    /**
+     * Built to the shape the web player's search route reads
+     * (`searchV2.tracksV2.items[].item.data`), not captured from a live answer:
+     * searching needs a signed-in session.
+     */
+    @Test
+    fun searchReadsTracksAndSkipsWhatIsNotATrack() {
+        val root = json.parseToJsonElement(
+            """
+            {"data":{"searchV2":{"tracksV2":{"totalCount":3,"items":[
+              {"item":{"__typename":"TrackResponseWrapper","data":{
+                "__typename":"Track","id":"t1","uri":"spotify:track:t1","name":"Song",
+                "artists":{"items":[{"profile":{"name":"One"}},{"profile":{"name":"Two"}}]},
+                "albumOfTrack":{"name":"Album","coverArt":{"sources":[
+                  {"url":"https://small","width":64},{"url":"https://large","width":640}]}},
+                "duration":{"totalMilliseconds":201000}
+              }}},
+              {"item":{"__typename":"NotFound","data":{"__typename":"NotFound"}}},
+              {"item":{"data":{"__typename":"Track","uri":"spotify:track:t3","name":""}}}
+            ]}}}}
+            """.trimIndent(),
+        ).jsonObject
+        val track = parseSearchTracks(root).single()
+        assertEquals("t1", track.id)
+        assertEquals("Song", track.title)
+        assertEquals("One, Two", track.artist)
+        assertEquals("Album", track.album)
+        assertEquals(201000, track.durationMs)
+        assertEquals("https://large", track.imageUrl)
+    }
 }

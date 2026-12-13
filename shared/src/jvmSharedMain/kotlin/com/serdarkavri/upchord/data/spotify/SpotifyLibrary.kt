@@ -64,6 +64,8 @@ object SpotifyLibrary {
     /** Spotify's own Liked Songs artwork, the purple heart; the collection has no cover of its own. */
     private const val LIKED_COVER = "https://misc.scdn.co/liked-songs/liked-songs-640.png"
     private const val LIKED = "087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240"
+    /** The web player's own track search, read off its search route on 2026-12-13. */
+    private const val SEARCH_TRACKS = "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751"
     /** The phone's canvas client sent this one; kept so its requests look unchanged. */
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -112,6 +114,29 @@ object SpotifyLibrary {
         }
         collected
     }
+
+    /**
+     * Spotify's catalogue tracks for [query], in the order its own search ranks
+     * them. Signed in only, like the rest of this object: the search uses the
+     * web player's tokens. Only titles, artists, albums, lengths and covers come
+     * back — no audio. Playing one is matching it, see [SpotifyImporter.matchTrack].
+     */
+    suspend fun searchTracks(query: String, limit: Int = SEARCH_LIMIT): List<SpotifyTrack> =
+        withContext(Dispatchers.IO) {
+            val variables = buildJsonObject {
+                put("searchTerm", query)
+                put("offset", 0)
+                put("limit", limit)
+                put("numberOfTopResults", limit)
+                put("includeAudiobooks", false)
+                put("includePreReleases", false)
+                put("includeAlbumPreReleases", false)
+                put("includeAuthors", false)
+            }
+            parseSearchTracks(gql("searchTracks", SEARCH_TRACKS, variables, authHeaders()))
+        }
+
+    private const val SEARCH_LIMIT = 30
 
     private fun playlistPage(headers: Map<String, String>, offset: Int): Triple<List<SpotifyPlaylist>, Int, Int> {
         val variables = buildJsonObject {
@@ -265,6 +290,35 @@ internal fun parseTrackPage(root: JsonObject): Triple<List<SpotifyTrack>, Int, I
         )
     }
     return Triple(items, content.int("totalCount") ?: rawItems.size, rawItems.size)
+}
+
+/**
+ * A track search: `searchV2.tracksV2`, each entry wrapping the track under
+ * `item`. Anything that is not a playable track — Spotify marks those with
+ * another `__typename` — is skipped, as is a track with no name or uri.
+ */
+internal fun parseSearchTracks(root: JsonObject): List<SpotifyTrack> {
+    val tracks = root.obj("data")?.obj("searchV2")?.obj("tracksV2")
+        ?: throw IllegalStateException("Spotify search response was empty")
+    return tracks.arr("items").orEmpty().mapNotNull { element ->
+        val wrapper = element.jsonObject.obj("item") ?: return@mapNotNull null
+        val data = wrapper.obj("data") ?: return@mapNotNull null
+        if (data.str("__typename")?.let { it != "Track" } == true) return@mapNotNull null
+        val title = data.str("name").orEmpty()
+        if (title.isBlank()) return@mapNotNull null
+        val uri = data.str("uri") ?: wrapper.str("_uri") ?: return@mapNotNull null
+        val album = data.obj("albumOfTrack")
+        SpotifyTrack(
+            id = data.str("id") ?: uri.substringAfterLast(":"),
+            title = title,
+            artist = data.obj("artists")?.arr("items").orEmpty().mapNotNull { artist ->
+                artist.jsonObject.obj("profile")?.str("name")?.takeIf { it.isNotBlank() }
+            }.joinToString(", "),
+            album = album?.str("name"),
+            durationMs = data.obj("duration")?.int("totalMilliseconds") ?: 0,
+            imageUrl = album?.obj("coverArt")?.arr("sources")?.lastUrl(),
+        )
+    }
 }
 
 /** The Liked Songs page: `me.library.tracks`, each entry wrapping the track under `track`. */

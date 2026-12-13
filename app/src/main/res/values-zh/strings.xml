@@ -346,6 +346,8 @@
     <string name="history_sign_in_required">登录后即可查看你的收听记录</string>
     <string name="history_empty">尚未播放过任何内容</string>
     <string name="no_results">没有结果</string>
+    <string name="search_spotify_hint">搜索 Spotify</string>
+    <string name="search_spotify_signed_out">使用 Spotify 登录以搜索其曲库。歌曲从 YouTube Music 播放，如已设置无损来源则从该来源播放。</string>
     <string name="videos">视频</string>
     <string name="search_videos_hint">搜索视频</string>
     <string name="videos_trending">热门</string>

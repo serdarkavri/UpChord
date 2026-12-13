@@ -602,6 +602,8 @@
     <string name="history_sign_in_required">Sign in to see what you have been listening to</string>
     <string name="history_empty">Nothing played yet</string>
     <string name="no_results">No results</string>
+    <string name="search_spotify_hint">Search Spotify</string>
+    <string name="search_spotify_signed_out">Sign in with Spotify to search its catalogue. Songs play from YouTube Music, or from a lossless source if you have one set up.</string>
     <string name="videos">Videos</string>
     <string name="search_videos_hint">Search videos</string>
     <string name="videos_trending">Trending</string>

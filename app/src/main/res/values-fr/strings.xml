@@ -352,6 +352,8 @@
     <string name="history_sign_in_required">Connectez-vous pour voir ce que vous avez écouté</string>
     <string name="history_empty">Rien n\'a encore été joué</string>
     <string name="no_results">Aucun résultat</string>
+    <string name="search_spotify_hint">Rechercher sur Spotify</string>
+    <string name="search_spotify_signed_out">Connecte-toi avec Spotify pour chercher dans son catalogue. Les titres sont lus depuis YouTube Music, ou depuis une source sans perte si tu en as configuré une.</string>
     <string name="videos">Vidéos</string>
     <string name="search_videos_hint">Rechercher des vidéos</string>
     <string name="videos_trending">Tendances</string>

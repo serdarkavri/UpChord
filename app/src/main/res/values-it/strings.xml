@@ -396,6 +396,8 @@
     <string name="history_sign_in_required">Accedi per vedere cosa hai ascoltato</string>
     <string name="history_empty">Ancora niente riprodotto</string>
     <string name="no_results">Nessun risultato</string>
+    <string name="search_spotify_hint">Cerca su Spotify</string>
+    <string name="search_spotify_signed_out">Accedi con Spotify per cercare nel suo catalogo. I brani vengono riprodotti da YouTube Music o da una fonte lossless, se ne hai configurata una.</string>
     <string name="videos">Video</string>
     <string name="search_videos_hint">Cerca video</string>
     <string name="videos_trending">Tendenze</string>

@@ -120,7 +120,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
-enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
+enum class SearchSource { YOUTUBE, LIBRARY, ADDONS, SPOTIFY }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -252,6 +252,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _addonResults = MutableStateFlow<UiState<List<Song>>?>(null)
     val addonResults: StateFlow<UiState<List<Song>>?> = _addonResults.asStateFlow()
     private var addonSearchJob: Job? = null
+
+    private val _spotifyResults = MutableStateFlow<UiState<List<Song>>?>(null)
+
+    /**
+     * The Spotify source's answer: Spotify's tracks, each replaced by its
+     * YouTube Music match as that is found — see [runSpotifySearch].
+     */
+    val spotifyResults: StateFlow<UiState<List<Song>>?> = _spotifyResults.asStateFlow()
+    private var spotifySearchJob: Job? = null
 
     /** The words typed into the Addons search before, newest first. */
     val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
@@ -2291,6 +2300,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _results.value = null
             addonSearchJob?.cancel()
             _addonResults.value = null
+            spotifySearchJob?.cancel()
+            _spotifyResults.value = null
             // The list is about to switch from search results to recent
             // searches (or the empty state) — without this it can keep
             // whatever scroll offset the results list was left at, landing
@@ -2322,7 +2333,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runAddonSearch(q)
             return
         }
+        if (_searchSource.value == SearchSource.SPOTIFY) {
+            runSpotifySearch(q)
+            return
+        }
         runSearch(refresh = true)
+    }
+
+    /**
+     * Searches Spotify's catalogue for [q] and finds each track on YouTube
+     * Music, the way a Spotify playlist page does.
+     *
+     * Spotify gives only the track's details, never its audio, so a row starts
+     * as a match in progress and turns into its YouTube Music song once found,
+     * which is what plays — and what a lossless source, when one is set up,
+     * upgrades. A row with no match says so instead of failing on tap.
+     */
+    private fun runSpotifySearch(q: String) {
+        spotifySearchJob?.cancel()
+        _searchScrollReset.value += 1
+        if (AppSettings.spotifySpdcToken.value.isBlank()) {
+            _spotifyResults.value = UiState.Error(text(R.string.search_spotify_signed_out))
+            return
+        }
+        _spotifyResults.value = UiState.Loading
+        spotifySearchJob = viewModelScope.launch {
+            val tracks = runCatching { SpotifyLibrary.searchTracks(q) }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                _spotifyResults.value = UiState.Error(error.message ?: text(R.string.failed))
+                return@launch
+            }
+            _spotifyResults.value = UiState.Success(tracks.map { it.asPendingSong() })
+            val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)
+            coroutineScope {
+                tracks.forEachIndexed { index, track ->
+                    launch {
+                        gate.withPermit {
+                            val match = runCatching { SpotifyImporter.matchTrack(track) }.getOrNull()
+                            // Spotify's cover, not YouTube's: it is the release
+                            // the listener picked, and a song's YouTube picture
+                            // is as often a video frame.
+                            val found = match?.copy(thumbnailUrl = track.imageUrl ?: match.thumbnailUrl)
+                                ?: track.asPendingSong().let { it.copy(videoId = SPOTIFY_MISSING_PREFIX + track.id) }
+                            val list = (_spotifyResults.value as? UiState.Success<List<Song>>)?.data
+                            if (list != null && index < list.size) {
+                                _spotifyResults.value = UiState.Success(list.toMutableList().also { it[index] = found })
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -2378,6 +2439,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             SearchSource.LIBRARY -> loadLibrarySongs()
             SearchSource.YOUTUBE -> submitSearch()
             SearchSource.ADDONS -> if (_query.value.isNotBlank()) submitSearch()
+            SearchSource.SPOTIFY -> if (_query.value.isNotBlank()) submitSearch()
         }
     }
 

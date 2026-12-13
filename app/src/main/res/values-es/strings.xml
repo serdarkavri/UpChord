@@ -364,6 +364,8 @@
     <string name="history_sign_in_required">Inicia sesión para ver lo que has escuchado</string>
     <string name="history_empty">Todavía no has reproducido nada</string>
     <string name="no_results">No hay resultados</string>
+    <string name="search_spotify_hint">Buscar en Spotify</string>
+    <string name="search_spotify_signed_out">Inicia sesión con Spotify para buscar en su catálogo. Las canciones suenan desde YouTube Music o desde una fuente sin pérdidas si tienes una configurada.</string>
     <string name="videos">Vídeos</string>
     <string name="search_videos_hint">Buscar vídeos</string>
     <string name="videos_trending">Tendencias</string>

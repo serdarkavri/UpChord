@@ -351,6 +351,8 @@
     <string name="history_sign_in_required">आपने क्या सुना है, यह देखने के लिए साइन इन करें</string>
     <string name="history_empty">अभी तक कुछ नहीं चलाया गया</string>
     <string name="no_results">कोई नतीजे नहीं मिले</string>
+    <string name="search_spotify_hint">Spotify में खोजें</string>
+    <string name="search_spotify_signed_out">इसके कैटलॉग में खोजने के लिए Spotify से साइन इन करें. गाने YouTube Music से चलते हैं, या लॉसलेस स्रोत से अगर आपने सेट किया है.</string>
     <string name="videos">वीडियो</string>
     <string name="search_videos_hint">वीडियो खोजें</string>
     <string name="videos_trending">ट्रेंडिंग</string>

@@ -5,6 +5,14 @@ each published APK.
 
 ## Unreleased
 
+### Added
+
+- **Spotify in Search.** A fourth source next to YouTube, Library and Addons
+  searches Spotify's catalogue with your Spotify sign-in. Each row carries a
+  small Spotify mark and is matched to its YouTube Music song, which is what
+  plays; a lossless source, if you have one set up, can upgrade it as with
+  any other song. No audio comes from Spotify.
+
 ### Fixed
 
 - **Videos from the Videos tab start sooner.** They went through everything a

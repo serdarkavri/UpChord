@@ -361,6 +361,8 @@
     <string name="history_sign_in_required">Войдите, чтобы увидеть, что вы слушали</string>
     <string name="history_empty">Пока ничего не воспроизводилось</string>
     <string name="no_results">Нет результатов</string>
+    <string name="search_spotify_hint">Поиск в Spotify</string>
+    <string name="search_spotify_signed_out">Войдите через Spotify, чтобы искать в его каталоге. Песни воспроизводятся из YouTube Music или из источника без потерь, если он настроен.</string>
     <string name="videos">Видео</string>
     <string name="search_videos_hint">Поиск видео</string>
     <string name="videos_trending">В тренде</string>

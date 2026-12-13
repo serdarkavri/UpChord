@@ -352,6 +352,8 @@
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
     <string name="no_results">אין תוצאות</string>
+    <string name="search_spotify_hint">חיפוש ב-Spotify</string>
+    <string name="search_spotify_signed_out">התחבר עם Spotify כדי לחפש בקטלוג שלו. השירים מתנגנים מ-YouTube Music, או ממקור ללא אובדן אם הגדרת אחד.</string>
     <string name="videos">סרטונים</string>
     <string name="search_videos_hint">חיפוש סרטונים</string>
     <string name="videos_trending">פופולרי</string>

@@ -378,6 +378,8 @@
     <string name="history_sign_in_required">Ne dinlediğini görmek için giriş yap</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
     <string name="no_results">Sonuç yok</string>
+    <string name="search_spotify_hint">Spotify\'da ara</string>
+    <string name="search_spotify_signed_out">Spotify kataloğunda aramak için Spotify ile giriş yap. Şarkılar YouTube Music\'ten ya da kurduysan kayıpsız bir kaynaktan çalar.</string>
     <string name="videos">Videolar</string>
     <string name="search_videos_hint">Video ara</string>
     <string name="videos_trending">Trendler</string>

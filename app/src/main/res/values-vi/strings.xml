@@ -392,6 +392,8 @@
     <string name="history_sign_in_required">Đăng nhập để xem những gì bạn đã nghe gần đây</string>
     <string name="history_empty">Chưa phát bài nào</string>
     <string name="no_results">Không có kết quả</string>
+    <string name="search_spotify_hint">Tìm trên Spotify</string>
+    <string name="search_spotify_signed_out">Đăng nhập bằng Spotify để tìm trong danh mục. Bài hát phát từ YouTube Music, hoặc từ nguồn lossless nếu bạn đã thiết lập.</string>
     <string name="videos">Video</string>
     <string name="search_videos_hint">Tìm video</string>
     <string name="videos_trending">Thịnh hành</string>
