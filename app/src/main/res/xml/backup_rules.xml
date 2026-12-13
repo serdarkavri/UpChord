@@ -37,4 +37,6 @@
     <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
     <exclude domain="file" path="listening-peers/" />
     <exclude domain="file" path="listening-synced/" />
+    <!-- Crash reports describe this device at the time; they are not data to restore elsewhere. -->
+    <exclude domain="file" path="crashes/" />
 </full-backup-content>

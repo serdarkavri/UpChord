@@ -18,6 +18,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import okhttp3.OkHttpClient
 import com.serdarkavri.upchord.auth.AuthStore
 import com.serdarkavri.upchord.data.DebugLog
+import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.YouTubeThumbnailFallback
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
@@ -66,6 +67,8 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // First, so a crash anywhere below is recorded too.
+        CrashLog.install(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs.
         AndroidStreamHooks.installEarly()
