@@ -7,6 +7,14 @@ each published APK.
 
 ### Added
 
+- **SponsorBlock for music videos** (Settings › Content Preferences, off by
+  default). A music video playing its own audio skips the spans the
+  SponsorBlock community marked as not music: intros, skits, outros, sponsor
+  reads. The lookup sends only the first four hex digits of the video id's
+  SHA-256, so the service never learns which video is playing. Songs, addon
+  copies and local files are never skipped, since segments are drawn on the
+  video's own timeline.
+
 - **Picture-in-Picture for music videos.** Going home while a music video
   plays with its picture opens a floating window with the video alone;
   expanding it returns to the app as it was left. Android 12+ enters on its

@@ -297,6 +297,7 @@ fun SettingsScreen(
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+    val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
@@ -1011,6 +1012,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+                )
+            }
+            val sponsorBlockTitle = stringResource(R.string.sponsor_block)
+            row(sponsorBlockTitle, "sponsor", "skip", "intro", "outro", "music video") {
+                SettingsRow(
+                    icon = SfIcons.PlayNext,
+                    title = sponsorBlockTitle,
+                    subtitle = stringResource(R.string.sponsor_block_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = sponsorBlockEnabled,
+                            onCheckedChange = AppSettings::setSponsorBlockEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
                 )
             }
             val hideRecentsTitle = stringResource(R.string.hide_recents)

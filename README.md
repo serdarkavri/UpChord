@@ -46,6 +46,7 @@
 - **Offline downloads** — save tracks with embedded metadata.
 - **Local music library** integration.
 - **Background playback** via a proper foreground media session.
+- **SponsorBlock for music videos** — skips intros, skits and outros the community marked as not music.
 - **Picture-in-Picture** — a playing music video keeps going in a floating window when you leave the app.
 - **Apple-like lyrics animation** — credit to [binimum](https://github.com/binimum/am-lyrics).
 
