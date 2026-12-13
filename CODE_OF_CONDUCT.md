@@ -15,8 +15,8 @@ The following behaviors are unacceptable within the project:
 - Unwelcome sexual attention, advances, or inappropriate language.
 
 ## Reporting
-If you experience or witness unacceptable behavior, report it privately to the project maintainer:
-- Email: `kushagrasinghx@gmail.com`
+If you experience or witness unacceptable behavior, report it privately to the project maintainer, [@serdarkavri](https://github.com/serdarkavri):
+- Use the repository's **Security** tab → **Report a vulnerability**, and say in the title that it is a conduct report. Only the maintainers can see it.
 
 Reports will be handled privately and with appropriate discretion.
 
