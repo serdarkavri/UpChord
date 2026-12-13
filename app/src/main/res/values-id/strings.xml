@@ -232,6 +232,9 @@
     <string name="hide_volume_bar_subtitle">Menghapus penggeser volume dari pemutar utama</string>
     <string name="hide_status_bar_in_player">Sembunyikan bilah status di pemutar</string>
     <string name="hide_status_bar_in_player_subtitle">Menyembunyikan jam, baterai, dan ikon notifikasi saat pemutar utama terbuka</string>
+    <string name="crash_reports">Laporan crash</string>
+    <string name="crash_reports_none">Tidak ada crash yang tercatat. Laporan tetap di perangkat ini sampai Anda membagikannya.</string>
+    <string name="crash_reports_latest">Crash terakhir %1$s. Ketuk untuk membagikan laporan.</string>
     <string name="hide_song_status">Sembunyikan status lagu</string>
     <string name="hide_song_status_subtitle">Menyembunyikan teks “Diputar dari” atau “Diputar oleh” di pemutar utama</string>
     <string name="off">Nonaktif</string>

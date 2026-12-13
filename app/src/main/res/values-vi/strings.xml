@@ -273,6 +273,9 @@
     <string name="hide_volume_bar_subtitle">Bỏ thanh trượt âm lượng khỏi trình phát chính</string>
     <string name="hide_status_bar_in_player">Ẩn thanh trạng thái trong trình phát</string>
     <string name="hide_status_bar_in_player_subtitle">Ẩn đồng hồ, pin và biểu tượng thông báo khi trình phát chính đang mở</string>
+    <string name="crash_reports">Báo cáo sự cố</string>
+    <string name="crash_reports_none">Chưa ghi nhận sự cố nào. Báo cáo được giữ trên thiết bị này cho đến khi bạn chia sẻ.</string>
+    <string name="crash_reports_latest">Sự cố gần nhất %1$s. Nhấn để chia sẻ báo cáo.</string>
     <string name="hide_song_status">Ẩn trạng thái bài hát</string>
     <string name="hide_song_status_subtitle">Ẩn dòng “Phát từ” hoặc “Được phát bởi” trong trình phát chính</string>
     <string name="off">Tắt</string>

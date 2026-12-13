@@ -238,6 +238,9 @@
     <string name="hide_volume_bar_subtitle">Retire le curseur de volume du lecteur principal</string>
     <string name="hide_status_bar_in_player">Masquer la barre d\'état dans le lecteur</string>
     <string name="hide_status_bar_in_player_subtitle">Masque l\'heure, la batterie et les icônes de notification tant que le lecteur principal est ouvert</string>
+    <string name="crash_reports">Rapports de plantage</string>
+    <string name="crash_reports_none">Aucun plantage enregistré. Les rapports restent sur cet appareil jusqu\'à ce que vous en partagiez un.</string>
+    <string name="crash_reports_latest">Dernier plantage %1$s. Appuyez pour partager le rapport.</string>
     <string name="hide_song_status">Masquer le statut du titre</string>
     <string name="hide_song_status_subtitle">Masque le texte « Lecture depuis » ou « Lu par » dans le lecteur principal</string>
     <string name="off">Désactivé</string>

@@ -312,6 +312,8 @@ import com.serdarkavri.upchord.data.model.TopPickKind
 import com.serdarkavri.upchord.data.model.TopPickMood
 import com.serdarkavri.upchord.ui.screens.MoodGridPage
 import com.serdarkavri.upchord.ui.player.NowPlayingScreen
+import com.serdarkavri.upchord.ui.player.PictureInPicture
+import com.serdarkavri.upchord.ui.player.PictureInPictureVideo
 import com.serdarkavri.upchord.ui.player.rememberMiniAutoMixArtwork
 import com.serdarkavri.upchord.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
@@ -426,6 +428,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        PictureInPicture.attach(this)
         AppShortcuts.publish(this)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
@@ -484,6 +487,15 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
+                    // A PiP window draws the picture alone: the page, the sheet
+                    // and every bar would only be scaled into it. Laid over the
+                    // app rather than swapped for it, so nothing underneath is
+                    // torn down and rebuilt when the window is expanded again.
+                    val inPictureInPicture by PictureInPicture.inPictureInPicture.collectAsStateWithLifecycle()
+                    if (inPictureInPicture) {
+                        val pictureInPictureVideo by PictureInPicture.videoId.collectAsStateWithLifecycle()
+                        PictureInPictureVideo(pictureInPictureVideo)
+                    }
                 }
                 }
             }
@@ -526,6 +538,26 @@ class MainActivity : AppCompatActivity() {
      * running a second tap on the widget does not rebuild anything — it arrives
      * here, and [onCreate] never runs again.
      */
+    /**
+     * Before Android 12 the decision is ours: going home while a music video
+     * plays with its picture is the one leave that opens a PiP window — see
+     * [PictureInPicture]. 12+ enters on its own, so the call there is a no-op.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        PictureInPicture.onUserLeaveHint()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PictureInPicture.onPictureInPictureModeChanged(isInPictureInPictureMode)
+    }
+
+    override fun onDestroy() {
+        PictureInPicture.detach(this)
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Replaces what getIntent() returns, so the extra this consumes is the
@@ -1090,6 +1122,13 @@ private fun UpChordApp(
     DisposableEffect(controller) {
         MusicVideoEngine.attach(controller)
         onDispose { MusicVideoEngine.attach(null) }
+    }
+    // The PiP window follows the now-playing item: whether going home should
+    // open one, and at which aspect ratio, is posted from here on every change.
+    val videoAspect by MusicVideoEngine.aspect.collectAsStateWithLifecycle()
+    val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+    LaunchedEffect(player.song?.videoId, player.song?.isVideo, player.isPlaying, videoAspect, preferMusicOnly) {
+        PictureInPicture.update(player.song, player.isPlaying)
     }
     val playPauseBusy = player.isLoading
     var queueNotice by remember { mutableStateOf<QueueActionNotice?>(null) }

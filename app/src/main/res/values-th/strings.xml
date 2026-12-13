@@ -256,6 +256,9 @@
     <string name="hide_volume_bar_subtitle">เอาแถบเลื่อนระดับเสียงออกจากเครื่องเล่นหลัก</string>
     <string name="hide_status_bar_in_player">ซ่อนแถบสถานะในเครื่องเล่น</string>
     <string name="hide_status_bar_in_player_subtitle">ซ่อนนาฬิกา แบตเตอรี่ และไอคอนการแจ้งเตือนขณะเปิดเครื่องเล่นหลัก</string>
+    <string name="crash_reports">รายงานข้อขัดข้อง</string>
+    <string name="crash_reports_none">ไม่มีข้อขัดข้องที่บันทึกไว้ รายงานจะอยู่ในอุปกรณ์นี้จนกว่าคุณจะแชร์</string>
+    <string name="crash_reports_latest">ข้อขัดข้องล่าสุด %1$s แตะเพื่อแชร์รายงาน</string>
     <string name="hide_song_status">ซ่อนสถานะเพลง</string>
     <string name="hide_song_status_subtitle">ซ่อนข้อความ “กำลังเล่นจาก” หรือ “เล่นโดย” ในเพลเยอร์หลัก</string>
     <string name="off">ปิด</string>

@@ -237,6 +237,9 @@
     <string name="hide_volume_bar_subtitle">Entfernt den Lautstärkeregler aus dem Hauptplayer</string>
     <string name="hide_status_bar_in_player">Statusleiste im Player ausblenden</string>
     <string name="hide_status_bar_in_player_subtitle">Blendet Uhr, Akku und Benachrichtigungssymbole aus, solange der Hauptplayer geöffnet ist</string>
+    <string name="crash_reports">Absturzberichte</string>
+    <string name="crash_reports_none">Keine Abstürze aufgezeichnet. Berichte bleiben auf diesem Gerät, bis du einen teilst.</string>
+    <string name="crash_reports_latest">Letzter Absturz %1$s. Tippe, um den Bericht zu teilen.</string>
     <string name="hide_song_status">Songstatus ausblenden</string>
     <string name="hide_song_status_subtitle">Blendet den Text „Wiedergabe aus“ bzw. „Abgespielt von“ im Player aus</string>
     <string name="off">Aus</string>
