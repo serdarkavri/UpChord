@@ -27,6 +27,7 @@
     <string name="explore">見つける</string>
     <string name="listen_now">今すぐ聴く</string>
     <string name="downloads">ダウンロード</string>
+    <string name="shortcut_continue_playing">再生を続ける</string>
     <string name="downloaded_songs">ダウンロード済みの曲</string>
     <string name="local_music">ローカルの音楽</string>
     <string name="audio_files_on_device">デバイス内のオーディオファイル</string>

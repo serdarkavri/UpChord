@@ -30,6 +30,7 @@
     <string name="explore">גלה</string>
     <string name="listen_now">האזן עכשיו</string>
     <string name="downloads">הורדות</string>
+    <string name="shortcut_continue_playing">המשך לנגן</string>
     <string name="downloaded_songs">שירים שהורדו</string>
     <string name="local_music">מוזיקה מקומית</string>
     <string name="audio_files_on_device">קובצי אודיו במכשיר</string>

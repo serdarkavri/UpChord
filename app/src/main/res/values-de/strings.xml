@@ -28,6 +28,7 @@
     <string name="explore">Entdecken</string>
     <string name="listen_now">Jetzt hören</string>
     <string name="downloads">Downloads</string>
+    <string name="shortcut_continue_playing">Weiter abspielen</string>
     <string name="downloaded_songs">Heruntergeladene Songs</string>
     <string name="local_music">Lokale Musik</string>
     <string name="audio_files_on_device">Audiodateien auf dem Gerät</string>
