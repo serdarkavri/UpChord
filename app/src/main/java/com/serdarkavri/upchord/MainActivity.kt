@@ -1499,6 +1499,18 @@ private fun UpChordApp(
         val holdUntilAligned = AppSettings.smartVersionAlignment.value
         if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = true
         if (pauseWhileResolving) c.pause()
+        // Looking the video up and lining it up with the song can take a few
+        // seconds the first time, with only a sheen on the bar to show for it,
+        // which reads as a switch that has hung. Say what is happening unless
+        // the answer is already known.
+        val cachedVideo = YtMusicRepository.cachedVideoVersion(song.videoId)
+        if (cachedVideo == null ||
+            (holdUntilAligned &&
+                VersionAudioAligner.getCachedOffsetMs(song.videoId, cachedVideo.videoId) == null &&
+                YtMusicRepository.versionTimeMap(song.videoId, cachedVideo.videoId) == null)
+        ) {
+            showQueueNotice(versionContext.getString(R.string.preparing_video))
+        }
         try {
             TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
             val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()

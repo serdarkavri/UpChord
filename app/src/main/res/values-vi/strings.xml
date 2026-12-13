@@ -1259,6 +1259,7 @@
     <string name="song_info_retry">Thử lại</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Đang chuẩn bị video…</string>
     <string name="opened_file">Tệp đã mở</string>
     <string name="folders">Thư mục</string>
     <string name="folder">Thư mục</string>

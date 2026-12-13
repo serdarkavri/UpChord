@@ -1342,6 +1342,7 @@
     <string name="song_info_retry">फिर से कोशिश करें</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">वीडियो तैयार हो रहा है…</string>
     <string name="opened_file">खोली गई फ़ाइल</string>
     <string name="folders">फ़ोल्डर</string>
     <string name="folder">फ़ोल्डर</string>

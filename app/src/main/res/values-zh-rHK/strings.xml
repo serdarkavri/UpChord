@@ -1240,6 +1240,7 @@
     <string name="spotify_track_unavailable">在 YouTube Music 上找不到該歌曲</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">正在準備影片…</string>
     <string name="opened_file">已開啟的檔案</string>
     <string name="folders">資料夾</string>
     <string name="folder">資料夾</string>

@@ -1347,6 +1347,7 @@
     <string name="song_info_retry">Tentar novamente</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Preparando o vídeo…</string>
     <string name="opened_file">Arquivo aberto</string>
     <string name="folders">Pastas</string>
     <string name="folder">Pasta</string>

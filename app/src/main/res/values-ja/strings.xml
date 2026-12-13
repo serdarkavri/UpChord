@@ -1320,6 +1320,7 @@
     <string name="song_info_retry">再試行</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">ビデオを準備しています…</string>
     <string name="opened_file">開いたファイル</string>
     <string name="folders">フォルダ</string>
     <string name="folder">フォルダ</string>
