@@ -7,8 +7,10 @@ name: Desktop
 # - Pushes to main and pull requests that touch web/: build all three and
 #   keep the installers as workflow artifacts (Actions → the run → Artifacts).
 # - Run workflow (workflow_dispatch): the same, on any branch.
-# - A published GitHub release: the same, versioned from its tag (v1.10 →
-#   1.10.0), and the installers are attached to that release.
+# - A published GitHub release tagged v*: the same, versioned from its tag
+#   (v1.10 → 1.10.0), and the installers are attached to that release. Other
+#   releases, such as automix-models-v1, which holds only model files, are
+#   skipped.
 on:
   push:
     branches: [main]
@@ -33,6 +35,7 @@ permissions:
 jobs:
   build:
     name: Desktop · ${{ matrix.name }}
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     strategy:
       fail-fast: false
       matrix:
@@ -55,14 +58,14 @@ jobs:
         working-directory: web
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The pnpm version comes from web/package.json's packageManager.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -112,7 +115,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: BitChord-${{ matrix.name }}
           path: |
