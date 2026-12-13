@@ -40,8 +40,18 @@ keystore.properties
 .tmp_verify/
 .debug/
 
-# AI agent configuration (AGENTS.md is tracked on purpose)
+# AI agent configuration
 /output/
+
+# Kept in local checkouts only, not published with the repository
+/AGENTS.md
+/Claude.md
+/CLAUDE.md
+/Gemini.md
+/GEMINI.md
+/Deepseek.md
+/DEEPSEEK.md
+/CODE_OF_CONDUCT.md
 
 # Built packages — release APKs/bundles are handed out, never committed
 *.apk
