@@ -1374,6 +1374,7 @@
     <string name="song_info_retry">Spróbuj ponownie</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Przygotowywanie wideo…</string>
     <string name="opened_file">Otwarty plik</string>
     <string name="folders">Foldery</string>
     <string name="folder">Folder</string>

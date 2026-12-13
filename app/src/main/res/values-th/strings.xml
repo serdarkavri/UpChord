@@ -1317,6 +1317,7 @@
     <string name="song_info_retry">ลองอีกครั้ง</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">กำลังเตรียมวิดีโอ…</string>
     <string name="opened_file">ไฟล์ที่เปิด</string>
     <string name="folders">โฟลเดอร์</string>
     <string name="folder">โฟลเดอร์</string>

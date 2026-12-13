@@ -1366,6 +1366,7 @@
     <string name="song_info_retry">Повторить</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Подготовка видео…</string>
     <string name="opened_file">Открытый файл</string>
     <string name="folders">Папки</string>
     <string name="folder">Папка</string>

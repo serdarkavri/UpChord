@@ -1291,6 +1291,7 @@
     <string name="signed_by">%1$s tarafından imzalandı</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="preparing_video">Video hazırlanıyor…</string>
     <string name="opened_file">Açılan dosya</string>
     <string name="folders">Klasörler</string>
     <string name="folder">Klasör</string>

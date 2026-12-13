@@ -5,6 +5,15 @@ each published APK.
 
 ## Unreleased
 
+### Fixed
+
+- **Convert to video no longer sits for up to a minute.** Switching a song to
+  its music video, when YouTube does not pair the two officially, measures how
+  the two recordings line up. That wait was allowed 20 s to fetch and 30 s to
+  measure, with only a sheen on the bar to show for it. It is now capped at
+  6 s and 8 s, after which the video opens with no shift, and a "Preparing the
+  video…" notice shows while it works.
+
 ### Added
 
 - **SponsorBlock for music videos** (Settings › Content Preferences, off by
