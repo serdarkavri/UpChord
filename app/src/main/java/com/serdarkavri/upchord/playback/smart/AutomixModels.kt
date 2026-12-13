@@ -38,16 +38,17 @@ object AutomixModels {
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
     /**
-     * The weights come from the latest app release, attached as
-     * `model_<file>` so they list below the APKs. Every release must attach
-     * both files under those names, or Automix cannot download them until one
-     * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
-     * below, so new weights need a new app version, not just new assets. On
-     * disk they keep the plain names.
+     * The weights come from this repository's `automix-models-v1` release,
+     * which holds only these two files under their plain names. It is a
+     * pre-release that is never marked latest, so the update checker, which
+     * reads `releases/latest`, never sees it, and the app releases CI publishes
+     * on every push to `main` need not carry the models. A copy is only kept if
+     * it matches the size and SHA-256 below, so new weights need a new release
+     * tag and a new app version, not just new assets. On disk they keep the
+     * plain names.
      */
     private const val RELEASE_URL =
-        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_"
+        "https://github.com/serdarkavri/UpChord/releases/download/automix-models-v1/"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
