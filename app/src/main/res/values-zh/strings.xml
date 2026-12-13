@@ -1286,6 +1286,12 @@
     <string name="artist_signatures_test_failed">无法访问该 URL 的 API</string>
     <string name="signed_by">由 %1$s 签名</string>
     <string name="song_info">歌曲信息</string>
+    <string name="edit_song_info">编辑歌曲信息</string>
+    <string name="edit_song_info_note">仅保存在 UpChord 中。文件本身不会更改，其他应用仍显示文件自带的标签。</string>
+    <string name="tag_title">标题</string>
+    <string name="tag_artist">艺人</string>
+    <string name="tag_album">专辑</string>
+    <string name="reset_tag_edits">重置</string>
     <string name="song_info_album">专辑</string>
     <string name="song_info_release_date">发行日期</string>
     <string name="song_info_views">播放 / 观看次数</string>

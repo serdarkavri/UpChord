@@ -189,6 +189,8 @@ fun SongActionsMenu(
     fromQueue: Boolean = false,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
+    var editingInfo by remember(song.videoId) { mutableStateOf(false) }
+    if (editingInfo) LocalTagEditDialog(song) { editingInfo = false }
     var pickingSleepTimer by remember { mutableStateOf(false) }
     // A menu has no pages to swap, so Song Info opens as a dialog.
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
@@ -382,6 +384,12 @@ fun SongActionsMenu(
         }
         ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
             showingSongInfo = true
+        }
+        // A file on the device: its names can be corrected in UpChord.
+        if (song.localUri != null) {
+            ActionRow(SfIcons.Draw, stringResource(R.string.edit_song_info), accent = palette.accent) {
+                editingInfo = true
+            }
         }
 
         // The player's own: about the track playing right now rather than

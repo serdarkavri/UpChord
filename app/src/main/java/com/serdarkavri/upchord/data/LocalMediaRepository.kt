@@ -163,7 +163,8 @@ object LocalMediaRepository {
             )
         }
 
-        (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        // The listener's own corrections — see [LocalTagEdits].
+        (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }.map(LocalTagEdits::apply)
     }
 
     /**
@@ -266,7 +267,7 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        extraLocalMusic?.invoke(context, songs) ?: songs
+        (extraLocalMusic?.invoke(context, songs) ?: songs).map(LocalTagEdits::apply)
     }
 
     private val AUDIO_PROJECTION = arrayOf(
@@ -427,7 +428,7 @@ object LocalMediaRepository {
         resolver.query(target, AUDIO_PROJECTION, selection, args, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val videoIdByUri = Downloads.saved.value.entries.associate { (id, saved) -> saved to id }
-            AudioColumns(cursor).song(cursor, videoIdByUri)
+            LocalTagEdits.apply(AudioColumns(cursor).song(cursor, videoIdByUri))
         }
     }.getOrNull()
 
@@ -553,7 +554,7 @@ object LocalMediaRepository {
             }
         }
 
-        return Song(
+        return LocalTagEdits.apply(Song(
             videoId = uriStr,
             title = title,
             artist = artist,
@@ -564,7 +565,7 @@ object LocalMediaRepository {
             localDateAddedSeconds = scanned?.dateAddedSeconds,
             localDateModifiedSeconds = scanned?.dateModifiedSeconds,
             trackNumber = trackNumber,
-        )
+        ))
     }
 
     /**

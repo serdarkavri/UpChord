@@ -1314,6 +1314,12 @@
     <string name="wear_os_done">Concluir</string>
     <string name="signed_by">Assinado por %1$s</string>
     <string name="song_info">Informações da música</string>
+    <string name="edit_song_info">Editar informações</string>
+    <string name="edit_song_info_note">Salvo apenas no UpChord. O arquivo não é alterado, então outros apps continuam mostrando as tags dele.</string>
+    <string name="tag_title">Título</string>
+    <string name="tag_artist">Artista</string>
+    <string name="tag_album">Álbum</string>
+    <string name="reset_tag_edits">Redefinir</string>
     <string name="song_info_album">Álbum</string>
     <string name="song_info_release_date">Data de lançamento</string>
     <string name="song_info_views">Reproduções / visualizações</string>

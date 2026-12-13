@@ -1318,6 +1318,12 @@
     <string name="wear_os_done">סיום</string>
     <string name="signed_by">נחתם על ידי %1$s</string>
     <string name="song_info">מידע על השיר</string>
+    <string name="edit_song_info">עריכת פרטי השיר</string>
+    <string name="edit_song_info_note">נשמר ב-UpChord בלבד. הקובץ עצמו לא משתנה, ואפליקציות אחרות ממשיכות להציג את התגים שלו.</string>
+    <string name="tag_title">כותרת</string>
+    <string name="tag_artist">אמן</string>
+    <string name="tag_album">אלבום</string>
+    <string name="reset_tag_edits">איפוס</string>
     <string name="song_info_album">אלבום</string>
     <string name="song_info_release_date">תאריך יציאה</string>
     <string name="song_info_views">השמעות / צפיות</string>
