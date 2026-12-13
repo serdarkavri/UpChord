@@ -208,7 +208,9 @@ These facts were established before the web port and remain reference points:
 - As of this date the repository holds only the four release-signing secrets.
   `LASTFM_*`, `ADDON_AUTH_SERVER`, `BITCHORD_ADDON_AUTH_URL` and
   `DEBUG_KEYSTORE_BASE64` are unset, so CI release APKs ship without Last.fm
-  keys or addon auth.
+  keys or addon auth. Without a Last.fm key the app hides the Last.fm sign-in
+  row; ListenBrainz scrobbling needs no app key (each user pastes a token),
+  and Replay genres come from MusicBrainz, which needs none either.
 - `feat/ymusic-features` branched before the UpChord rename. It uses
   `com.music.bitchord` packages, application id `com.upchord.app`, version
   1.10.1, and publishes pre-releases tagged `upchord-v1.10.1-<run>` from its own

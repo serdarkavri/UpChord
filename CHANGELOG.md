@@ -7,6 +7,18 @@ each published APK.
 
 ### Changed
 
+- **Replay genres come from MusicBrainz.** The genre chart asked Last.fm,
+  which needs an API key that release builds do not have, so the chart never
+  appeared. It now reads the artist's tags from a MusicBrainz search, which
+  needs no key. As before, only the artist's name is sent.
+- **Last.fm sign-in is only offered when the build has a Last.fm API key.**
+  Without one the sign-in could not work. An account that is already signed in
+  keeps its row so it can sign out. ListenBrainz is unaffected.
+
+## 2.0.5
+
+### Changed
+
 - **Automix models come from UpChord's own release.** The app downloads the
   two ONNX models from this repository's `automix-models-v1` release instead
   of upstream's latest release. The files and their checksums are unchanged,
