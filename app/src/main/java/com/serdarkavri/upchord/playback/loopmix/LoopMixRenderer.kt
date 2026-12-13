@@ -76,7 +76,7 @@ class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
         const val KIND_LOW_DB = 1
         const val KIND_HIGH_PASS_HZ = 2
 
-        val available: Boolean = runCatching { System.loadLibrary("bitchord_loopmix") }
+        val available: Boolean = runCatching { System.loadLibrary("upchord_loopmix") }
             .onFailure { Log.w("UpChordLoopMix", "Loop mix renderer unavailable", it) }
             .isSuccess
 

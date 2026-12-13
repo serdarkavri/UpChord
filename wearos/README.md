@@ -41,7 +41,7 @@ A watch build only finds a phone build of the same flavor **and** signed with
 the same key. Published phone APKs are signed in CI with the key from
 `secrets.KEYSTORE_BASE64`, which is not the keystore in a local checkout, so
 the prod watch APK for those phones has to come from CI too. `android.yml`
-uploads it as `bitchord-wear-prod-release-signed`.
+uploads it as `upchord-wear-prod-release-signed`.
 
 ## Build and install
 
@@ -64,4 +64,4 @@ change on), from the same flavor and signed with the same key.
 
 Debug builds are shrunk and non-debuggable, because an un-R8'd, debuggable
 Compose app is noticeably slower on a watch CPU. To get a debugger back, pass
-`-Pbitchord.wearDebuggable=true`.
+`-Pupchord.wearDebuggable=true`.
