@@ -295,6 +295,14 @@ fun SourcesScreen(
             AddSourceRow(
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
             )
+            RowDivider()
+            // Its kind is a placeholder: the editor finds out which server is
+            // at the address and stores that kind instead.
+            AddSourceRow(
+                onClick = { onEditSource(SourceConfig(kind = SourceKind.SUBSONIC)) },
+                title = stringResource(R.string.add_media_server),
+                detail = stringResource(R.string.add_media_server_detail),
+            )
         }
 
         // A personal library rather than a catalogue in the order above: it
@@ -641,9 +649,16 @@ private const val SWAP_THRESHOLD = 0.6f
  * in a section of its own: what it adds goes to the *top* of that list, and a
  * row sitting under the numbered ones is the clearest way to say "and you can
  * put another one in here".
+ *
+ * Shown twice: once for an addon and once for the listener's own Jellyfin or
+ * Navidrome server, which [title] and [detail] name.
  */
 @Composable
-private fun AddSourceRow(onClick: () -> Unit) {
+private fun AddSourceRow(
+    onClick: () -> Unit,
+    title: String = stringResource(R.string.add_addon),
+    detail: String = stringResource(R.string.add_addon_detail),
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -664,12 +679,12 @@ private fun AddSourceRow(onClick: () -> Unit) {
         Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.add_addon),
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                text = stringResource(R.string.add_addon_detail),
+                text = detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -805,6 +820,7 @@ private fun SourceRow(
         Icon(
             imageVector = when (config.kind) {
                 SourceKind.ADDON -> SfIcons.Extension
+                SourceKind.JELLYFIN, SourceKind.SUBSONIC -> SfIcons.Dns
                 SourceKind.CUSTOM_MODULE -> SfIcons.Extension
                 SourceKind.MODULE -> SfIcons.Extension
                 SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
@@ -1007,6 +1023,12 @@ internal fun SourceEditorAlert(
     onDelete: () -> Unit,
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
+    // A personal server asks for a sign-in as well as an address, and is
+    // recognised by its own API rather than by an addon manifest.
+    if (config.kind.isMediaServer) {
+        MediaServerEditorAlert(hazeState, config, onDismiss, onSaved, onDelete, scope)
+        return
+    }
     val isNew = SourceRegistry.config(config.id) == null
     var baseUrl by remember { mutableStateOf(config.baseUrl) }
     var busy by remember { mutableStateOf(false) }

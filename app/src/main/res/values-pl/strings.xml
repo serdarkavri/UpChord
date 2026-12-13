@@ -349,6 +349,10 @@
     <string name="history_sign_in_required">Zaloguj się, aby zobaczyć, czego słuchałeś</string>
     <string name="history_empty">Nie odtworzono jeszcze nic</string>
     <string name="no_results">Brak wyników</string>
+    <string name="add_media_server">Dodaj Jellyfin lub Navidrome</string>
+    <string name="add_media_server_detail">Odtwarzaj pliki FLAC i inne z własnego serwera muzyki</string>
+    <string name="media_server_description">Twój serwer Jellyfin, Navidrome lub inny Subsonic. Jego utwory pojawiają się w wyszukiwaniu pod Dodatkami, a utwór dodany z dowolnego miejsca gra z Twojego serwera, jeśli go ma.</string>
+    <string name="media_server_password_unchanged">Hasło (zostaw puste, aby zachować)</string>
     <string name="search_spotify_hint">Szukaj w Spotify</string>
     <string name="search_spotify_signed_out">Zaloguj się przez Spotify, aby przeszukiwać katalog. Utwory grają z YouTube Music lub z bezstratnego źródła, jeśli je skonfigurowano.</string>
     <string name="videos">Wideo</string>

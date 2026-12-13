@@ -346,6 +346,10 @@
     <string name="history_sign_in_required">これまでの再生履歴を見るにはログインしてください</string>
     <string name="history_empty">まだ何も再生されていません</string>
     <string name="no_results">結果がありません</string>
+    <string name="add_media_server">Jellyfin または Navidrome を追加</string>
+    <string name="add_media_server_detail">自分の音楽サーバーの FLAC などのファイルを再生</string>
+    <string name="media_server_description">あなたの Jellyfin、Navidrome、またはその他の Subsonic サーバー。曲は検索の「アドオン」に表示され、どこからキューに追加した曲でもサーバーにあればそこから再生されます。</string>
+    <string name="media_server_password_unchanged">パスワード(変更しない場合は空欄)</string>
     <string name="search_spotify_hint">Spotifyで検索</string>
     <string name="search_spotify_signed_out">カタログを検索するには Spotify でログインしてください。曲は YouTube Music から、設定していればロスレスのソースから再生されます。</string>
     <string name="videos">動画</string>

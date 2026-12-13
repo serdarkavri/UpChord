@@ -396,6 +396,10 @@
     <string name="history_sign_in_required">Accedi per vedere cosa hai ascoltato</string>
     <string name="history_empty">Ancora niente riprodotto</string>
     <string name="no_results">Nessun risultato</string>
+    <string name="add_media_server">Aggiungi Jellyfin o Navidrome</string>
+    <string name="add_media_server_detail">Riproduci i FLAC e gli altri file del tuo server musicale</string>
+    <string name="media_server_description">Il tuo server Jellyfin, Navidrome o altro Subsonic. I suoi brani compaiono in Componenti aggiuntivi nella ricerca, e un brano accodato da qualsiasi parte viene riprodotto dal tuo server se lo ha.</string>
+    <string name="media_server_password_unchanged">Password (lascia vuoto per mantenerla)</string>
     <string name="search_spotify_hint">Cerca su Spotify</string>
     <string name="search_spotify_signed_out">Accedi con Spotify per cercare nel suo catalogo. I brani vengono riprodotti da YouTube Music o da una fonte lossless, se ne hai configurata una.</string>
     <string name="videos">Video</string>

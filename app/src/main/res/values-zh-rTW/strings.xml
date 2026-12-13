@@ -346,6 +346,10 @@
     <string name="history_sign_in_required">登入後即可檢視你的收聽記錄</string>
     <string name="history_empty">尚未播放過任何內容</string>
     <string name="no_results">沒有結果</string>
+    <string name="add_media_server">新增 Jellyfin 或 Navidrome</string>
+    <string name="add_media_server_detail">播放你自己音樂伺服器上的 FLAC 等檔案</string>
+    <string name="media_server_description">你的 Jellyfin、Navidrome 或其他 Subsonic 伺服器。其歌曲會出現在搜尋的「外掛」下;從任何地方加入佇列的歌曲,只要伺服器上有,就會從伺服器播放。</string>
+    <string name="media_server_password_unchanged">密碼(留空則保持不變)</string>
     <string name="search_spotify_hint">搜尋 Spotify</string>
     <string name="search_spotify_signed_out">使用 Spotify 登入以搜尋其曲庫。歌曲從 YouTube Music 播放，若已設定無損來源則從該來源播放。</string>
     <string name="videos">影片</string>

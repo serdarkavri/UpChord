@@ -602,6 +602,10 @@
     <string name="history_sign_in_required">Sign in to see what you have been listening to</string>
     <string name="history_empty">Nothing played yet</string>
     <string name="no_results">No results</string>
+    <string name="add_media_server">Add Jellyfin or Navidrome</string>
+    <string name="add_media_server_detail">Play the FLAC and other files on your own music server</string>
+    <string name="media_server_description">Your Jellyfin, Navidrome or other Subsonic server. Its songs appear under Addons in Search, and a song queued from anywhere plays from your server when it has it.</string>
+    <string name="media_server_password_unchanged">Password (leave blank to keep)</string>
     <string name="search_spotify_hint">Search Spotify</string>
     <string name="search_spotify_signed_out">Sign in with Spotify to search its catalogue. Songs play from YouTube Music, or from a lossless source if you have one set up.</string>
     <string name="videos">Videos</string>

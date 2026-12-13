@@ -2398,7 +2398,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Every enabled addon, including ones the connection's quality setting
         // skips for playback: their rows are still worth seeing, and the
         // search page dims them and says why on a tap — see `isBlocked` there.
-        val addons = SourceRegistry.active().filterIsInstance<AddonSource>()
+        // The listener's own Jellyfin or Navidrome server is searched here too:
+        // it is the other kind of source they added themselves.
+        val addons = SourceRegistry.active().filter { it is AddonSource || it.kind.isMediaServer }
         if (addons.isEmpty()) {
             _addonResults.value = UiState.Error(text(R.string.search_addons_none))
             return

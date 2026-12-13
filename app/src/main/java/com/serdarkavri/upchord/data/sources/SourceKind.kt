@@ -82,6 +82,39 @@ enum class SourceKind(
     ),
 
     /**
+     * The listener's own Jellyfin server, signed in to with their account.
+     *
+     * A user-added source like [ADDON], so it is ranked and dragged with
+     * them: placed above YouTube, it serves every song it holds, whatever the
+     * song was queued from. See [JellyfinSource].
+     */
+    JELLYFIN(
+        label = "Jellyfin",
+        detail = "Your own Jellyfin server. Plays the files you keep there, FLAC included.",
+        labels = listOf("Your library", "FLAC", "Lossless"),
+        needsServer = true,
+        canServeLossless = true,
+        // Literal, not [USER_ADDED]: an enum entry is constructed before
+        // its own companion exists.
+        rank = 0,
+    ),
+
+    /**
+     * The listener's own Navidrome server, or any other server speaking the
+     * Subsonic API. Ranked like [JELLYFIN]. See [SubsonicSource].
+     */
+    SUBSONIC(
+        label = "Navidrome / Subsonic",
+        detail = "Your own Navidrome or other Subsonic server. Plays the files you keep there, FLAC included.",
+        labels = listOf("Your library", "FLAC", "Lossless"),
+        needsServer = true,
+        canServeLossless = true,
+        // Literal, not [USER_ADDED]: an enum entry is constructed before
+        // its own companion exists.
+        rank = 0,
+    ),
+
+    /**
      * A module index the user pointed at themselves.
      *
      * Legacy, and no longer offered: the sources screen has no way to add one
@@ -156,6 +189,9 @@ enum class SourceKind(
 
     /** Whether this is a source the user configured, rather than one that ships. */
     val isUserAdded: Boolean get() = rank == USER_ADDED
+
+    /** Whether this is the listener's own music server, set up with an address and a sign-in. */
+    val isMediaServer: Boolean get() = this == JELLYFIN || this == SUBSONIC
 
     companion object {
         /**
