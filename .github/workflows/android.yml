@@ -1,8 +1,10 @@
 name: Android Release APK
 
+# Manual only (Actions → Android Release APK → Run workflow). It builds the
+# signed assembleProdRelease and keeps the phone, TV and watch APKs as run
+# artifacts. release-apk.yml already builds and publishes the phone APK on
+# every push to main, so running this on push too built the same APK twice.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

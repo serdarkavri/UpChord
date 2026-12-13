@@ -94,9 +94,10 @@ manually.
 `versionCode` must increase for every published build. The run number does that
 without a manual bump. Do not reuse a tag for a different APK.
 
-The existing `android.yml` workflow still builds the same `assembleProdRelease`
-and uploads phone, TV and watch artifacts. It now uses the same PKCS#12
-keystore, so both workflows sign with one key.
+The existing `android.yml` workflow builds the same `assembleProdRelease`
+and uploads phone, TV and watch artifacts. It uses the same PKCS#12 keystore,
+so both workflows sign with one key. It runs only when started by hand, since
+`release-apk.yml` already builds the phone APK on every push to `main`.
 
 ## Backup schema 2
 
