@@ -3355,7 +3355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (page.type != BrowseType.ALBUM && page.type != BrowseType.PLAYLIST) return
         // Exactly one loader walks the continuation. While the service owns
         // it the page's own fill-in stops; when the service gives up (or never
-        // took it — a party, a Cast race) the page resumes from the newest token.
+        // took it — a Cast race) the page resumes from the newest token.
         if (snapshot.serviceOwned) {
             if (snapshot.continuationToken != null) fillInJobs.remove(browseId)?.cancel()
         } else if (snapshot.released && snapshot.continuationToken != null &&
@@ -3674,8 +3674,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Switches the active account without deleting the one being left.
      *
      * Account A's credentials and persisted data stay in A's encrypted namespace;
-     * A's volatile session (WebView cookies, listener cache, UI state, party
-     * membership) is detached before B is activated, so B can never read or use
+     * A's volatile session (WebView cookies, listener cache, UI state) is
+     * detached before B is activated, so B can never read or use
      * A's session. The transition is persisted so a process death in the middle
      * can be resumed on the next launch instead of leaving both accounts'
      * state interleaved.
@@ -3684,7 +3684,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (targetAccountId.isBlank() || targetAccountId == _activeAccountId.value) return
         val target = authStore.sessions.firstOrNull { it.accountId == targetAccountId } ?: return
         // Checked before anything is detached: finding out there is no profile
-        // to activate only after A's party, listener state and Google cookies
+        // to activate only after A's listener state and Google cookies
         // are gone would leave A half torn down and the journal replaying a
         // switch that can never complete.
         if (target.profiles.isEmpty()) return
@@ -3693,10 +3693,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val from = _activeAccountId.value
             authStore.beginTransition(from, targetAccountId)
             try {
-                // Detach the account being left. Party membership is released
-                // first so a switch cannot carry A's party into B's session.
+                // Detach the account being left.
                 if (from != null) {
-                    runCatching { com.serdarkavri.upchord.data.listentogether.ListenTogether.leaveParty() }
                     // Preserve A's cache under A's key so it restores on return;
                     // B cannot read it (different key) and the screen is cleared below.
                     cacheCurrentListener()
@@ -3873,7 +3871,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             removeAccount(current)
             return
         }
-        viewModelScope.launch { runCatching { com.serdarkavri.upchord.data.listentogether.ListenTogether.leaveParty() } }
         authStore.signOut()
         listenerCache.clear()
         Innertube.cookie = null

@@ -3,6 +3,19 @@
 Notable changes to UpChord. The GitHub Releases page carries the same notes for
 each published APK.
 
+## Unreleased
+
+### Removed
+
+- **Listen Together.** The party feature is gone from the phone, TV, web and
+  desktop apps, with its settings row, invite links, QR codes, the party
+  server address build setting and the onboarding nickname page. UpChord runs
+  no party server, and release builds were talking to upstream's.
+- **Open-app presence ping.** The phone, desktop and web apps no longer post
+  an "app is open" ping for upstream's live listener count.
+- **The Go party server** under `backend/` and its deploy workflow, which
+  failed on every push for want of deploy secrets.
+
 ## 2.0.0
 
 First release under the UpChord name.

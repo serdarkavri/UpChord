@@ -16,7 +16,7 @@ export default function ContentSettingsPage() {
         <section className={settingsUi.group}>
           <Toggle
             label="Prefer Music Only"
-            detail="Music videos play their catalogue song, without the picture. Off in Listen Together, where everyone hears the same cut."
+            detail="Music videos play their catalogue song, without the picture."
             icon={<Music size={18} />}
             checked={preferMusicOnly}
             onChange={setPreferMusicOnly}

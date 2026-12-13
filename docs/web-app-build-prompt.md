@@ -1,6 +1,6 @@
 # Build UpChord Web: a React + Vite web player with a companion browser extension
 
-You are building the web version of UpChord, an existing Android/desktop music player whose code is in this repository. The web app streams from YouTube Music and from user-added HTTP addons, has Listen Together and Replay, and has YouTube Music, Spotify and Discord integrations. A companion browser extension does the networking and sign-in work that a web page isn't allowed to do. The UI replicates the Apple Music web player (music.apple.com).
+You are building the web version of UpChord, an existing Android/desktop music player whose code is in this repository. The web app streams from YouTube Music and from user-added HTTP addons, has Replay, and has YouTube Music, Spotify and Discord integrations. A companion browser extension does the networking and sign-in work that a web page isn't allowed to do. The UI replicates the Apple Music web player (music.apple.com).
 
 This document records decisions that were already made. Don't reopen them; where something is genuinely undecided, it says so.
 
@@ -13,12 +13,11 @@ This document records decisions that were already made. Don't reopen them; where
   - `web/extension`: the browser extension.
   - `web/shared`: TypeScript types and protocol code used by both.
   - Use one package manager (pnpm workspaces) across all three.
-- **The Kotlin code is the specification.** Every feature below has a working implementation in `shared/`, `app/` or `backend/`. Read it before writing the TypeScript version.
+- **The Kotlin code is the specification.** Every feature below has a working implementation in `shared/` or `app/`. Read it before writing the TypeScript version.
   - Port the reference behaviour faithfully first. Simplify only once you have evidence a piece is unnecessary. In this codebase, lines that looked redundant have more than once turned out to be the actual fix.
 - **Probe real responses before writing a parser.** Before writing parsers for InnerTube, addons, lyric providers or Spotify, capture a real response and save it under `web/fixtures/`.
   - A lenient JSON parser turns a wrong envelope into an empty list instead of an error, so test against those captured fixtures.
 - **Read the project memory index first** (`MEMORY.md` in the Claude project memory). The relevant entries are:
-  - Listen Together party server and its sync bugs.
   - Lyric clock dates readings by sample time.
   - am-lyrics is the lyric benchmark.
   - lrc.red is Bini's backend.
@@ -44,7 +43,7 @@ This document records decisions that were already made. Don't reopen them; where
 | Styling | CSS Modules plus CSS custom properties taken from Apple Music's own tokens (section 2). No component library; Apple Music's look doesn't come out of one. |
 | Playback | **Shaka Player** for YouTube (SABR) and for DASH-manifest addon streams. A plain `<audio>` element for progressive addon URLs. Route both through one Web Audio graph for volume, crossfade and EQ (section 5.5). |
 | Hosting | Static build on Vercel or Cloudflare Pages (free). |
-| Backend | **None for streaming.** The only server is the existing Go Listen Together server (section 8). |
+| Backend | **None.** The web app talks to YouTube, addons and lyric providers directly or through the extension. |
 | Extension | One Manifest V3 codebase built for Chromium (Chrome, Edge, Brave) and Firefox (section 4). |
 
 ### Compute budget (a hard constraint)
@@ -283,7 +282,6 @@ Port the request and response shapes, caching (shared calls with manifest and st
   - `app/src/main/java/com/serdarkavri/upchord/auth/DiscordLoginScreen.kt`: token from discord.com `localStorage`.
   - `shared/src/jvmSharedMain/kotlin/com/my/kizzy/{gateway,rpc,utils}`: gateway at `wss://gateway.discord.gg/?v=9&encoding=json`, external assets via `discord.com/api/v9/applications/{id}/external-assets`.
   - `shared/src/jvmSharedMain/kotlin/com/serdarkavri/upchord/data/discord/DiscordApplication.kt`: application id.
-  - `shared/src/jvmSharedMain/kotlin/com/serdarkavri/upchord/data/presence/Presence.kt`: what the activity shows.
 - In the extension:
   - When the user connects Discord, read the token from an open discord.com tab's `localStorage`, through a content script that runs only on the user's explicit "Connect Discord" action.
   - Hold the gateway WebSocket in the background worker. MV3 service workers sleep, so keep it alive with an offscreen document or the Chrome 116+ WebSocket keep-alive.
@@ -300,36 +298,9 @@ Port the request and response shapes, caching (shared calls with manifest and st
 
 ## 8. Listen Together
 
-Server: `https://api.bitchord.kushagrasingh.in`, the Go server in `backend/`. Read `backend/README.md` in full first: the anchor-and-offset sync model is the whole design.
-
-### 8.1 Server API
-- REST:
-  - `GET /api/time`
-  - `POST /api/parties`
-  - `POST /api/parties/{code}/join`
-  - `GET /api/parties/{code}`
-  - `GET /api/parties/{code}/preview`
-  - `POST /api/parties/{code}/leave`
-- Bearer token auth, as in `parseBearerToken`.
-- WebSocket: `GET /ws/parties/{code}`.
-- Frame types (defined in `backend/protocol/protocol.go`): `welcome`, `state`, `sync`, `members`, `queue`, `control` (`play`, `pause`, `seek`, `next`, `previous`), `ping`/`pong`, `activity`, `kick`, `bye`, `error`, `report`. Copy the field names from the Go structs.
-
-### 8.2 Client
-- Port `app/src/main/java/com/serdarkavri/upchord/data/listentogether/{ListenTogether.kt,JamInviteLink.kt}`, `app/src/main/java/com/serdarkavri/upchord/playback/PartySync.kt` and `shared/src/jvmSharedMain/kotlin/com/serdarkavri/upchord/playback/QueueTimeline.kt` (the shared queue model).
-  - The memory index lists sync and queue bugs that were already fixed (the AutoPlay double-send and the duplicate-track index). Port the fixed behaviour.
-- **Clock:**
-  - Time readings come from `performance.timeOrigin + performance.now()`.
-  - Offset = `serverMs - (t0 + t1) / 2`; keep the sample with the smallest round trip.
-  - Playhead = `positionMs + max(0, serverNow - anchorMs)` while playing.
-  - Honour the server's play lead (`JAM_PLAY_LEAD_MS`).
-  - Subtract `AudioContext.outputLatency` (plus `baseLatency`) when computing where the audio *actually* is.
-- **Autoplay policy:** joining from an invite link (`/invite/{code}` → web route) needs a user gesture. Show a "Tap to join" card that starts the `AudioContext`.
-
-### 8.3 Server-side changes this needs (small; the user deploys them)
-- Add the production site origin and `http://localhost:5173` to `JAM_ALLOWED_ORIGINS`.
-  - The server deliberately rejects wildcards (`backend/config/config.go`).
-  - Set it in `backend/deploy/` so `setup.sh` keeps it across rebuilds. Deploy runs on push to `main` (`.github/workflows/deploy-backend.yml`).
-- **Do not** call `POST /api/presence` from the web. It rejects any request with an `Origin` header by design. If the user wants web users counted in live stats, that needs a separate, explicit server change. Ask first.
+Removed on 2026-12-13, together with the Go party server and the phone's
+client. The web app has no party client. The section number is kept so the
+references to sections 9 to 12 stay valid.
 
 ---
 
@@ -428,8 +399,7 @@ Finish each phase, verify it in the browser and commit before starting the next.
 7. **Addons.** Full protocol, CORS fallback, DASH/FLAC playback, settings UI.
 8. **Lyrics.** Provider chain, TTML conversion, am-lyrics, steered clock, translation.
 9. **Spotify and Discord (Integrations 2 and 3).**
-10. **Listen Together.**
-    - **Done when:** a web member and an Android member in the same party stay within ~50 ms of each other across play, pause, seek, next and a queue edit.
+10. **Listen Together.** Removed (section 8).
 11. **Replay.** Recording, IndexedDB, phone backup import, summary, stories, poster.
 
 ## 12. Out of scope for now
@@ -443,4 +413,3 @@ Finish each phase, verify it in the browser and commit before starting the next.
 - Safari extension.
 - Mobile-browser playback (show the Android app banner instead).
 - Discord OAuth.
-- Counting web users in `/api/presence`.

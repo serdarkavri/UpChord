@@ -124,7 +124,7 @@ internal class StableSessionPlayer(
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
         // play()/pause(), not the playWhenReady setter: SessionPlayer gives
-        // play() a party-deferral and Cast path of its own.
+        // play() a Cast path of its own.
         if (playWhenReady) delegate.play() else delegate.pause()
         return done()
     }
@@ -257,7 +257,7 @@ internal class StableSessionPlayer(
      * SimpleBasePlayer reduces every seek-like command to an index and a
      * position. The delegate is a SessionPlayer that gives next, previous,
      * scrubbing, back/forward and default-position their own handling — the
-     * party lock, Cast routing, crossfade cancel, and a "jump to a later row"
+     * Cast routing, crossfade cancel, and a "jump to a later row"
      * that is deliberately different from a plain Next — so each command is
      * handed back to the matching delegate method instead of a raw seekTo.
      */

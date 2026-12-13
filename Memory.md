@@ -15,7 +15,7 @@ conventions.
 - Release line at the time of writing: `2.0.x`, versionCode managed by CI
   (`44 + run number`).
 - Platforms: Android phone, Android TV, Wear OS remote, web player, browser
-  extension, Electron desktop, Go party server.
+  extension, Electron desktop.
 
 ## Decisions that must not be reopened casually
 
@@ -42,20 +42,17 @@ conventions.
 - Watch as speaker is a receiver, like Cast. The phone keeps the queue and
   decides tracks; the watch plays what it is told.
 
-### Listen Together
+### No project server
 
-- Server state is the truth. Devices report their real playhead, but reports
-  are only logged; a party is never averaged toward a straggler.
-- Time is anchored: `positionMs` plus the server time it was true at
-  (`anchorMs`). Clients measure clock offset with ping/pong, keep the sample
-  with the smallest round trip, and compute the playhead locally.
-- Play and seek are scheduled `JAM_PLAY_LEAD_MS` (default 350 ms) ahead.
-- The server clock is monotonic after first read, so an NTP step cannot rewrite
-  an anchor under connected devices.
-- State is re-stated every `JAM_STATE_HEARTBEAT_MS` (default 5 s).
-- No database. Up to five signed-in devices per party. Identity is claimed by
-  the client and cannot be verified by the server; the server-issued join
-  token is the only server-held proof.
+- Listen Together, the open-app presence ping and the Go party server under
+  `backend/` were removed on 2026-12-13. The fork had no server of its own:
+  release builds talked to upstream's party host, and the deploy workflow
+  failed on every push for want of secrets. The apps now run without any
+  UpChord-operated server. Bringing a server feature back means running and
+  paying for that server first.
+- Old party preference files stay excluded in `backup_rules.xml` and
+  `data_extraction_rules.xml`, so a device upgraded from a party build never
+  uploads its party secrets.
 
 ### Web
 
@@ -83,7 +80,6 @@ conventions.
 
 These facts were established before the web port and remain reference points:
 
-- Listen Together party server and its sync bugs.
 - Lyric clock dates readings by sample time.
 - `am-lyrics` is the lyric benchmark.
 - `lrc.red` is Bini's backend.
@@ -118,7 +114,7 @@ These facts were established before the web port and remain reference points:
 - `settings.gradle.kts` includes Android modules only when an SDK is present.
   Do not make desktop configuration depend on Android.
 - Local secrets: `local.properties` (`LASTFM_API_KEY`, `LASTFM_SECRET`,
-  `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER`) and `keystore.properties`
+  `ADDON_AUTH_SERVER`) and `keystore.properties`
   plus the keystore. CI supplies them as repository secrets.
 - Addon auth on Android uses hardware key attestation. Desktop cannot, so it
   checks in at `POST /v1/attest-desktop` with a fresh P-256 key and receives a
@@ -141,8 +137,6 @@ These facts were established before the web port and remain reference points:
 - A watch build only pairs with a phone build of the same flavor *and* the same
   signing key. A local prod watch APK will not pair with a CI-signed prod
   phone; release watch APKs must come from CI.
-- Web `vite build` fails without `VITE_PARTY_SERVER_URL`. CI supplies a
-  placeholder; real deploys use the Pages variable.
 - The web app's extension download/version check reads
   `app/public/downloads/extension.json`, written by the extension packaging
   step. Bump `web/extension/package.json` to publish an update.
@@ -205,15 +199,12 @@ These facts were established before the web port and remain reference points:
   `release-apk.yml` on push to `main`. See `AGENTS.md` for the procedure.
 - The repository is a fork of `kushagrasinghx/BitChord`. Some runtime and CI
   endpoints still point at upstream: Automix models download from upstream
-  `BitChord` releases (`AutomixModels.kt`), Listen Together invite links and
-  presence use upstream hosts, `deploy-backend.yml` health-checks
-  `api.bitchord.kushagrasingh.in`, and `FUNDING.yml` names the upstream
-  author. Changing any of them needs a replacement endpoint first.
+  `BitChord` releases (`AutomixModels.kt`) and `FUNDING.yml` names the
+  upstream author. Changing either needs a replacement first.
 - As of this date the repository holds only the four release-signing secrets.
-  `LASTFM_*`, `LISTEN_TOGETHER_SERVER`, `ADDON_AUTH_SERVER`,
-  `DEBUG_KEYSTORE_BASE64`, `ORACLE_*` and `VITE_PARTY_SERVER_URL` are unset,
-  so CI release APKs ship without Last.fm keys, a Listen Together server or
-  addon auth, and `deploy-backend.yml` fails on every backend push.
+  `LASTFM_*`, `ADDON_AUTH_SERVER`, `BITCHORD_ADDON_AUTH_URL` and
+  `DEBUG_KEYSTORE_BASE64` are unset, so CI release APKs ship without Last.fm
+  keys or addon auth.
 - `feat/ymusic-features` branched before the UpChord rename. It uses
   `com.music.bitchord` packages, application id `com.upchord.app`, version
   1.10.1, and publishes pre-releases tagged `upchord-v1.10.1-<run>` from its own

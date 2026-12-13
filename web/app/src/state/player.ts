@@ -383,8 +383,6 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
         front: () => routed[active]!,
         back: () => routed[1 - active]!,
         current: () => {
-          // A party doesn't mix: every member would blend on their own clock (the phone stops too).
-          if (partyHooks?.inParty()) return null;
           const { queue, index, status } = usePlayer.getState();
           const entry = queue[index];
           return entry && status === 'playing' ? queued(entry) : null;
@@ -408,7 +406,7 @@ function ensureAutomix(): Promise<AutomixGraph | null> {
           applyVolumes();
           const entry = usePlayer.getState().queue.find((e) => e.track.videoId === videoId);
           try {
-            const track = await back.engine.load(videoId, { autoplay: false, meta: entry ? metaOf(entry.track) : null, inParty: inParty() });
+            const track = await back.engine.load(videoId, { autoplay: false, meta: entry ? metaOf(entry.track) : null });
             mixLoaded = { videoId, track };
             return true;
           } catch (error) {
@@ -491,7 +489,6 @@ function automixHandoff() {
   usePlayer.setState((s) => ({ queue: plan.queue, index: plan.index, deck: s.deck + 1, status: 'playing' }));
   applyTrack(loaded.track, entry.track);
   afterTrackStarted();
-  intent();
 }
 
 /** Starts or stops the mix loop to match the setting; the first start builds the graph. */
@@ -556,9 +553,8 @@ const MUSIC_ONLY_TIMEOUT_MS = 15_000;
 const musicOnlyAnswered = new Set<string>();
 const musicOnlyPending = new Map<string, Promise<void>>();
 
-/** Off in a party, where everyone hears the one cut. */
 function musicOnlyActive(): boolean {
-  return usePlayer.getState().preferMusicOnly && !partyHooks?.inParty();
+  return usePlayer.getState().preferMusicOnly;
 }
 
 /** The catalogue cut of [videoId], through the same cached lookup the player menu uses. */
@@ -582,7 +578,7 @@ function musicOnlyCut(videoId: string): Promise<Track | null> {
  */
 function convertMusicOnly(at: number): Promise<void> {
   if (!musicOnlyActive()) {
-    console.warn('[music-only] inactive (setting off or in party)');
+    console.warn('[music-only] inactive (setting off)');
     return Promise.resolve();
   }
   const entry = usePlayer.getState().queue[at];
@@ -634,31 +630,6 @@ function convertNextMusicOnly(): void {
   if (index >= 0) void convertMusicOnly(index + 1);
 }
 
-// ---- Listen Together's two doors (playback/PartySync.kt) ----------------------------
-//
-// Every user action reports an intent through [partyHooks]; that is how the
-// party hears about it. What the party does to this player goes through
-// [partyPlayer] instead, which reports nothing, so a correction can never
-// come back around as a control.
-
-export interface PartyHooks {
-  /** The user did something to playback, or the queue moved on by itself. */
-  onIntent(): void;
-  /** True when a resume must wait for the party's scheduled start (partySync starts it). */
-  shouldDeferPlay(): boolean;
-  /** A listener in a host-locked party: play/pause is theirs alone. True when handled. */
-  onLockedTransport(playing: boolean): boolean;
-  /** In a party, AutoPlay is the party's: one elected member tops up the shared queue. */
-  inParty(): boolean;
-}
-
-let partyHooks: PartyHooks | null = null;
-export function setPartyHooks(hooks: PartyHooks | null): void {
-  partyHooks = hooks;
-}
-const intent = () => partyHooks?.onIntent();
-const inParty = () => !!partyHooks?.inParty();
-
 // ---- Store ------------------------------------------------------------------------
 
 /** Each load gets a number; an answer for an older one is dropped. */
@@ -692,7 +663,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       set({ queue: built.timeline });
       void startAt(built.startIndex);
     }
-    intent();
   },
 
   playTrack(track, source) {
@@ -700,7 +670,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     canonical = null;
     set({ queue: buildOneOffQueue(queue, index, track, source) });
     void startAt(0);
-    intent();
   },
 
   async startRadio(track) {
@@ -715,7 +684,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
       set({ queue: [asEntry(track, 'context', source)] });
       void startAt(0);
     }
-    intent();
     try {
       const { fetchRadio } = await import('@/data/music/api');
       const { candidates, seedIsVideo } = await fetchRadio(track.videoId);
@@ -756,12 +724,10 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
 
   playNext(tracks, source = null) {
     insertUser(tracks, source, true);
-    intent();
   },
 
   addToQueue(tracks, source = null) {
     insertUser(tracks, source, false);
-    intent();
   },
 
   jumpTo(target) {
@@ -771,7 +737,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     if (!jumped) return;
     set({ queue: jumped.timeline });
     void startAt(jumped.index);
-    intent();
   },
 
   removeAt(at) {
@@ -779,7 +744,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     if (at === index || at < 0 || at >= queue.length) return;
     set({ queue: queue.filter((_, i) => i !== at), index: at < index ? index - 1 : index });
     void refillAutoplay();
-    intent();
   },
 
   move(from, to) {
@@ -789,19 +753,17 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     const [entry] = next.splice(from, 1);
     next.splice(to, 0, entry!);
     set({ queue: next });
-    intent();
   },
 
   clearUpNext() {
     const { queue, index } = get();
     const drop = new Set(upcomingUserQueueIndices(queue.map((e) => e.tier), index));
     set({ queue: queue.filter((_, i) => !drop.has(i)) });
-    intent();
   },
 
   next() {
     set((s) => ({ nextPulse: s.nextPulse + 1 }));
-    void advance(false).then(intent);
+    void advance(false);
   },
 
   previous() {
@@ -812,7 +774,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     if (index > 0) void startAt(index - 1);
     else if (repeat === 'all' && queue.length > 1) void startAt(queue.length - 1);
     else return get().seek(0);
-    intent();
   },
 
   togglePlay() {
@@ -824,25 +785,20 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     if (prefetching && prefetching.videoId === nowPlaying.videoId) {
       prefetching.startPlay = !prefetching.startPlay;
       usePlayer.setState({ status: prefetching.startPlay ? 'loading' : 'paused' });
-      intent();
       return;
     }
     const resuming = !audio || audio.paused || status === 'error';
     // A routed graph left suspended (no gesture when it was built) would play silence.
     if (resuming) void graph?.ctx.resume();
-    // A listener in a party the host has locked: the press moves this device alone.
-    if (partyHooks?.onLockedTransport(resuming)) return;
     if (!audio || status === 'error') {
       // A stopped, restored, or failed track starts again from where it was.
       void startAt(index, { startSec: audio?.currentTime ?? restoredPositionSec ?? 0 });
     } else if (audio.paused) {
-      // In a party, a resume waits for the instant the server schedules for everyone.
-      if (!partyHooks?.shouldDeferPlay()) void audio.play().catch((e: unknown) => trackLog.w(`play() refused: ${String(e)}`));
+      void audio.play().catch((e: unknown) => trackLog.w(`play() refused: ${String(e)}`));
     } else {
       cancelCrossfade();
       audio.pause();
     }
-    intent();
   },
 
   seek(seconds) {
@@ -860,7 +816,6 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     cancelCrossfade();
     audio.currentTime = Math.max(0, Math.min(seconds, audio.duration || seconds));
     updatePositionState();
-    intent();
   },
 
   toggleShuffle() {
@@ -1029,7 +984,7 @@ async function startAt(at: number, { startSec = 0, auto = false, autoplay = true
     all[1 - active]!.engine.stop().catch(() => {});
     deck.gain = 1;
     applyVolumes();
-    const track = await deck.engine.load(entry.track.videoId, { startSec, autoplay, meta: metaOf(entry.track), inParty: inParty() });
+    const track = await deck.engine.load(entry.track.videoId, { startSec, autoplay, meta: metaOf(entry.track) });
     if (token !== loadToken) return;
     applyTrack(track, entry.track);
     if (!autoplay) usePlayer.setState({ status: 'paused' });
@@ -1141,8 +1096,6 @@ const exhaustedSeeds = new Set<string>();
 function refillAutoplay(force = false, anySeed = false): Promise<void> {
   const { autoplay, repeat, queue, index } = usePlayer.getState();
   if (!autoplay || repeat !== 'off' || index < 0) return Promise.resolve();
-  // A party's AutoPlay goes through the server (party/partySync.ts), never straight onto this queue.
-  if (partyHooks?.inParty()) return Promise.resolve();
   const needed = MAX_QUEUED_AUTOPLAY - queue.slice(index + 1).filter((e) => e.tier === 'autoplay').length;
   if (needed <= 0) return Promise.resolve();
   // Seeded from the playing track (loadAutoplayForCurrentTrack), not the queue's tail.
@@ -1206,7 +1159,7 @@ let lastEmptyRetry = 0;
  */
 function ensureAutoplay() {
   const { autoplay, repeat, queue, index, status } = usePlayer.getState();
-  if (!autoplay || repeat !== 'off' || index < 0 || status !== 'playing' || partyHooks?.inParty()) return;
+  if (!autoplay || repeat !== 'off' || index < 0 || status !== 'playing') return;
   if (index + 1 < queue.length || refilling) return;
   // Only addon rows so far: no YouTube radio to ask for (refillAutoplay's seed).
   if (queue.slice(0, index + 1).every((e) => e.track.videoId.startsWith('src:'))) return;
@@ -1275,7 +1228,7 @@ function maybeCrossfade() {
   trackLog.i(`crossfading into the next track over ${Math.round(remaining)}s`, entry.track.videoId);
 
   back.engine
-    .load(entry.track.videoId, { autoplay: true, meta: metaOf(entry.track), inParty: inParty() })
+    .load(entry.track.videoId, { autoplay: true, meta: metaOf(entry.track) })
     .then((track) => {
       if (!fade || fade.token !== token || !decks) return;
       fade.pending = false;
@@ -1331,14 +1284,12 @@ const VERSION_FADE_MS = 1000;
  * this one plays on, then the two crossfade, so the switch has no gap. The
  * queue entry keeps its place and id; only its track changes.
  *
- * Not in a Listen Together party (which cut to hear is a local choice, and the
- * party plays one track for everyone), and not while a crossfade or Automix
- * blend is using the spare deck.
+ * Not while a crossfade or Automix blend is using the spare deck.
  */
 export async function convertVersion(): Promise<void> {
   const { queue, index } = usePlayer.getState();
   const entry = queue[index];
-  if (!entry || !decks || inParty() || entry.track.videoId.startsWith('src:')) return;
+  if (!entry || !decks || entry.track.videoId.startsWith('src:')) return;
   const { otherVersionOf, markMissing, useVersionSwitch } = await import('@/playback/versionSwitch');
   if (useVersionSwitch.getState().switching) return;
   const stillHere = () => usePlayer.getState().queue[usePlayer.getState().index]?.entryId === entry.entryId;
@@ -1649,8 +1600,7 @@ function bindElement(deck: Deck, n: number) {
     if (fade?.pending) cancelCrossfade();
     // AutoMix's outgoing track ran out before the blend's midpoint (a stall): the incoming one is already playing.
     if (graph?.dj.forceHandoff()) return;
-    // The queue moving on by itself is the user's intent, as far as a party is concerned.
-    void advance(true).then(intent);
+    void advance(true);
   });
   element.addEventListener('timeupdate', () => {
     if (!inFront()) return;
@@ -1699,7 +1649,6 @@ function updateMediaSession(track: NowPlaying | null) {
     }
   };
   const player = () => usePlayer.getState();
-  // Through the store, so a party hears about them like any other press.
   // A loop mix holds the elements paused while it plays: that's playing, for the keys.
   const sounding = () => graph?.dj.loopMixing || getAudio()?.paused === false;
   handle('play', () => !sounding() && player().togglePlay());
@@ -1726,43 +1675,6 @@ function updatePositionState() {
     // Position past duration during a seek; the next event corrects it.
   }
 }
-
-// ---- The party's door (party/partySync.ts): moves the player, reports nothing ----------
-
-const PARTY_SOURCE: QueueSource = { title: 'Listen Together', type: 'queue' };
-
-export const partyPlayer = {
-  /** Puts the party's running order on the player at [index], at [startSec]; starts it only when [play]. */
-  load(tracks: Track[], tiers: ('user' | 'autoplay')[], index: number, startSec: number, play: boolean): Promise<void> {
-    canonical = null;
-    usePlayer.setState({ queue: tracks.map((t, i) => asEntry(t, tiers[i] ?? 'user', PARTY_SOURCE)) });
-    return startAt(index, { startSec, autoplay: play });
-  },
-  play(): void {
-    const audio = getAudio();
-    if (audio?.paused) void audio.play().catch((e: unknown) => trackLog.w(`party play() refused: ${String(e)}`));
-  },
-  pause(): void {
-    const audio = getAudio();
-    if (audio && !audio.paused) {
-      cancelCrossfade();
-      audio.pause();
-    }
-  },
-  seekTo(seconds: number): void {
-    const audio = getAudio();
-    if (!audio) return;
-    cancelCrossfade();
-    audio.currentTime = Math.max(0, seconds);
-    updatePositionState();
-  },
-  /** Replaces everything after the playing track; the playing track is left alone. */
-  setUpcoming(tracks: Track[], tiers: ('user' | 'autoplay')[]): void {
-    const { queue, index } = usePlayer.getState();
-    if (index < 0) return;
-    usePlayer.setState({ queue: [...queue.slice(0, index + 1), ...tracks.map((t, i) => asEntry(t, tiers[i] ?? 'user', PARTY_SOURCE))] });
-  },
-};
 
 /**
  * Restores the last played track in a paused state at [positionSec] so the user
@@ -1852,7 +1764,7 @@ export async function prefetchRestoredTrack(): Promise<void> {
     applyingPrefetch = true;
     try {
       applyTrack(track, entry.track);
-      if (shouldPlay && !partyHooks?.shouldDeferPlay()) {
+      if (shouldPlay) {
         void deck.audio.play().catch((e: unknown) => trackLog.w(`play() refused: ${String(e)}`));
       } else {
         usePlayer.setState((s) => ({ status: 'paused', deck: s.deck + 1 }));

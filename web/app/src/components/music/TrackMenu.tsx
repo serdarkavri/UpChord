@@ -48,7 +48,6 @@ import type { Track } from '@/data/music/types';
 import { ensureAddonsLoaded, useAddons } from '@/addons/store';
 import { useUpgrades } from '@/addons/upgrade';
 import { config } from '@/config';
-import { useParty } from '@/party/listenTogether';
 import { downloadTrack, useDownloads } from '@/playback/download';
 import type { QueueSource } from '@/playback/queue/timeline';
 import {
@@ -285,14 +284,13 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
   const addonsOn = useAddons((s) => s.playFromAddons && s.sources.some((source) => source.enabled));
   const upgrading = useUpgrades((s) => s.upgrading.includes(track.videoId));
   const noBetter = useUpgrades((s) => s.noBetter?.videoId === track.videoId);
-  const inParty = useParty((s) => !!s.code);
   const ownSong = !isAddonKey(track.videoId);
   // The addon list loads lazily; the row needs it to know addons are set up.
   useEffect(() => void ensureAddonsLoaded(), []);
   const versions = useQuery({
     queryKey: ['versions', track.videoId],
     queryFn: () => versionsOf(track),
-    enabled: current && ownSong && !inParty,
+    enabled: current && ownSong,
     staleTime: Infinity,
     retry: false,
   });
@@ -303,8 +301,6 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
   const isVideo = versions.data?.isVideo ?? !track.album;
   const onAddon = stream?.mode === 'addon';
   const copyRow = config.desktop && (addonsOn || onAddon);
-  const versionRow = !inParty;
-  if (!copyRow && !versionRow) return null;
 
   const upgrade = async () => {
     onClose();
@@ -340,23 +336,21 @@ function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void
             {upgrading ? 'Upgrading Quality…' : noBetter ? 'No Better Copy Found' : 'Upgrade Quality'}
           </MenuItem>
         ))}
-      {versionRow && (
-        <MenuItem
-          icon={isVideo ? <MusicNoteIcon size={17} /> : <VideoIcon size={17} />}
-          disabled={versions.isPending || switching || missing}
-          onSelect={() => (onClose(), void convertVersion())}
-        >
-          {switching
-            ? 'Converting…'
-            : missing
-              ? isVideo
-                ? 'No Audio Version'
-                : 'No Video Version'
-              : isVideo
-                ? 'Convert to Audio'
-                : 'Convert to Video'}
-        </MenuItem>
-      )}
+      <MenuItem
+        icon={isVideo ? <MusicNoteIcon size={17} /> : <VideoIcon size={17} />}
+        disabled={versions.isPending || switching || missing}
+        onSelect={() => (onClose(), void convertVersion())}
+      >
+        {switching
+          ? 'Converting…'
+          : missing
+            ? isVideo
+              ? 'No Audio Version'
+              : 'No Video Version'
+            : isVideo
+              ? 'Convert to Audio'
+              : 'Convert to Video'}
+      </MenuItem>
     </>
   );
 }

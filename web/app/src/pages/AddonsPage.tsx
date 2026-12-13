@@ -7,7 +7,6 @@ import { toast } from '@/state/toast';
 import { PageHeader } from '@/components/PageHeader';
 import { Select } from '@/components/Select';
 import { config } from '@/config';
-import { useParty } from '@/party/listenTogether';
 import {
   addonName,
   addonsEditor,
@@ -41,7 +40,6 @@ export default function AddonsPage() {
   const setDirectSourceStream = useAddons((s) => s.setDirectSourceStream);
   const lengthSlackSec = useAddons((s) => s.lengthSlackSec);
   const setLengthSlackSec = useAddons((s) => s.setLengthSlackSec);
-  const inParty = useParty((s) => !!s.code);
   useEffect(() => void ensureAddonsLoaded(), []);
 
   if (!config.desktop) {
@@ -64,17 +62,11 @@ export default function AddonsPage() {
             checked={playFromAddons}
             onChange={setPlayFromAddons}
           />
-          {/* Off for the length of a party, as on the phone: a sync must never wait on an addon. */}
           <Toggle
             label="Direct Source Stream"
-            detail={
-              inParty
-                ? 'Off while you’re in a Listen Together party.'
-                : 'Wait for your addons before a song starts, so it plays from one from the first note. Off, a song starts on whichever answers first, and a better copy takes over mid-song.'
-            }
-            checked={directSourceStream && !inParty}
+            detail="Wait for your addons before a song starts, so it plays from one from the first note. Off, a song starts on whichever answers first, and a better copy takes over mid-song."
+            checked={directSourceStream}
             onChange={setDirectSourceStream}
-            disabled={inParty}
           />
           <div className={settingsUi.integrationPlain}>
             <span className={settingsUi.integrationName}>Track Length Tolerance</span>

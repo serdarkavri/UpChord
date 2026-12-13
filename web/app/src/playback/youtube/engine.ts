@@ -94,8 +94,6 @@ export interface LoadOptions {
   autoplay?: boolean;
   /** The queue's metadata for a YouTube Music track: what its addon copy is looked for with. */
   meta?: TrackMeta | null;
-  /** In a Listen Together party: Direct Source Stream stays off, as on the phone, so a sync never waits on an addon. */
-  inParty?: boolean;
   /** YouTube's own copy only: a revert, or a substitute that broke. */
   youtubeOnly?: boolean;
   /** A music video, heard for its own audio: no addon stands in for it, then or later. */
@@ -239,7 +237,7 @@ export class YouTubeEngine {
    */
   async load(
     videoId: string,
-    { startSec = 0, autoplay = true, meta = null, inParty = false, youtubeOnly = false, isVideo = false }: LoadOptions = {},
+    { startSec = 0, autoplay = true, meta = null, youtubeOnly = false, isVideo = false }: LoadOptions = {},
   ): Promise<LoadedTrack> {
     const generation = ++this.generation;
     this.loading = true;
@@ -258,7 +256,7 @@ export class YouTubeEngine {
       // A YouTube Music track: its addon copy is looked for from the start
       // (SourceResolver). A track put back on YouTube's own copy isn't.
       const lookup = meta && config.desktop && !youtubeOnly && !isVideo && !isPinned(videoId) ? this.lookUp(meta) : null;
-      const direct = useAddons.getState().directSourceStream && !inParty;
+      const direct = useAddons.getState().directSourceStream;
       let addonFailed = false;
       if (lookup && meta && direct) {
         // Direct Source Stream: the addons are waited for, and YouTube is the fallback.

@@ -34,7 +34,6 @@ import com.serdarkavri.upchord.playback.BoundedContextPersistence
 import com.serdarkavri.upchord.playback.OriginalVersion
 import com.serdarkavri.upchord.data.innertube.Innertube
 import com.serdarkavri.upchord.data.innertube.AndroidStreamHooks
-import com.serdarkavri.upchord.data.listentogether.ListenTogether
 import com.serdarkavri.upchord.data.scrobbling.LastFM
 import com.serdarkavri.upchord.data.scrobbling.ScrobbleRetry
 import com.serdarkavri.upchord.data.settings.AppSettings
@@ -68,7 +67,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
     override fun onCreate() {
         super.onCreate()
         // The player is drawn by the shared UI module; this is what it reads
-        // underneath — settings, the Canvas decoder, outputs, the party.
+        // underneath — settings, the Canvas decoder, outputs.
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.serdarkavri.upchord.ui.AppUi.install(com.serdarkavri.upchord.ui.AndroidAppUiHost)
@@ -163,15 +162,9 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
         com.serdarkavri.upchord.playback.audio.LosslessOutput.init(this)
-        // Restores a party this device is still a member of, so a process death
-        // mid-session is something the rest of the party never sees. The socket
-        // and the clock offset are not restored — both are re-established on
-        // the next connect, which is the only way to be sure they are current.
-        ListenTogether.init(this)
         SearchHistory.init(this)
         LastPlayed.init(this)
         BoundedContextPersistence.init(this)
-        com.serdarkavri.upchord.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
@@ -231,8 +224,6 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         com.serdarkavri.upchord.data.backup.DriveBackup.init(this)
         // Initialize LastFM with saved settings if available
         initLastfm()
-        // The public "apps open right now" count; see Presence.
-        com.serdarkavri.upchord.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
         // Offline packages no record points at are reclaimed away from the
         // startup path: a save interrupted by process death, or a re-download
