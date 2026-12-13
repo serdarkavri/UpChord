@@ -185,6 +185,7 @@ import com.serdarkavri.upchord.ui.screens.HistoryScreen
 import com.serdarkavri.upchord.ui.screens.VideosScreen
 import com.serdarkavri.upchord.ui.screens.VideosState
 import com.serdarkavri.upchord.data.videos.YoutubeVideos
+import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
 import com.serdarkavri.upchord.ui.screens.libraryDeviceItems
 import com.serdarkavri.upchord.ui.screens.SPOTIFY_BROWSE_ID
@@ -4450,7 +4451,13 @@ private fun UpChordApp(
                 AppSettings.smartVersionAlignment.value &&
                     VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
                     YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
-            val menuIsAudioVersion = if (optimisticVersionSong != null) {
+            // A Videos tab video is not a music video with a song behind it:
+            // its sound is its own, so the switch only drops or brings back
+            // the picture — see [MusicOnlyPlayback.setSoundOnly].
+            val plainVideo = YoutubeVideos.isFromVideosTab(song)
+            val menuIsAudioVersion = if (plainVideo) {
+                MusicOnlyPlayback.isSoundOnly(song.videoId)
+            } else if (optimisticVersionSong != null) {
                 !optimisticVersionSong!!.isVideo
             } else {
                 !song.isVideo && convertedVideoId != song.videoId
@@ -4469,6 +4476,13 @@ private fun UpChordApp(
                     val originalAudio = convertedFromAudio
                     when {
                         c == null -> Unit
+                        plainVideo -> {
+                            MusicOnlyPlayback.setSoundOnly(
+                                song.videoId,
+                                on = !MusicOnlyPlayback.isSoundOnly(song.videoId),
+                            )
+                            MusicVideoEngine.pictureChoiceChanged()
+                        }
                         original != null && (
                             convertedAudioId == song.videoId ||
                                 convertedAudioId == versionEffectiveSong.videoId ||
@@ -4718,7 +4732,8 @@ private fun UpChordApp(
                 upgradeQualityInProgress = fromPlayer && song.videoId in qualityUpgradesInFlight,
                 onToggleAudioVersion = onToggleVersion,
                 isAudioVersion = menuIsAudioVersion,
-                audioVersionMissing = song.videoId in missingVersions,
+                // Never missing for a Videos tab video: its sound is its own.
+                audioVersionMissing = !plainVideo && song.videoId in missingVersions,
                 // Hidden outright when there's no real YouTube id behind
                 // this row to build a link from — SongActionsMenu already
                 // drops it for a local file via `isOffline`, this catches

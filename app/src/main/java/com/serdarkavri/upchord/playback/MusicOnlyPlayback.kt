@@ -9,6 +9,9 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.model.Song
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,11 +62,46 @@ object MusicOnlyPlayback {
     fun showsPicture(videoId: String): Boolean = !isActive() || videoId in kept.value
 
     /**
-     * Whether [song], a video, shows its picture. A video from the Videos tab
-     * always does: it is not a music video standing in for a song, so there is
-     * no song for this setting to prefer — see [YoutubeVideos.isFromVideosTab].
+     * Videos from the Videos tab the listener turned into sound, by id.
+     *
+     * Compose state rather than a flow, so every surface that asks
+     * [showsPicture] while drawing — the mini players, the full player, the
+     * picture-in-picture window — draws again when it changes, without each
+     * of them having to watch it. Main thread.
      */
-    fun showsPicture(song: Song): Boolean = showsPicture(song.videoId) || YoutubeVideos.isFromVideosTab(song)
+    private var soundOnly by mutableStateOf(emptySet<String>())
+
+    /**
+     * Whether [song], a video, shows its picture.
+     *
+     * A video from the Videos tab is not a music video standing in for a song
+     * — see [YoutubeVideos.isFromVideosTab] — so this setting has no song to
+     * prefer for it and it shows its picture, unless the listener turned it
+     * into sound with [setSoundOnly].
+     */
+    fun showsPicture(song: Song): Boolean =
+        if (YoutubeVideos.isFromVideosTab(song)) {
+            song.videoId !in soundOnly
+        } else {
+            showsPicture(song.videoId)
+        }
+
+    /** Whether [videoId], a Videos tab video, plays as sound only. */
+    fun isSoundOnly(videoId: String): Boolean = videoId in soundOnly
+
+    /**
+     * Plays [videoId], a Videos tab video, as sound only or as video again.
+     *
+     * Its sound is the video's own either way, so nothing is looked up and
+     * nothing is swapped: the picture is dropped, and its cover — the video's
+     * own thumbnail — is drawn in its place. Converting it the way a music
+     * video is converted would search YouTube Music for a song by its title,
+     * which for a vlog or a news report finds nothing, or a stranger's song.
+     * Main thread.
+     */
+    fun setSoundOnly(videoId: String, on: Boolean) {
+        soundOnly = if (on) soundOnly + videoId else soundOnly - videoId
+    }
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {

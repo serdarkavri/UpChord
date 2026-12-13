@@ -5,6 +5,15 @@ each published APK.
 
 ## Unreleased
 
+### Changed
+
+- **Convert to audio on a Videos tab video keeps its own sound.** It used to
+  search YouTube Music for a song by the video's title, which for an ordinary
+  video found nothing or a stranger's song. Now the picture is dropped and the
+  video's thumbnail is shown as its cover, with the sound carrying on
+  uninterrupted. Convert to video brings the picture back. Music videos found
+  through Search still switch to their song as before.
+
 ### Fixed
 
 - **Videos from the Videos tab start sooner.** They went through everything a
