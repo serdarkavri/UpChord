@@ -27,6 +27,7 @@
     <string name="explore">Jelajahi</string>
     <string name="listen_now">Dengarkan Sekarang</string>
     <string name="downloads">Unduhan</string>
+    <string name="shortcut_continue_playing">Lanjutkan putar</string>
     <string name="download_format">Format unduhan</string>
     <string name="download_format_subtitle">Konversi unduhan yang selesai ke M4A atau MP3</string>
     <string name="download_format_original">Asli</string>

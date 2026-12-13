@@ -28,6 +28,7 @@
     <string name="explore">탐색</string>
     <string name="listen_now">지금 듣기</string>
     <string name="downloads">다운로드</string>
+    <string name="shortcut_continue_playing">계속 재생</string>
     <string name="download_format">다운로드 형식</string>
     <string name="download_format_subtitle">완료된 다운로드를 M4A 또는 MP3로 변환</string>
     <string name="download_format_original">원본</string>

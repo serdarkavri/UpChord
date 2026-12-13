@@ -28,6 +28,7 @@
     <string name="explore">Keşfet</string>
     <string name="listen_now">Şimdi Dinle</string>
     <string name="downloads">İndirmeler</string>
+    <string name="shortcut_continue_playing">Çalmaya devam et</string>
     <string name="download_format">İndirme biçimi</string>
     <string name="download_format_subtitle">Biten indirmeleri M4A veya MP3\'e dönüştür</string>
     <string name="download_format_original">Orijinal</string>

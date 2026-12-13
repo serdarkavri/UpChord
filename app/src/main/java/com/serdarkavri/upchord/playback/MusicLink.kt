@@ -35,6 +35,11 @@ sealed interface LinkRequest {
      * handed over. See [com.serdarkavri.upchord.data.LocalMediaRepository.songFromUri].
      */
     data class LocalFile(val uri: Uri) : LinkRequest
+
+    /** A place in the app, from a launcher shortcut — see [com.serdarkavri.upchord.AppShortcuts]. */
+    data class Open(val place: Place) : LinkRequest
+
+    enum class Place { SEARCH, LIBRARY, DOWNLOADS }
 }
 
 /**
@@ -63,6 +68,12 @@ object MusicLink {
      */
     private const val EXTRA_CONSUMED = "bitchord.linkConsumed"
 
+    /** The launcher shortcuts' actions; only [com.serdarkavri.upchord.AppShortcuts] sends them. */
+    const val ACTION_SHORTCUT_RESUME = "com.serdarkavri.upchord.shortcut.RESUME"
+    const val ACTION_SHORTCUT_SEARCH = "com.serdarkavri.upchord.shortcut.SEARCH"
+    const val ACTION_SHORTCUT_LIBRARY = "com.serdarkavri.upchord.shortcut.LIBRARY"
+    const val ACTION_SHORTCUT_DOWNLOADS = "com.serdarkavri.upchord.shortcut.DOWNLOADS"
+
     private val _pending = MutableStateFlow<LinkRequest?>(null)
 
     /** The outstanding request, or null. Cleared by [handled]. */
@@ -87,6 +98,10 @@ object MusicLink {
                 val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
                 if (query.isEmpty()) LinkRequest.Resume else LinkRequest.Search(query, play = true)
             }
+            ACTION_SHORTCUT_RESUME -> LinkRequest.Resume
+            ACTION_SHORTCUT_SEARCH -> LinkRequest.Open(LinkRequest.Place.SEARCH)
+            ACTION_SHORTCUT_LIBRARY -> LinkRequest.Open(LinkRequest.Place.LIBRARY)
+            ACTION_SHORTCUT_DOWNLOADS -> LinkRequest.Open(LinkRequest.Place.DOWNLOADS)
             else -> null
         } ?: return false
         intent.putExtra(EXTRA_CONSUMED, true)

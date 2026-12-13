@@ -29,6 +29,7 @@
     <string name="explore">Explorar</string>
     <string name="listen_now">Escuchar ahora</string>
     <string name="downloads">Descargas</string>
+    <string name="shortcut_continue_playing">Seguir reproduciendo</string>
     <string name="download_format">Formato de descarga</string>
     <string name="download_format_subtitle">Convertir las descargas terminadas a M4A o MP3</string>
     <string name="download_format_original">Original</string>

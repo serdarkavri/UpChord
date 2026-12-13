@@ -25,6 +25,8 @@ each published APK.
   expanding it returns to the app as it was left. Android 12+ enters on its
   own; Android 8–11 enter on the home gesture. A paused video, a song, or a
   video shown as artwork under Prefer music-only leaves the ordinary way.
+- **Launcher shortcuts.** Long-pressing the app icon offers Continue playing,
+  Search, Library and Downloads.
 - **Download format** (Settings › Downloads). Finished downloads can be
   converted to M4A (AAC, through Media3 Transformer) or MP3 (192 kbps, through
   the pure-Java LAME port jump3r). MP3s get an ID3v2.3 tag with title,

@@ -28,6 +28,7 @@
     <string name="explore">Khám phá</string>
     <string name="listen_now">Nghe ngay</string>
     <string name="downloads">Tải xuống</string>
+    <string name="shortcut_continue_playing">Tiếp tục phát</string>
     <string name="download_format">Định dạng tải xuống</string>
     <string name="download_format_subtitle">Chuyển bản tải xuống đã xong sang M4A hoặc MP3</string>
     <string name="download_format_original">Gốc</string>

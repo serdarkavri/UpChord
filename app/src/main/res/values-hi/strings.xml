@@ -28,6 +28,7 @@
     <string name="explore">एक्सप्लोर करें</string>
     <string name="listen_now">अभी सुनें</string>
     <string name="downloads">डाउनलोड</string>
+    <string name="shortcut_continue_playing">चलाना जारी रखें</string>
     <string name="download_format">डाउनलोड फ़ॉर्मैट</string>
     <string name="download_format_subtitle">पूरे हुए डाउनलोड को M4A या MP3 में बदलें</string>
     <string name="download_format_original">मूल</string>

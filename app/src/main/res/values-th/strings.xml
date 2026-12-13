@@ -27,6 +27,7 @@
     <string name="explore">สำรวจ</string>
     <string name="listen_now">ฟังตอนนี้</string>
     <string name="downloads">การดาวน์โหลด</string>
+    <string name="shortcut_continue_playing">เล่นต่อ</string>
     <string name="download_format">รูปแบบการดาวน์โหลด</string>
     <string name="download_format_subtitle">แปลงไฟล์ที่ดาวน์โหลดเสร็จเป็น M4A หรือ MP3</string>
     <string name="download_format_original">ต้นฉบับ</string>

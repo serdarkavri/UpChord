@@ -31,6 +31,7 @@
     <string name="explore">Odkrywaj</string>
     <string name="listen_now">Posłuchaj teraz</string>
     <string name="downloads">Pobrane</string>
+    <string name="shortcut_continue_playing">Wznów odtwarzanie</string>
     <string name="download_format">Format pobierania</string>
     <string name="download_format_subtitle">Konwertuj ukończone pobrania do M4A lub MP3</string>
     <string name="download_format_original">Oryginalny</string>

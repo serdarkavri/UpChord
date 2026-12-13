@@ -27,6 +27,7 @@
     <string name="explore">探索</string>
     <string name="listen_now">立即收听</string>
     <string name="downloads">下载内容</string>
+    <string name="shortcut_continue_playing">继续播放</string>
     <string name="download_format">下载格式</string>
     <string name="download_format_subtitle">将完成的下载转换为 M4A 或 MP3</string>
     <string name="download_format_original">原始</string>
