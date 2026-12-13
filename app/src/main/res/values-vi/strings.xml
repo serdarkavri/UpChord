@@ -28,6 +28,10 @@
     <string name="explore">Khám phá</string>
     <string name="listen_now">Nghe ngay</string>
     <string name="downloads">Tải xuống</string>
+    <string name="download_format">Định dạng tải xuống</string>
+    <string name="download_format_subtitle">Chuyển bản tải xuống đã xong sang M4A hoặc MP3</string>
+    <string name="download_format_original">Gốc</string>
+    <string name="download_format_footer">Việc chuyển đổi chạy sau khi tải xong và thay thế tệp. Chuyển bản lossless sẽ mất chất lượng lossless. Nếu thất bại, tệp gốc được giữ lại.</string>
     <string name="downloaded_songs">Bài hát đã tải</string>
     <string name="local_music">Nhạc trên thiết bị</string>
     <string name="audio_files_on_device">Tệp âm thanh trên thiết bị</string>

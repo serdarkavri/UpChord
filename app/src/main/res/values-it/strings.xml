@@ -29,6 +29,10 @@
     <string name="explore">Esplora</string>
     <string name="listen_now">Ascolta ora</string>
     <string name="downloads">Download</string>
+    <string name="download_format">Formato download</string>
+    <string name="download_format_subtitle">Converti i download completati in M4A o MP3</string>
+    <string name="download_format_original">Originale</string>
+    <string name="download_format_footer">La conversione avviene al termine del download e sostituisce il file. Convertire un download lossless ne fa perdere la qualità lossless. Se non riesce, il file originale viene mantenuto.</string>
     <string name="downloaded_songs">Brani scaricati</string>
     <string name="local_music">Musica locale</string>
     <string name="audio_files_on_device">File audio sul dispositivo</string>

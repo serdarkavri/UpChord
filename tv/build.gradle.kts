@@ -325,6 +325,9 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:1.11.0")
     // The lyrics share's video: a canvas clip, blurred, with the card laid over it.
     implementation("androidx.media3:media3-transformer:1.11.0")
+    // Phone sources are compiled here too, so the download transcoder's MP3
+    // encoder has to be declared here as well — see app/build.gradle.kts.
+    implementation("de.sciss:jump3r:1.0.5")
     implementation("androidx.media3:media3-effect:1.11.0")
     // Audio is progressive, but Apple serves its motion artwork as HLS — this
     // is what lets the animated sleeve play it. See CanvasArtworkPlayer.

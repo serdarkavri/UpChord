@@ -28,6 +28,10 @@
     <string name="explore">Keşfet</string>
     <string name="listen_now">Şimdi Dinle</string>
     <string name="downloads">İndirmeler</string>
+    <string name="download_format">İndirme biçimi</string>
+    <string name="download_format_subtitle">Biten indirmeleri M4A veya MP3\'e dönüştür</string>
+    <string name="download_format_original">Orijinal</string>
+    <string name="download_format_footer">Dönüştürme indirme bittikten sonra çalışır ve dosyanın yerine geçer. Kayıpsız bir indirmeyi dönüştürmek kayıpsız kaliteyi kaybettirir. Dönüştürme başarısız olursa orijinal dosya korunur.</string>
     <string name="downloaded_songs">İndirilen şarkılar</string>
     <string name="local_music">Yerel Müzik</string>
     <string name="audio_files_on_device">Cihazdaki ses dosyaları</string>

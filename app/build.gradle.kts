@@ -318,6 +318,11 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:1.11.0")
     // The lyrics share's video: a canvas clip, blurred, with the card laid over it.
     implementation("androidx.media3:media3-transformer:1.11.0")
+    // MP3 encoding for downloaded tracks (Settings › Download format): a
+    // pure-Java port of LAME, because Android has no MP3 encoder and the app's
+    // FFmpeg build is decode-only. LGPL-2.1+, as LAME itself is, so it can be
+    // combined with this GPLv3 app.
+    implementation("de.sciss:jump3r:1.0.5")
     implementation("androidx.media3:media3-effect:1.11.0")
     // Audio is progressive, but Apple serves its motion artwork as HLS — this
     // is what lets the animated sleeve play it. See CanvasArtworkPlayer.

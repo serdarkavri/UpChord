@@ -66,7 +66,7 @@ object MediaTagger {
      * a half-written one: a WAV's metadata lives in RIFF chunks that a good
      * number of players ignore outright.
      */
-    private val TAGGABLE = setOf("m4a", "webm", "flac")
+    private val TAGGABLE = setOf("m4a", "webm", "flac", "mp3")
 
     /**
      * Whether a file of [extension] gets tags at all.
@@ -272,6 +272,17 @@ object MediaTagger {
                     artwork?.bytes,
                     coverIsPng = false,
                     wordLyrics = words,
+                )
+                // Only ever this app's own MP3, from [Transcoder]: no source
+                // serves one.
+                "mp3" -> Id3Tagger.tag(
+                    original,
+                    track.title,
+                    track.artist,
+                    track.albumName,
+                    plain,
+                    artwork?.bytes,
+                    artwork?.mime ?: "image/jpeg",
                 )
                 "flac" -> FlacTagger.tag(
                     original,

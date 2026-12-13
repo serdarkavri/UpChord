@@ -29,6 +29,10 @@
     <string name="explore">Explorer</string>
     <string name="listen_now">Écouter maintenant</string>
     <string name="downloads">Téléchargements</string>
+    <string name="download_format">Format de téléchargement</string>
+    <string name="download_format_subtitle">Convertir les téléchargements terminés en M4A ou MP3</string>
+    <string name="download_format_original">Original</string>
+    <string name="download_format_footer">La conversion a lieu après le téléchargement et remplace le fichier. Convertir un téléchargement sans perte lui fait perdre cette qualité. En cas d\'échec, le fichier d\'origine est conservé.</string>
     <string name="downloaded_songs">Chansons téléchargées</string>
     <string name="local_music">Musique locale</string>
     <string name="audio_files_on_device">Fichiers audio sur l\'appareil</string>

@@ -14,6 +14,11 @@ each published APK.
   SHA-256, so the service never learns which video is playing. Songs, addon
   copies and local files are never skipped, since segments are drawn on the
   video's own timeline.
+- **Download format** (Settings › Downloads). Finished downloads can be
+  converted to M4A (AAC, through Media3 Transformer) or MP3 (192 kbps, through
+  the pure-Java LAME port jump3r). MP3s get an ID3v2.3 tag with title,
+  artist, album, lyrics and cover. A failed conversion keeps the original,
+  and a hi-res source above 48 kHz is not converted to MP3.
 
 ## 2.0.6
 
