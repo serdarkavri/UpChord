@@ -83,7 +83,7 @@ object PictureInPicture {
      * Main thread.
      */
     fun update(song: Song?, playing: Boolean) {
-        val picture = song?.takeIf { it.isVideo && MusicOnlyPlayback.showsPicture(it.videoId) }
+        val picture = song?.takeIf { it.isVideo && MusicOnlyPlayback.showsPicture(it) }
         // Once in a window, keep drawing the video that opened it; a pause
         // there is the listener's to undo from the window's own controls.
         if (picture != null || !_inPictureInPicture.value) _videoId.value = picture?.videoId

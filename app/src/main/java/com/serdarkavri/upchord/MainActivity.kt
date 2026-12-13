@@ -184,6 +184,7 @@ import com.serdarkavri.upchord.ui.screens.EqualizerScreen
 import com.serdarkavri.upchord.ui.screens.HistoryScreen
 import com.serdarkavri.upchord.ui.screens.VideosScreen
 import com.serdarkavri.upchord.ui.screens.VideosState
+import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
 import com.serdarkavri.upchord.ui.screens.libraryDeviceItems
 import com.serdarkavri.upchord.ui.screens.SPOTIFY_BROWSE_ID
@@ -2834,7 +2835,7 @@ private fun UpChordApp(
                     PlaybackSourceType.SEARCH -> {
                         viewModel.closeMoodGenre()
                         // The Videos tab is a search of its own, and says so by id.
-                        selectedTab = if (sourceId == VIDEOS_SOURCE_ID) TAB_VIDEOS else TAB_SEARCH
+                        selectedTab = if (sourceId == YoutubeVideos.QUEUE_SOURCE_ID) TAB_VIDEOS else TAB_SEARCH
                     }
                     PlaybackSourceType.HISTORY -> {
                         navigator.push(AppRoute.History)
@@ -3579,7 +3580,15 @@ private fun UpChordApp(
                                 // The rest of the list follows the one tapped, so
                                 // the tab plays as a feed.
                                 onSongClick = { songs, index ->
-                                    playFrom(songs, index, QueueSource(videosLabel, PlaybackSourceType.SEARCH, VIDEOS_SOURCE_ID))
+                                    // The picture is asked for now, beside the
+                                    // audio, rather than once the track has
+                                    // become current and a surface has asked.
+                                    songs.getOrNull(index)?.let { MusicVideoEngine.prefetch(it.videoId) }
+                                    playFrom(
+                                        songs,
+                                        index,
+                                        QueueSource(videosLabel, PlaybackSourceType.SEARCH, YoutubeVideos.QUEUE_SOURCE_ID),
+                                    )
                                 },
                                 onSongLongPress = openSongMenu,
                                 onSongSwipe = onSongSwipe,
@@ -6479,8 +6488,6 @@ private const val TAB_VIDEOS = 4
 // Search stays last: the bar draws its final tab apart from the others.
 private const val TAB_SEARCH = 5
 
-/** The queue source id of a list played from the Videos tab. */
-private const val VIDEOS_SOURCE_ID = "videos"
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

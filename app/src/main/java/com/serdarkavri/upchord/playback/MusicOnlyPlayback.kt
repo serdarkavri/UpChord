@@ -10,6 +10,7 @@ import androidx.media3.datasource.TransferListener
 import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -56,6 +57,13 @@ object MusicOnlyPlayback {
 
     /** Whether [videoId], a music video, shows its picture rather than its artwork. */
     fun showsPicture(videoId: String): Boolean = !isActive() || videoId in kept.value
+
+    /**
+     * Whether [song], a video, shows its picture. A video from the Videos tab
+     * always does: it is not a music video standing in for a song, so there is
+     * no song for this setting to prefer — see [YoutubeVideos.isFromVideosTab].
+     */
+    fun showsPicture(song: Song): Boolean = showsPicture(song.videoId) || YoutubeVideos.isFromVideosTab(song)
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {

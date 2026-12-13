@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.data.videos
 
 import android.util.Log
 import com.serdarkavri.upchord.data.Http
+import com.serdarkavri.upchord.data.model.PlaybackSourceType
 import com.serdarkavri.upchord.data.model.Song
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,25 @@ object YoutubeVideos {
     private const val VIDEOS_ONLY = "EgIQAQ=="
 
     private val JSON_TYPE = "application/json".toMediaType()
+
+    /**
+     * The queue source id of a list played from the Videos tab, carried on
+     * every row of it through [Song.playbackSourceId].
+     */
+    const val QUEUE_SOURCE_ID = "videos"
+
+    /**
+     * Whether [song] was queued from the Videos tab.
+     *
+     * Such a video is an ordinary YouTube upload, not a music video standing
+     * for a song: there is no catalogue track to look for and no better source
+     * to race for it, so it plays straight from YouTube and shows its picture
+     * whatever "Prefer music-only version" says.
+     */
+    fun isFromVideosTab(song: Song): Boolean =
+        song.isVideo &&
+            song.playbackSourceType == PlaybackSourceType.SEARCH &&
+            song.playbackSourceId == QUEUE_SOURCE_ID
 
     /** One page of results and where the next one starts, or null at the end. */
     data class Page(val videos: List<Song>, val continuation: String?)

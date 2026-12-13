@@ -1,6 +1,8 @@
 package com.serdarkavri.upchord.data.videos
 
+import com.serdarkavri.upchord.data.model.PlaybackSourceType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -280,6 +282,21 @@ class YoutubeVideosTest {
         assertEquals("\"EgIQAQ==\"", body["params"].toString())
         assertTrue(body.toString().contains("\"hl\":\"tr-TR\""))
         assertTrue(body.toString().contains("\"gl\":\"TR\""))
+    }
+
+    @Test
+    fun onlyAVideoQueuedFromTheTabCountsAsOne() {
+        val video = YoutubeVideos.parse(firstPage).videos.first()
+        val fromTab = video.copy(
+            playbackSourceType = PlaybackSourceType.SEARCH,
+            playbackSourceId = YoutubeVideos.QUEUE_SOURCE_ID,
+        )
+
+        assertTrue(YoutubeVideos.isFromVideosTab(fromTab))
+        // The same video found through the music search is a music video.
+        assertFalse(YoutubeVideos.isFromVideosTab(fromTab.copy(playbackSourceId = null)))
+        // A song is never one, whatever list it was played from.
+        assertFalse(YoutubeVideos.isFromVideosTab(fromTab.copy(isVideo = false)))
     }
 
     @Test
