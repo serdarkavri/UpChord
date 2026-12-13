@@ -5,6 +5,16 @@ each published APK.
 
 ## Unreleased
 
+### Added
+
+- **Picture-in-Picture for music videos.** Going home while a music video
+  plays with its picture opens a floating window with the video alone;
+  expanding it returns to the app as it was left. Android 12+ enters on its
+  own; Android 8–11 enter on the home gesture. A paused video, a song, or a
+  video shown as artwork under Prefer music-only leaves the ordinary way.
+
+## 2.0.6
+
 ### Changed
 
 - **Replay genres come from MusicBrainz.** The genre chart asked Last.fm,
