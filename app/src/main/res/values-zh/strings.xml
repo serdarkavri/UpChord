@@ -235,6 +235,9 @@
     <string name="hide_volume_bar_subtitle">从主播放器中移除音量滑块</string>
     <string name="hide_status_bar_in_player">在播放器中隐藏状态栏</string>
     <string name="hide_status_bar_in_player_subtitle">主播放器打开时隐藏时钟、电量和通知图标</string>
+    <string name="crash_reports">崩溃报告</string>
+    <string name="crash_reports_none">没有记录到崩溃。报告会保留在此设备上，直到你分享。</string>
+    <string name="crash_reports_latest">最近一次崩溃：%1$s。点按即可分享报告。</string>
     <string name="hide_song_status">隐藏歌曲状态</string>
     <string name="hide_song_status_subtitle">隐藏主播放器中的“播放自”或“播放者”文字</string>
     <string name="off">关闭</string>

@@ -253,6 +253,9 @@
     <string name="hide_volume_bar_subtitle">Quita el control de volumen del reproductor principal</string>
     <string name="hide_status_bar_in_player">Ocultar barra de estado en el reproductor</string>
     <string name="hide_status_bar_in_player_subtitle">Oculta el reloj, la batería y los iconos de notificación mientras el reproductor principal está abierto</string>
+    <string name="crash_reports">Informes de fallos</string>
+    <string name="crash_reports_none">No hay fallos registrados. Los informes se quedan en este dispositivo hasta que compartas uno.</string>
+    <string name="crash_reports_latest">Último fallo %1$s. Toca para compartir el informe.</string>
     <string name="hide_song_status">Ocultar estado de la canción</string>
     <string name="hide_song_status_subtitle">Oculta el texto «Reproduciendo desde» o «Reproducido por» en el reproductor principal</string>
     <string name="off">Desactivado</string>

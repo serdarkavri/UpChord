@@ -248,6 +248,19 @@ object TrackLog {
             "\n"
     }
 
+    /**
+     * The newest [count] lines held, oldest first, formatted as an export
+     * shows them, whatever track they are about. For a crash report, where the
+     * question is what the app was doing last rather than what one track did.
+     */
+    fun recent(count: Int): List<String> {
+        val held = synchronized(lines) { lines.toList().takeLast(count) }
+        return held.map { "${CLOCK.format(Date(it.at))} ${it.level} ${it.text}" }
+    }
+
+    /** [redactSensitive] for text that did not come through the log, such as a crash's stack trace. */
+    fun redact(text: String): String = redactSensitive(text)
+
     // ── The part that isn't the log ─────────────────────────────────────────
 
     /**

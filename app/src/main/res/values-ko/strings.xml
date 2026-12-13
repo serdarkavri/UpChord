@@ -386,6 +386,9 @@
     <string name="hide_volume_bar_subtitle">메인 플레이어에서 음량 슬라이더를 제거합니다</string>
     <string name="hide_status_bar_in_player">플레이어에서 상태 표시줄 숨기기</string>
     <string name="hide_status_bar_in_player_subtitle">메인 플레이어를 열었을 때 시계, 배터리, 알림 아이콘을 숨깁니다</string>
+    <string name="crash_reports">오류 보고서</string>
+    <string name="crash_reports_none">기록된 오류가 없습니다. 보고서는 공유하기 전까지 이 기기에만 저장됩니다.</string>
+    <string name="crash_reports_latest">마지막 오류: %1$s. 탭하여 보고서를 공유하세요.</string>
     <string name="hide_song_status">음악 상태 숨김</string>
     <string name="show_queue_history">대기열 기록 표시</string>
     <string name="show_queue_history_subtitle">이전에 재생한 최대 25곡을 대기열의 지금 재생 중인 곡 위에 표시합니다</string>

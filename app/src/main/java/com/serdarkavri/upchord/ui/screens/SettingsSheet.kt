@@ -10,6 +10,7 @@ import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -157,6 +158,7 @@ import com.serdarkavri.upchord.data.model.Account
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
 import com.serdarkavri.upchord.data.scrobbling.LastFM
+import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
@@ -1769,6 +1771,25 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
+                )
+            }
+            val crashReportsTitle = stringResource(R.string.crash_reports)
+            row(crashReportsTitle, "crash", "bug", "report", "log", "debug") {
+                val lastCrash by CrashLog.latest.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.Bug,
+                    title = crashReportsTitle,
+                    subtitle = lastCrash?.let { at ->
+                        stringResource(
+                            R.string.crash_reports_latest,
+                            DateUtils.getRelativeTimeSpanString(at).toString(),
+                        )
+                    } ?: stringResource(R.string.crash_reports_none),
+                    onClick = {
+                        if (!CrashLog.shareLatest(context)) {
+                            Toast.makeText(context, context.getString(R.string.crash_reports_none), Toast.LENGTH_SHORT).show()
+                        }
+                    },
                 )
             }
             val showQueueHistoryTitle = stringResource(R.string.show_queue_history)

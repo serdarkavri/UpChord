@@ -241,6 +241,9 @@
     <string name="hide_volume_bar_subtitle">מסיר את מחוון עוצמת הקול מהנגן הראשי</string>
     <string name="hide_status_bar_in_player">הסתרת שורת המצב בנגן</string>
     <string name="hide_status_bar_in_player_subtitle">מסתיר את השעון, הסוללה וסמלי ההתראות כשהנגן הראשי פתוח</string>
+    <string name="crash_reports">דוחות קריסה</string>
+    <string name="crash_reports_none">לא נרשמו קריסות. הדוחות נשארים במכשיר הזה עד שתשתפו אחד מהם.</string>
+    <string name="crash_reports_latest">הקריסה האחרונה %1$s. הקישו כדי לשתף את הדוח.</string>
     <string name="hide_song_status">הסתרת סטטוס השיר</string>
     <string name="hide_song_status_subtitle">מסתיר את הטקסט „מושמע מתוך” או „הושמע על ידי” בנגן הראשי</string>
     <string name="off">כבוי</string>

@@ -238,6 +238,9 @@
     <string name="hide_volume_bar_subtitle">Usuwa suwak głośności z głównego odtwarzacza</string>
     <string name="hide_status_bar_in_player">Ukryj pasek stanu w odtwarzaczu</string>
     <string name="hide_status_bar_in_player_subtitle">Ukrywa zegar, baterię i ikony powiadomień, gdy główny odtwarzacz jest otwarty</string>
+    <string name="crash_reports">Raporty awarii</string>
+    <string name="crash_reports_none">Brak zapisanych awarii. Raporty zostają na tym urządzeniu, dopóki któregoś nie udostępnisz.</string>
+    <string name="crash_reports_latest">Ostatnia awaria %1$s. Stuknij, aby udostępnić raport.</string>
     <string name="hide_song_status">Ukryj status utworu</string>
     <string name="hide_song_status_subtitle">Ukrywa tekst „Odtwarzane z” lub „Odtwarzane przez” w głównym odtwarzaczu</string>
     <string name="off">Wyłączone</string>
