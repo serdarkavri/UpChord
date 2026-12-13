@@ -1,13 +1,15 @@
 <div align="center">
 
 <br/>
-<br/>
 
-<img src="Logo.png" alt="UpChord app icon" width="200" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Logo.png" />
+  <img src="app/src/main/ic_launcher-playstore.png" alt="UpChord" width="160" />
+</picture>
 
 # UpChord
 
-### Aesthetic YouTube Music Client
+### Rediscover your music — an ad-free, open-source YouTube Music client for Android
 
 <br/>
 
@@ -17,9 +19,11 @@
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Contributing**](#contributing) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
+[**Download**](#download) · [**Features**](#features) · [**Under the hood**](#under-the-hood) · [**Contributing**](#contributing) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
 
 <br/>
+
+<img src="Banner.png" alt="UpChord on Android: home, now playing, moods and library" width="100%" />
 
 </div>
 
@@ -28,84 +32,103 @@
 
 ---
 
-<div align="center">
+## What is UpChord?
 
-<img src="Banner.png" alt="UpChord banner" width="100%" />
+UpChord plays YouTube Music on Android without ads, and goes further than a plain client: it can
+pull a lossless copy of the same song from a source you add, play it bit-perfect to a USB DAC,
+mix tracks into each other like a DJ, and keep everything working offline. It is free software
+under the GPLv3, built with Kotlin, Jetpack Compose and Media3.
 
-<h1><a id="features"></a>Features</h1>
+---
+
+<h2><a id="features"></a>Features</h2>
 
 <table>
   <tr>
     <td width="50%" valign="top">
 
-#### Playback
-- **Search, browse and play** anything available on YouTube Music.
-- **Hi-Res lossless audio** — FLAC/ALAC from a configured module source, with YouTube Music as fallback.
-- **Gapless playback with true crossfade**, adjustable 0–12s.
-- **Automix [Beta]** — DJ-style transitions with beat-matching and tempo-stretching.
-- **Offline downloads** — save tracks with embedded metadata.
-- **Local music library** integration.
-- **Background playback** via a proper foreground media session.
-- **SponsorBlock for music videos** — skips intros, skits and outros the community marked as not music.
-- **Picture-in-Picture** — a playing music video keeps going in a floating window when you leave the app.
-- **Jellyfin and Navidrome** — add your own music server as a source; songs it holds play from it in their original quality, FLAC included.
-- **Spotify search** — search Spotify's catalogue from the Search tab; each result is marked and plays through its YouTube Music match.
-- **Videos tab** — browse and search every kind of YouTube video, not only music videos, and play them with the rest of the list queued behind.
-- **Apple-like lyrics animation** — credit to [binimum](https://github.com/binimum/am-lyrics).
+#### Listening
+- **Search, browse and play** anything on YouTube Music, signed in or not.
+- **Lossless when it exists** — FLAC/ALAC from an addon or module source, with YouTube Music
+  as the fallback. A better copy found after the song has started is swapped in mid-song.
+- **Gapless playback and true crossfade**, adjustable from 0 to 12 seconds.
+- **Automix [Beta]** — DJ-style transitions with beat matching and tempo stretching.
+- **Music videos** — play the video over the audio, with Picture-in-Picture and
+  SponsorBlock skipping intros, skits and outros.
+- **Videos tab** — search and play any YouTube video, not only music.
+- **Offline downloads** with embedded metadata, plus your **local library** on the phone.
+- **Replay** — your top songs, artists, albums and genres of the month and the year, as stories.
 
-#### Connectivity & Accounts
-- **Sign in with your Google account** for personalized content.
-- **Spotify integration** — connect your account to play your playlists and Liked Songs.
-- **Discord Rich Presence** — in-app login, live track/artist/album and progress.
-- **Scrobbling** to Last.fm and ListenBrainz.
-- **Pluggable sources** — add, edit, test and health-check module sources.
+#### Sources
+- **Your own servers** — Jellyfin and Navidrome (and any Subsonic server) as sources, played in
+  their original quality.
+- **SMB network shares** — stream your music folder straight from a NAS.
+- **Spotify** — search its catalogue, or connect your account for your playlists and Liked
+  Songs; each track plays through its YouTube Music match.
+- **Pluggable addon sources** — add, test and health-check HTTP addons.
 
     </td>
     <td width="50%" valign="top">
 
-#### Experience
-- **Animated album canvas** — motion artwork on the now-playing screen.
-- **Word-synced lyrics** — word/syllable-level highlighting from multiple sources.
-- **Lyrics providers** — credit to [lrc.red](https://lrc.red), [BiniLyrics](https://github.com/binimum), [BetterLyrics](https://github.com/better-lyrics/better-lyrics), [LyricsPlus](https://github.com/ibratabian17/YouLyPlus), [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Unison](https://unison.boidu.dev), [Megalobiz](https://www.megalobiz.com), [KuGou](https://www.kugou.com), [LRCLIB](https://lrclib.net) and [Genius](https://genius.com).
-- **Dynamic, artwork-driven theming** — Material palette extracted from album art.
-- **Frosted-glass UI** — Telegram-style translucent bars via Haze, Material 3 theming.
+#### Sound
+- **Bit-perfect USB output** — lossless tracks reach a USB DAC unchanged, at each track's own
+  sample rate and bit depth.
+- **Dolby Atmos** playback where the device has the decoders, and **DSD** (DSF/DFF) files.
+- **Equalizer, spatial audio and loudness normalization** in the app's own audio chain.
+- **Per-network quality** — separate ceilings for Wi-Fi and mobile data.
+- **Stats for nerds** — codec, bit depth, sample rate and source on the now-playing screen.
 
-#### Controls & Tweaks
-- **Per-network audio quality** — separate quality ceilings for Wi-Fi and mobile data.
-- **Playback speed control** (0.5×–2.0×) and **skip silence**.
-- **Sleep timer** — fixed presets or "stop after this track".
-- **System equalizer** integration.
-- **Bit-perfect USB exclusive output** — sends lossless tracks to a USB DAC unchanged, at each track's own rate and bit depth. Thanks to [Mornye](https://github.com/mornyeapp/Mornye) for the reference.
-- **Stats for nerds** — codec, bit depth, sample rate, and more on the now-playing screen.
+#### Experience
+- **Word-synced lyrics** from ten providers, with Apple-style animation.
+- **Animated album canvas** and **artwork-driven theming** with frosted-glass bars.
+- **Android Auto**, home-screen **widgets**, **Wear OS** remote and backups.
+- **Discord Rich Presence** and scrobbling to **Last.fm** and **ListenBrainz**.
+- **Sleep timer**, playback speed (0.5×–2.0×) and skip silence.
+- **20 languages**, including English, Türkçe, Deutsch, Español, Français, 日本語 and 한국어.
 
     </td>
   </tr>
 </table>
 
-</div>
-
 ---
 
-<div align="center">
-
-<h1><a id="download"></a>Download</h1>
+<h2><a id="download"></a>Download</h2>
 
 <a href="https://github.com/serdarkavri/UpChord/releases" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
 
-Grab the latest signed APK from the [Releases](https://github.com/serdarkavri/UpChord/releases) page. Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
-
-
-</div>
+Grab the latest signed APK from the [Releases](https://github.com/serdarkavri/UpChord/releases)
+page. Every change merged into `main` publishes a new release. UpChord needs Android 8.0
+(API 26) or newer. Sideloading requires allowing "Install unknown apps" for whichever app you
+download it with.
 
 ---
 
-<div align="center">
+<h2><a id="under-the-hood"></a>Under the hood</h2>
 
-<h1><a id="contributing"></a>Contributing</h1>
+| Layer | What it uses |
+|---|---|
+| UI | Jetpack Compose, Material 3, Haze for the glass effect |
+| Playback | Media3 / ExoPlayer in a foreground media session, with crossfade, Automix and the audio effects in its processor chain |
+| YouTube | [InnerTubeX](https://github.com/MetrolistGroup/innertubex) for stream resolution, including SABR streaming, with NewPipe Extractor as the fallback |
+| Native | C++ through the NDK for track analysis, DSD decoding and the bit-perfect USB path |
+| Shared code | Kotlin Multiplatform modules (`shared`, `sharedUi`) for the data layer and the now-playing UI |
 
-We welcome contributions to UpChord! Please review our [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a Pull Request.
+Build a debug APK from the repository root with the Gradle wrapper:
 
-[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Maintainers**](MAINTAINERS.md) · [**Additional Docs**](ADDITIONAL.md)
+```bash
+./gradlew assembleDevDebug           # phone dev APK
+./gradlew testDevDebugUnitTest       # unit tests, as CI runs them
+```
+
+You need JDK 17 and the Android SDK (compile SDK 37, NDK and CMake for the native code).
+
+---
+
+<h2><a id="contributing"></a>Contributing</h2>
+
+Contributions are welcome. Read the [Contributing Guide](CONTRIBUTING.md) before you open a pull
+request; the [Maintainers](MAINTAINERS.md) and [Additional Docs](ADDITIONAL.md) pages cover the
+rest. Report security issues as described in [SECURITY.md](SECURITY.md).
 
 ### Thanks to all contributors ❤
 
@@ -113,39 +136,46 @@ We welcome contributions to UpChord! Please review our [Contributing Guide](CONT
   <img src="https://raw.githubusercontent.com/serdarkavri/UpChord/contributors/contributors.svg" />
 </a>
 
-</div>
+---
+
+<h2><a id="credits"></a>Credits</h2>
+
+UpChord is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and
+its contributors, and stays under the same GPLv3 license.
+
+- Stream resolution: [InnerTubeX](https://github.com/MetrolistGroup/innertubex) and
+  [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor).
+- Lyrics animation: [binimum](https://github.com/binimum/am-lyrics).
+- Lyrics providers: [lrc.red](https://lrc.red), [BiniLyrics](https://github.com/binimum),
+  [BetterLyrics](https://github.com/better-lyrics/better-lyrics),
+  [LyricsPlus](https://github.com/ibratabian17/YouLyPlus),
+  [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Unison](https://unison.boidu.dev),
+  [Megalobiz](https://www.megalobiz.com), [KuGou](https://www.kugou.com),
+  [LRCLIB](https://lrclib.net) and [Genius](https://genius.com).
+- Bit-perfect USB output reference: [Mornye](https://github.com/mornyeapp/Mornye).
 
 ---
 
-<div align="center">
+<h2><a id="disclaimer"></a>Disclaimer & legal notice</h2>
 
-<h1><a id="credits"></a>Credits</h1>
+UpChord is an independent, community-driven third-party audio player and client. It is **not**
+associated with Google LLC, YouTube Music, Spotify, Deezer, Telegram, or any of their parent
+companies.
 
-UpChord is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and its contributors, and stays under the same GPLv3 license.
-
-</div>
-
----
-
-<div align="center">
-
-<h1><a id="disclaimer"></a>Disclaimer & Legal Notice</h1>
-
-UpChord is an independent, community-driven third-party audio player and client. It is **not** associated with Google LLC, YouTube Music, Deezer, Telegram, or any of their parent companies.
-
-* **No Media Hosting:** UpChord does not host, upload, or store copyrighted music files. It operates strictly as an interface to scan local device storage or stream media directly from public, public-facing, or user-authenticated APIs.
-* **Fair Use & API Usage:** This software is created solely for personal research, educational, and fair-use purposes. The user is entirely responsible for ensuring their usage aligns with their local copyright laws and YouTube Terms of Service.
-* **No Ad-Blocking Guarantee:** While UpChord focuses on providing a clean listening environment, it does not guarantee permanent bypasses or modifications to commercial third-party platform conditions.
-* **Copyleft:** UpChord is free software under the GPLv3. The license does not let anyone forbid others from selling or redistributing copies, but any distribution must come with the Corresponding Source under the same license.
-
-</div>
+* **No media hosting:** UpChord does not host, upload, or store copyrighted music files. It
+  plays from local storage, from servers you configure, or streams directly from public or
+  user-authenticated APIs.
+* **Personal use:** This software is made for personal, research and educational use. You are
+  responsible for making sure your use follows your local copyright laws and the terms of the
+  services you connect to.
+* **No guarantees:** UpChord aims for a clean listening experience but does not guarantee that
+  it will keep working against changes made by third-party platforms.
+* **Copyleft:** UpChord is free software under the GPLv3. Anyone may sell or redistribute
+  copies, but every distribution must come with the Corresponding Source under the same license.
 
 ---
 
-<div align="center">
+<h2><a id="license"></a>License</h2>
 
-<h1><a id="license"></a>License</h1>
-
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
-
-</div>
+UpChord is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the
+[LICENSE](LICENSE) file for details.
