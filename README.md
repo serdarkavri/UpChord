@@ -48,6 +48,7 @@
 - **Background playback** via a proper foreground media session.
 - **SponsorBlock for music videos** — skips intros, skits and outros the community marked as not music.
 - **Picture-in-Picture** — a playing music video keeps going in a floating window when you leave the app.
+- **Spotify search** — search Spotify's catalogue from the Search tab; each result is marked and plays through its YouTube Music match.
 - **Videos tab** — browse and search every kind of YouTube video, not only music videos, and play them with the rest of the list queued behind.
 - **Apple-like lyrics animation** — credit to [binimum](https://github.com/binimum/am-lyrics).
 

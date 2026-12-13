@@ -372,6 +372,8 @@
     <string name="history_sign_in_required">ลงชื่อเข้าใช้เพื่อดูสิ่งที่คุณเคยฟัง</string>
     <string name="history_empty">ยังไม่มีการเล่นเพลง</string>
     <string name="no_results">ไม่มีผลลัพธ์</string>
+    <string name="search_spotify_hint">ค้นหาใน Spotify</string>
+    <string name="search_spotify_signed_out">ลงชื่อเข้าใช้ด้วย Spotify เพื่อค้นหาในแคตตาล็อก เพลงจะเล่นจาก YouTube Music หรือจากแหล่งแบบ lossless หากตั้งค่าไว้</string>
     <string name="videos">วิดีโอ</string>
     <string name="search_videos_hint">ค้นหาวิดีโอ</string>
     <string name="videos_trending">มาแรง</string>

@@ -346,6 +346,8 @@
     <string name="history_sign_in_required">これまでの再生履歴を見るにはログインしてください</string>
     <string name="history_empty">まだ何も再生されていません</string>
     <string name="no_results">結果がありません</string>
+    <string name="search_spotify_hint">Spotifyで検索</string>
+    <string name="search_spotify_signed_out">カタログを検索するには Spotify でログインしてください。曲は YouTube Music から、設定していればロスレスのソースから再生されます。</string>
     <string name="videos">動画</string>
     <string name="search_videos_hint">動画を検索</string>
     <string name="videos_trending">急上昇</string>

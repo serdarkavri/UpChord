@@ -553,6 +553,8 @@
     <string name="history_sign_in_required">로그인하여 무엇을 들었는지 확인하세요</string>
     <string name="history_empty">아직 재생한 항목 없음</string>
     <string name="no_results">결과 없음</string>
+    <string name="search_spotify_hint">Spotify에서 검색</string>
+    <string name="search_spotify_signed_out">카탈로그를 검색하려면 Spotify로 로그인하세요. 노래는 YouTube Music에서, 설정했다면 무손실 소스에서 재생됩니다.</string>
     <string name="videos">동영상</string>
     <string name="search_videos_hint">동영상 검색</string>
     <string name="videos_trending">인기</string>

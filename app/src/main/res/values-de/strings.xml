@@ -351,6 +351,8 @@
     <string name="history_sign_in_required">Melde dich an, um zu sehen, was du gehört hast</string>
     <string name="history_empty">Noch nichts gespielt</string>
     <string name="no_results">Keine Ergebnisse</string>
+    <string name="search_spotify_hint">Spotify durchsuchen</string>
+    <string name="search_spotify_signed_out">Melde dich mit Spotify an, um den Katalog zu durchsuchen. Songs werden von YouTube Music abgespielt oder von einer verlustfreien Quelle, falls eingerichtet.</string>
     <string name="videos">Videos</string>
     <string name="search_videos_hint">Videos suchen</string>
     <string name="videos_trending">Trends</string>

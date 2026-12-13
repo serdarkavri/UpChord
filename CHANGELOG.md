@@ -33,6 +33,11 @@ each published APK.
 
 ### Added
 
+- **Spotify in Search.** A fourth source next to YouTube, Library and Addons
+  searches Spotify's catalogue with your Spotify sign-in. Each row carries a
+  small Spotify mark and is matched to its YouTube Music song, which is what
+  plays; a lossless source, if you have one set up, can upgrade it as with
+  any other song. No audio comes from Spotify.
 - **A Videos tab** between Library and Search. It lists videos from all of
   YouTube, not only music videos: a row of subjects (trending, music, gaming,
   news, sports, podcasts) to start from, and a search field in the bar for

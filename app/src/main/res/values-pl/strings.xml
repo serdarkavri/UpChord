@@ -349,6 +349,8 @@
     <string name="history_sign_in_required">Zaloguj się, aby zobaczyć, czego słuchałeś</string>
     <string name="history_empty">Nie odtworzono jeszcze nic</string>
     <string name="no_results">Brak wyników</string>
+    <string name="search_spotify_hint">Szukaj w Spotify</string>
+    <string name="search_spotify_signed_out">Zaloguj się przez Spotify, aby przeszukiwać katalog. Utwory grają z YouTube Music lub z bezstratnego źródła, jeśli je skonfigurowano.</string>
     <string name="videos">Wideo</string>
     <string name="search_videos_hint">Szukaj filmów</string>
     <string name="videos_trending">Na czasie</string>

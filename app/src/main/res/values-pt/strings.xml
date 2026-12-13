@@ -353,6 +353,8 @@
     <string name="history_sign_in_required">Faça login para ver o que você tem ouvido</string>
     <string name="history_empty">Nada reproduzido ainda</string>
     <string name="no_results">Sem resultados</string>
+    <string name="search_spotify_hint">Pesquisar no Spotify</string>
+    <string name="search_spotify_signed_out">Entre com o Spotify para pesquisar o catálogo. As músicas tocam pelo YouTube Music ou por uma fonte sem perdas, se você tiver uma configurada.</string>
     <string name="videos">Vídeos</string>
     <string name="search_videos_hint">Pesquisar vídeos</string>
     <string name="videos_trending">Em alta</string>

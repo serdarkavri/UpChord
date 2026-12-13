@@ -184,6 +184,7 @@ import com.serdarkavri.upchord.ui.screens.EqualizerScreen
 import com.serdarkavri.upchord.ui.screens.HistoryScreen
 import com.serdarkavri.upchord.ui.screens.VideosScreen
 import com.serdarkavri.upchord.ui.screens.VideosState
+import com.serdarkavri.upchord.ui.screens.spotifySearchResults
 import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
@@ -949,6 +950,16 @@ private fun UpChordApp(
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
+    val spotifyResults by viewModel.spotifyResults.collectAsStateWithLifecycle()
+    val spotifySignedIn = AppSettings.spotifySpdcToken.collectAsStateWithLifecycle().value.isNotBlank()
+    // Signing in from the Spotify source's prompt answers the query already typed.
+    LaunchedEffect(spotifySignedIn) {
+        if (spotifySignedIn && viewModel.searchSource.value == SearchSource.SPOTIFY &&
+            viewModel.query.value.isNotBlank()
+        ) {
+            viewModel.submitSearch()
+        }
+    }
     // Collected rather than read once, so addon rows in search re-dim the
     // moment the quality setting, the connection or the watch's cap moves.
     val addonCeiling = AppSettings.ceilingFor(
@@ -3735,6 +3746,7 @@ private fun UpChordApp(
                                             stringResource(R.string.search_source_youtube),
                                             stringResource(R.string.library),
                                             stringResource(R.string.search_source_addons),
+                                            stringResource(R.string.spotify),
                                         ),
                                         selectedIndex = searchSource.ordinal,
                                         onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
@@ -3744,6 +3756,36 @@ private fun UpChordApp(
                                 libraryResults = libraryResults,
                                 searchingAddons = searchSource == SearchSource.ADDONS,
                                 addonResults = addonResults,
+                                sourceResults = if (searchSource == SearchSource.SPOTIFY) {
+                                    {
+                                        spotifySearchResults(
+                                            query = query.trim(),
+                                            results = spotifyResults,
+                                            signedIn = spotifySignedIn,
+                                            currentSong = player.song,
+                                            isPlaying = player.isPlaying,
+                                            // Found songs in Spotify's order, so the
+                                            // rest of the answer plays after the one
+                                            // tapped; rows still matching are left out.
+                                            onSongClick = { songs, index ->
+                                                playFrom(
+                                                    songs,
+                                                    index,
+                                                    QueueSource(
+                                                        context.getString(R.string.spotify),
+                                                        PlaybackSourceType.SEARCH,
+                                                        "spotify:search",
+                                                    ),
+                                                )
+                                            },
+                                            onSongLongPress = openSongMenu,
+                                            onSongSwipe = onSongSwipe,
+                                            onSignIn = { showSpotifyLogin = true },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                                 isBlocked = { song ->
                                     val configId = SourceRegistry.parseTrackKey(song.videoId)?.first
                                     !SourceRegistry.permitsForPlayback(configId, addonCeiling)
@@ -4014,15 +4056,19 @@ private fun UpChordApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
+                                placeholder = if (searchSource == SearchSource.SPOTIFY) {
+                                    stringResource(R.string.search_spotify_hint)
+                                } else {
+                                    org.jetbrains.compose.resources.stringResource(
+                                        if (searchSource == SearchSource.LIBRARY) {
+                                            SharedRes.string.search_library_hint
+                                        } else if (searchSource == SearchSource.ADDONS) {
+                                            SharedRes.string.search_addons_hint
+                                        } else {
+                                            SharedRes.string.search_hint
+                                        },
+                                    )
+                                },
                             )
                         }
                     } else null,
