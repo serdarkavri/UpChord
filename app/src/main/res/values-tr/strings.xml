@@ -378,6 +378,10 @@
     <string name="history_sign_in_required">Ne dinlediğini görmek için giriş yap</string>
     <string name="history_empty">Henüz bir şey çalınmadı</string>
     <string name="no_results">Sonuç yok</string>
+    <string name="add_media_server">Jellyfin veya Navidrome ekle</string>
+    <string name="add_media_server_detail">Kendi müzik sunucundaki FLAC ve diğer dosyaları çal</string>
+    <string name="media_server_description">Jellyfin, Navidrome veya başka bir Subsonic sunucun. Şarkıları Arama\'da Eklentiler altında çıkar; nereden sıraya eklenirse eklensin, sunucunda olan şarkı oradan çalar.</string>
+    <string name="media_server_password_unchanged">Parola (aynı kalsın diye boş bırak)</string>
     <string name="search_spotify_hint">Spotify\'da ara</string>
     <string name="search_spotify_signed_out">Spotify kataloğunda aramak için Spotify ile giriş yap. Şarkılar YouTube Music\'ten ya da kurduysan kayıpsız bir kaynaktan çalar.</string>
     <string name="videos">Videolar</string>

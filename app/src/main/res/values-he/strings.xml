@@ -352,6 +352,10 @@
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
     <string name="no_results">אין תוצאות</string>
+    <string name="add_media_server">הוספת Jellyfin או Navidrome</string>
+    <string name="add_media_server_detail">ניגון FLAC וקבצים אחרים משרת המוזיקה שלך</string>
+    <string name="media_server_description">שרת Jellyfin,‏ Navidrome או Subsonic אחר שלך. השירים שלו מופיעים בחיפוש תחת תוספים, ושיר שנוסף לתור מכל מקום מתנגן מהשרת שלך כשהוא נמצא בו.</string>
+    <string name="media_server_password_unchanged">סיסמה (להשאיר ריק כדי לשמור)</string>
     <string name="search_spotify_hint">חיפוש ב-Spotify</string>
     <string name="search_spotify_signed_out">התחבר עם Spotify כדי לחפש בקטלוג שלו. השירים מתנגנים מ-YouTube Music, או ממקור ללא אובדן אם הגדרת אחד.</string>
     <string name="videos">סרטונים</string>

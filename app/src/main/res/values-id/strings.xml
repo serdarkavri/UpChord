@@ -346,6 +346,10 @@
     <string name="history_sign_in_required">Masuk untuk melihat apa yang telah Anda dengarkan</string>
     <string name="history_empty">Belum ada yang diputar</string>
     <string name="no_results">Tidak ada hasil</string>
+    <string name="add_media_server">Tambahkan Jellyfin atau Navidrome</string>
+    <string name="add_media_server_detail">Putar FLAC dan file lain dari server musikmu sendiri</string>
+    <string name="media_server_description">Server Jellyfin, Navidrome, atau Subsonic lain milikmu. Lagunya muncul di Add-on pada Pencarian, dan lagu yang diantrekan dari mana pun diputar dari servermu jika ada di sana.</string>
+    <string name="media_server_password_unchanged">Kata sandi (kosongkan untuk mempertahankan)</string>
     <string name="search_spotify_hint">Cari di Spotify</string>
     <string name="search_spotify_signed_out">Masuk dengan Spotify untuk mencari katalognya. Lagu diputar dari YouTube Music, atau dari sumber lossless jika sudah diatur.</string>
     <string name="videos">Video</string>

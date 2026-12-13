@@ -553,6 +553,10 @@
     <string name="history_sign_in_required">로그인하여 무엇을 들었는지 확인하세요</string>
     <string name="history_empty">아직 재생한 항목 없음</string>
     <string name="no_results">결과 없음</string>
+    <string name="add_media_server">Jellyfin 또는 Navidrome 추가</string>
+    <string name="add_media_server_detail">내 음악 서버의 FLAC 및 기타 파일 재생</string>
+    <string name="media_server_description">내 Jellyfin, Navidrome 또는 기타 Subsonic 서버입니다. 노래는 검색의 애드온 아래에 표시되며, 어디서 대기열에 추가한 노래든 서버에 있으면 서버에서 재생됩니다.</string>
+    <string name="media_server_password_unchanged">비밀번호(유지하려면 비워 두기)</string>
     <string name="search_spotify_hint">Spotify에서 검색</string>
     <string name="search_spotify_signed_out">카탈로그를 검색하려면 Spotify로 로그인하세요. 노래는 YouTube Music에서, 설정했다면 무손실 소스에서 재생됩니다.</string>
     <string name="videos">동영상</string>

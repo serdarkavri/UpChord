@@ -392,6 +392,10 @@
     <string name="history_sign_in_required">Đăng nhập để xem những gì bạn đã nghe gần đây</string>
     <string name="history_empty">Chưa phát bài nào</string>
     <string name="no_results">Không có kết quả</string>
+    <string name="add_media_server">Thêm Jellyfin hoặc Navidrome</string>
+    <string name="add_media_server_detail">Phát FLAC và các tệp khác từ máy chủ nhạc của riêng bạn</string>
+    <string name="media_server_description">Máy chủ Jellyfin, Navidrome hoặc Subsonic khác của bạn. Bài hát của nó xuất hiện trong mục Tiện ích bổ sung khi tìm kiếm, và bài hát thêm vào hàng chờ từ bất kỳ đâu sẽ phát từ máy chủ của bạn nếu có.</string>
+    <string name="media_server_password_unchanged">Mật khẩu (để trống để giữ nguyên)</string>
     <string name="search_spotify_hint">Tìm trên Spotify</string>
     <string name="search_spotify_signed_out">Đăng nhập bằng Spotify để tìm trong danh mục. Bài hát phát từ YouTube Music, hoặc từ nguồn lossless nếu bạn đã thiết lập.</string>
     <string name="videos">Video</string>

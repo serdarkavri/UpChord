@@ -70,6 +70,16 @@ data class SourceConfig(
      * the manifest is next read.
      */
     val bitchordAuth: Boolean? = null,
+    /** The account on a [media server][SourceKind.isMediaServer]. Empty for every other kind. */
+    val username: String = "",
+    /**
+     * The media server's sign-in: the password for a Subsonic server, whose
+     * API signs each request with it, or the access token Jellyfin issued.
+     * Kept only in the encrypted store this config lives in.
+     */
+    val secret: String = "",
+    /** The Jellyfin user [secret] was issued to. Empty for every other kind. */
+    val userId: String = "",
 ) {
     /** The entry of [qualityOptions] in force: the pick while the addon still lists it, else its first. */
     val activeQuality: AddonQualityOption?
@@ -107,6 +117,11 @@ data class SourceConfig(
     /** Whether this has enough filled in to be worth contacting at all. */
     val isComplete: Boolean
         get() = !kind.needsServer || baseUrl.isNotBlank()
+
+    /** The generated one, minus [secret], so a config written to a log never carries a sign-in. */
+    override fun toString(): String =
+        "SourceConfig(id=$id, kind=$kind, label=$label, baseUrl=$baseUrl, enabled=$enabled, " +
+            "username=$username, secret=${if (secret.isEmpty()) "" else "***"}, userId=$userId)"
 }
 
 /**
@@ -405,7 +420,11 @@ object SourceRegistry {
      * and not just the one with a text field.
      */
     private fun SourceConfig.tidied(): SourceConfig =
-        if (kind == SourceKind.ADDON) copy(baseUrl = AddonClient.normalizeBase(baseUrl)) else this
+        when {
+            kind == SourceKind.ADDON -> copy(baseUrl = AddonClient.normalizeBase(baseUrl))
+            kind.isMediaServer -> copy(baseUrl = MediaServers.normalizeBase(baseUrl) ?: baseUrl)
+            else -> this
+        }
 
     fun remove(configId: String) {
         val target = config(configId) ?: return
@@ -583,6 +602,8 @@ object SourceRegistry {
 
     private fun build(config: SourceConfig): MusicSource = when (config.kind) {
         SourceKind.ADDON -> AddonSource(config)
+        SourceKind.JELLYFIN -> JellyfinSource(config)
+        SourceKind.SUBSONIC -> SubsonicSource(config)
         // Same protocol, same implementation — the kinds differ only in rank.
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)

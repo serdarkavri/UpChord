@@ -33,6 +33,16 @@ each published APK.
 
 ### Added
 
+- **Your own Jellyfin or Navidrome server as a source.** Settings → Sources has
+  a new "Add Jellyfin or Navidrome" row: type the server's address, username
+  and password, and UpChord finds out which kind it is and signs in. Navidrome
+  and any other server speaking the Subsonic API are supported. The server sits
+  in the source list with your addons, so with Lossless chosen, a song queued
+  from anywhere — YouTube, a Spotify search, a playlist — plays from your
+  server when it holds that song, FLAC included. Its songs also appear under
+  Addons in Search. Jellyfin keeps only the access token it issues; a Subsonic
+  server needs the password itself to sign each request, which is kept in the
+  same encrypted store as the rest of the source list.
 - **Spotify in Search.** A fourth source next to YouTube, Library and Addons
   searches Spotify's catalogue with your Spotify sign-in. Each row carries a
   small Spotify mark and is matched to its YouTube Music song, which is what
