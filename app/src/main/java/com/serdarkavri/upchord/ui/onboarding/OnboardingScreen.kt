@@ -183,7 +183,7 @@ private fun ColumnScope.WelcomePage(onNext: () -> Unit) {
     Image(
         painter = painterResource(Res.drawable.ic_logo),
         contentDescription = null,
-        modifier = Modifier.size(width = 46.dp, height = 30.dp),
+        modifier = Modifier.size(width = 54.dp, height = 56.dp),
     )
     Spacer(Modifier.height(24.dp))
     Title(stringResource(R.string.onboarding_title))
