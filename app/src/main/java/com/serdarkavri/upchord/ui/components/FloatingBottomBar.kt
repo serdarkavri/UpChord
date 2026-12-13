@@ -134,10 +134,12 @@ internal val TAB_ICON_SIZE = 28.dp
 
 /**
  * Expressive+'s indicator behind the selected glyph: Material 3's 56 × 32 pill,
- * a little shorter here so it stays inside the tab's own padding.
+ * a little shorter here so it stays inside the tab's own padding, and a little
+ * smaller than Material's so it reads as the glyph's own shape rather than as
+ * a panel behind it.
  */
-private val EXPRESSIVE_INDICATOR_WIDTH = 56.dp
-private val EXPRESSIVE_INDICATOR_HEIGHT = 30.dp
+private val EXPRESSIVE_INDICATOR_WIDTH = 52.dp
+private val EXPRESSIVE_INDICATOR_HEIGHT = 28.dp
 
 /** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
 @Composable
