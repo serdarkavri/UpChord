@@ -7,6 +7,11 @@ each published APK.
 
 ### Changed
 
+- **The YouTube extraction library is updated.** InnerTubeX moves from 0.7.0 to
+  0.13.2, five months of fixes to the client catalogue, the signature solver, PoToken
+  handling and SABR, which is the transport YouTube's web player uses. Nothing in
+  the app asks for SABR yet; this only brings the library, and the Ktor and
+  serialization versions it needs, up to date.
 - **Convert to audio on a Videos tab video keeps its own sound.** It used to
   search YouTube Music for a song by the video's title, which for an ordinary
   video found nothing or a stranger's song. Now the picture is dropped and the
