@@ -148,6 +148,7 @@ import com.serdarkavri.upchord.data.settings.permits
 import com.serdarkavri.upchord.data.settings.EqualizerMode
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
 import com.serdarkavri.upchord.data.sources.SourceKind
+import com.serdarkavri.upchord.data.sponsorblock.SponsorBlock
 import com.serdarkavri.upchord.data.sources.SourceResolver
 import com.serdarkavri.upchord.data.sources.SourceStream
 import com.serdarkavri.upchord.data.sources.StreamFormat
@@ -1921,6 +1922,7 @@ class PlaybackService : MediaLibraryService() {
 
         reportProgress()
         watchDirectWindow()
+        watchSponsorBlock()
 
         val controller = createCrossfadeController()
         crossfade = controller
@@ -7106,6 +7108,79 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The segment last skipped ("videoId@endMs") and when, so the tick after the seek does not seek again. */
+    private var sponsorBlockSkip: Pair<String, Long>? = null
+
+    /** Ticks [skipSponsorSegment] for as long as the service runs. */
+    private fun watchSponsorBlock() {
+        scope.launch {
+            while (isActive) {
+                skipSponsorSegment()
+                delay(SPONSOR_BLOCK_STEP_MS)
+            }
+        }
+    }
+
+    /**
+     * Seeks past a SponsorBlock segment when the playhead stands in one — see
+     * [SponsorBlock].
+     *
+     * Only for a YouTube music video playing its own audio: a song, an addon
+     * copy or a local file has a timeline of its own, which segments drawn on
+     * the video's would cut into. ([SourceResolver] never substitutes a video,
+     * and Prefer music-only swaps the item for the song, which is not a video.)
+     * Not while a crossfade or Automix blend is running, whose two players a
+     * seek on one of them would pull apart.
+     *
+     * A segment that runs to the end of the video (the closing credits, the
+     * skit after the song) is skipped by moving on, as the end of the video
+     * would have, rather than by seeking into its last frames: next item, or
+     * the start again on repeat-one, or the end when there is nothing after it.
+     */
+    private fun skipSponsorSegment() {
+        if (!AppSettings.sponsorBlockEnabled.value) return
+        val exoPlayer = player ?: return
+        val item = exoPlayer.currentMediaItem ?: return
+        val song = item.toSong()
+        if (!song.isVideo || song.localUri != null || !YOUTUBE_VIDEO_ID.matches(song.videoId)) return
+        // Known before the next video starts, so a segment at 0:00 is skipped
+        // on the first tick rather than after a lookup.
+        val nextIndex = exoPlayer.nextMediaItemIndex
+        if (nextIndex != C.INDEX_UNSET) {
+            val next = exoPlayer.getMediaItemAt(nextIndex).toSong()
+            if (next.isVideo && next.localUri == null && YOUTUBE_VIDEO_ID.matches(next.videoId)) {
+                SponsorBlock.prefetch(next.videoId)
+            }
+        }
+        if (!exoPlayer.isPlaying || crossfade?.isTransitioning() == true) {
+            SponsorBlock.prefetch(song.videoId)
+            return
+        }
+        val duration = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+        val position = exoPlayer.currentPosition
+        val segment = SponsorBlock.skipTarget(song.videoId, position, duration) ?: return
+        val now = SystemClock.elapsedRealtime()
+        val key = "${song.videoId}@${segment.endMs}"
+        val last = sponsorBlockSkip
+        if (last != null && last.first == key && now - last.second < SPONSOR_BLOCK_REPEAT_GUARD_MS) return
+        sponsorBlockSkip = key to now
+        TrackLog.d(
+            "UpChord",
+            "SponsorBlock: skipping ${segment.category} ${position}ms → ${segment.endMs}ms",
+            about = song.videoId,
+        )
+        val reachesEnd = duration > 0L && segment.endMs >= duration - SPONSOR_BLOCK_END_SLACK_MS
+        when {
+            !reachesEnd -> exoPlayer.seekTo(segment.endMs)
+            exoPlayer.repeatMode == Player.REPEAT_MODE_ONE -> exoPlayer.seekTo(0L)
+            exoPlayer.hasNextMediaItem() -> {
+                crossfade?.onSkipRequested()
+                exoPlayer.seekToNextMediaItem()
+            }
+            else -> exoPlayer.seekTo(duration)
+        }
+    }
+
     /**
      * Direct Source Stream's read-ahead, and the only one it has.
      *
@@ -10237,6 +10312,18 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
+
+        /** How often [skipSponsorSegment] checks the playhead against the segments. */
+        const val SPONSOR_BLOCK_STEP_MS = 500L
+
+        /** How long after a skip the same segment is left alone while the playhead catches up. */
+        const val SPONSOR_BLOCK_REPEAT_GUARD_MS = 2_000L
+
+        /** A segment ending this close to the end of the video counts as running to the end. */
+        const val SPONSOR_BLOCK_END_SLACK_MS = 1_500L
+
+        /** What a YouTube upload's id looks like, as opposed to a local or addon key. */
+        val YOUTUBE_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
 
         /**
          * How long the playhead has to run on its own after a seek before the

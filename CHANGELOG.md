@@ -5,6 +5,18 @@ each published APK.
 
 ## Unreleased
 
+### Added
+
+- **SponsorBlock for music videos** (Settings › Content Preferences, off by
+  default). A music video playing its own audio skips the spans the
+  SponsorBlock community marked as not music: intros, skits, outros, sponsor
+  reads. The lookup sends only the first four hex digits of the video id's
+  SHA-256, so the service never learns which video is playing. Songs, addon
+  copies and local files are never skipped, since segments are drawn on the
+  video's own timeline.
+
+## 2.0.6
+
 ### Changed
 
 - **Replay genres come from MusicBrainz.** The genre chart asked Last.fm,
