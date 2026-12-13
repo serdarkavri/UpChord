@@ -1282,6 +1282,12 @@
     <string name="wear_os_done">完了</string>
     <string name="signed_by">%1$s のサイン</string>
     <string name="song_info">曲の情報</string>
+    <string name="edit_song_info">曲の情報を編集</string>
+    <string name="edit_song_info_note">UpChord 内だけに保存されます。ファイル自体は変更されないため、他のアプリでは元のタグが表示されます。</string>
+    <string name="tag_title">タイトル</string>
+    <string name="tag_artist">アーティスト</string>
+    <string name="tag_album">アルバム</string>
+    <string name="reset_tag_edits">リセット</string>
     <string name="song_info_album">アルバム</string>
     <string name="song_info_release_date">リリース日</string>
     <string name="song_info_views">再生回数 / 視聴回数</string>

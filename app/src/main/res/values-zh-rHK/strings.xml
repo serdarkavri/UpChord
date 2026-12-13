@@ -1260,6 +1260,12 @@
     <string name="onboarding_skip_sign_in">略過登入</string>
     <string name="onboarding_back">返回</string>
     <string name="song_info">歌曲資訊</string>
+    <string name="edit_song_info">編輯歌曲資訊</string>
+    <string name="edit_song_info_note">僅儲存在 UpChord 中。檔案本身不會變更，其他應用程式仍會顯示檔案原本的標籤。</string>
+    <string name="tag_title">標題</string>
+    <string name="tag_artist">藝人</string>
+    <string name="tag_album">專輯</string>
+    <string name="reset_tag_edits">重設</string>
     <string name="song_info_album">專輯</string>
     <string name="song_info_release_date">發行日期</string>
     <string name="song_info_views">播放 / 觀看次數</string>

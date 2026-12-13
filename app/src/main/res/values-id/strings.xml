@@ -1281,6 +1281,12 @@
     <string name="wear_os_done">Selesai</string>
     <string name="signed_by">Ditandatangani oleh %1$s</string>
     <string name="song_info">Info lagu</string>
+    <string name="edit_song_info">Edit info lagu</string>
+    <string name="edit_song_info_note">Hanya disimpan di UpChord. File tidak diubah, jadi aplikasi lain tetap menampilkan tag aslinya.</string>
+    <string name="tag_title">Judul</string>
+    <string name="tag_artist">Artis</string>
+    <string name="tag_album">Album</string>
+    <string name="reset_tag_edits">Reset</string>
     <string name="song_info_album">Album</string>
     <string name="song_info_release_date">Tanggal rilis</string>
     <string name="song_info_views">Pemutaran / penayangan</string>

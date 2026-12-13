@@ -1287,6 +1287,12 @@
     <string name="wear_os_done">เสร็จสิ้น</string>
     <string name="signed_by">ลงนามโดย %1$s</string>
     <string name="song_info">ข้อมูลเพลง</string>
+    <string name="edit_song_info">แก้ไขข้อมูลเพลง</string>
+    <string name="edit_song_info_note">บันทึกใน UpChord เท่านั้น ไฟล์จะไม่ถูกแก้ไข แอปอื่นจึงยังแสดงแท็กเดิมของไฟล์</string>
+    <string name="tag_title">ชื่อเพลง</string>
+    <string name="tag_artist">ศิลปิน</string>
+    <string name="tag_album">อัลบั้ม</string>
+    <string name="reset_tag_edits">รีเซ็ต</string>
     <string name="song_info_album">อัลบั้ม</string>
     <string name="song_info_release_date">วันที่เผยแพร่</string>
     <string name="song_info_views">จำนวนการเล่น / การดู</string>

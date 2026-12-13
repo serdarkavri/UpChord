@@ -1114,6 +1114,16 @@ private fun UpChordApp(
             viewModel.reloadLocalDetail(com.serdarkavri.upchord.data.smb.SmbConfig.BROWSE_ID)
         }
     }
+    // An edit from a song's menu shows on the page it was made from — see
+    // [com.serdarkavri.upchord.data.LocalTagEdits]. Skips the first value,
+    // which is only the page opening.
+    val localTagEdits by com.serdarkavri.upchord.data.LocalTagEdits.edits.collectAsStateWithLifecycle()
+    var seenTagEdits by remember { mutableStateOf(localTagEdits) }
+    LaunchedEffect(localTagEdits) {
+        if (localTagEdits === seenTagEdits) return@LaunchedEffect
+        seenTagEdits = localTagEdits
+        topDetail?.browseId?.takeIf { it.startsWith("local:") }?.let(viewModel::reloadLocalDetail)
+    }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()

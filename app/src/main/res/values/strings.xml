@@ -1218,6 +1218,12 @@
     <string name="onboarding_skip_sign_in">Skip sign in</string>
     <string name="onboarding_back">Back</string>
     <string name="song_info">Song Info</string>
+    <string name="edit_song_info">Edit song info</string>
+    <string name="edit_song_info_note">Saved in UpChord only. The file itself is not changed, so other apps still show its own tags.</string>
+    <string name="tag_title">Title</string>
+    <string name="tag_artist">Artist</string>
+    <string name="tag_album">Album</string>
+    <string name="reset_tag_edits">Reset</string>
     <string name="song_info_album">Album</string>
     <string name="song_info_release_date">Release date</string>
     <string name="song_info_views">Plays / views</string>

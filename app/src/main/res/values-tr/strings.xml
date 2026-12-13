@@ -1199,6 +1199,12 @@
     <string name="spotify_use_spdc_token">sp_dc token\'ı kullan</string>
     <string name="spotify_track_unavailable">O şarkı YouTube Music’de bulunamadı</string>
     <string name="song_info">Şarkı Bilgisi</string>
+    <string name="edit_song_info">Şarkı bilgisini düzenle</string>
+    <string name="edit_song_info_note">Yalnızca UpChord\'da kaydedilir. Dosyanın kendisi değişmez; diğer uygulamalar dosyanın kendi etiketlerini göstermeye devam eder.</string>
+    <string name="tag_title">Başlık</string>
+    <string name="tag_artist">Sanatçı</string>
+    <string name="tag_album">Albüm</string>
+    <string name="reset_tag_edits">Sıfırla</string>
     <string name="song_info_album">Albüm</string>
     <string name="song_info_release_date">Yayın tarihi</string>
     <string name="song_info_views">Dinlenme / görüntülenme</string>
