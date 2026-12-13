@@ -374,6 +374,8 @@
     <string name="no_results">ไม่มีผลลัพธ์</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">รูปทรงโค้งมนขึ้น พื้นผิวโทนสี และสีที่คุณเลือก</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">ตัวเล่น แถบแท็บ ตัวเล่นขนาดเล็ก และสวิตช์ในสไตล์ Expressive ด้วย</string>
     <string name="background_color">สีพื้นหลัง</string>
     <string name="accent_color">สีเน้น</string>
     <string name="color_default">ค่าเริ่มต้น</string>

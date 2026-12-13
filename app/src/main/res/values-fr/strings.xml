@@ -354,6 +354,8 @@
     <string name="no_results">Aucun résultat</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Formes plus arrondies, surfaces tonales et couleurs de votre choix</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">Le lecteur, la barre d\'onglets, le mini-lecteur et les interrupteurs aussi en style Expressive</string>
     <string name="background_color">Couleur d\'arrière-plan</string>
     <string name="accent_color">Couleur d\'accent</string>
     <string name="color_default">Par défaut</string>

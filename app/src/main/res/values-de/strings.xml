@@ -353,6 +353,8 @@
     <string name="no_results">Keine Ergebnisse</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Rundere Formen, getönte Flächen und Farben deiner Wahl</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">Auch Player, Tab-Leiste, Mini-Player und Schalter im Expressive-Stil</string>
     <string name="background_color">Hintergrundfarbe</string>
     <string name="accent_color">Akzentfarbe</string>
     <string name="color_default">Standard</string>

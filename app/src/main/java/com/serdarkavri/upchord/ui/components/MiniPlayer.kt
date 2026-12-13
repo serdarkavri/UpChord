@@ -60,6 +60,7 @@ import com.serdarkavri.upchord.ui.components.thumbnailBorder
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
 import com.serdarkavri.upchord.playback.MusicOnlyPlayback
+import com.serdarkavri.upchord.ui.player.LocalExpressivePlus
 import com.serdarkavri.upchord.ui.player.PlayerDock
 import com.serdarkavri.upchord.ui.player.PlayerSkipGlyph
 import com.serdarkavri.upchord.ui.player.PlayerSkipMotion
@@ -375,6 +376,12 @@ fun MiniPlayer(
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
     // directly below it, so the two shapes are the same family.
     val shape = RoundedCornerShape(percent = 50)
+    // Expressive+: a solid card in the accent's container colour, as on its
+    // reference screens, with the text and glyphs in that container's ink.
+    val expressive = LocalExpressivePlus.current
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (expressive) scheme.onPrimaryContainer else scheme.onBackground
+    val subInk = if (expressive) scheme.onPrimaryContainer.copy(alpha = 0.72f) else scheme.onSurfaceVariant
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -392,7 +399,9 @@ fun MiniPlayer(
             )
             .clip(shape)
             .then(
-                if (reduceDynamicBlur) {
+                if (expressive) {
+                    Modifier.background(scheme.primaryContainer)
+                } else if (reduceDynamicBlur) {
                     Modifier.background(MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.optimizedHazeEffect(
@@ -401,7 +410,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .then(if (expressive) Modifier else Modifier.border(0.5.dp, Color.White.copy(alpha = 0.10f), shape))
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -452,20 +461,20 @@ fun MiniPlayer(
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ink,
+                    badgeColor = subInk,
                     fadeOverflow = true,
                 )
                 FadingLine(
                     text = song.artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subInk,
                 )
             }
             if (isLoading) {
                 Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = ink,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(SPINNER_SIZE),
                     )
@@ -486,7 +495,7 @@ fun MiniPlayer(
                         playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
                         pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = ink,
                         modifier = Modifier.size(GLYPH_SIZE),
                     )
                 }
@@ -502,7 +511,7 @@ fun MiniPlayer(
             ) {
                 MiniPlayerNextGlyph(
                     motion = nextMotion,
-                    tint = MaterialTheme.colorScheme.onBackground,
+                    tint = ink,
                 )
             }
         }

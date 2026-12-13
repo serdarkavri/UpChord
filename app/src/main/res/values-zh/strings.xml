@@ -348,6 +348,8 @@
     <string name="no_results">没有结果</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">更圆润的形状、色调表面和你选择的颜色</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">播放器、标签栏、迷你播放器和开关也采用 Expressive 风格</string>
     <string name="background_color">背景颜色</string>
     <string name="accent_color">强调色</string>
     <string name="color_default">默认</string>

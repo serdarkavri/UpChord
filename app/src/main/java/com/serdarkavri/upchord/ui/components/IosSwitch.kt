@@ -1,15 +1,20 @@
 package com.serdarkavri.upchord.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -33,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
+import com.serdarkavri.upchord.ui.player.LocalExpressivePlus
 
 /**
  * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
@@ -98,6 +104,20 @@ fun IosSwitch(
         settled = true
     }
 
+    if (LocalExpressivePlus.current) {
+        ExpressiveSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            interaction = interaction,
+            pressed = pressed,
+            position = position,
+            ltr = ltr,
+            modifier = modifier,
+        )
+        return
+    }
+
     Box(
         modifier = modifier
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
@@ -143,3 +163,93 @@ private val TrackHeight = 28.dp
 private val ThumbWidth = 40.dp
 private val ThumbHeight = 24.dp
 private val ThumbPadding = 2.dp
+
+/**
+ * Material 3's switch, for Expressive+: an accent track with a check on the
+ * thumb when on, an outlined track with a small thumb when off, and a thumb
+ * that swells under a finger. Same toggling, semantics and haptics as the
+ * iOS switch above, which hands its state in.
+ */
+@Composable
+private fun ExpressiveSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    enabled: Boolean,
+    interaction: MutableInteractionSource,
+    pressed: Boolean,
+    position: Float,
+    ltr: Boolean,
+    modifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val track by animateColorAsState(
+        targetValue = if (checked) scheme.primary else scheme.surfaceContainerHighest,
+        label = "expressiveSwitchTrack",
+    )
+    val thumb by animateColorAsState(
+        targetValue = if (checked) scheme.onPrimary else scheme.outline,
+        label = "expressiveSwitchThumb",
+    )
+    val outline by animateColorAsState(
+        targetValue = if (checked) Color.Transparent else scheme.outline,
+        label = "expressiveSwitchOutline",
+    )
+    val thumbSize by animateDpAsState(
+        targetValue = when {
+            pressed -> 28.dp
+            checked -> 24.dp
+            else -> 16.dp
+        },
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 800f),
+        label = "expressiveSwitchThumbSize",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier.minimumInteractiveComponentSize().toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Switch,
+                        onValueChange = onCheckedChange,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .size(ExpressiveTrackWidth, ExpressiveTrackHeight)
+            .clip(CircleShape)
+            .background(track)
+            .border(2.dp, outline, CircleShape),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .graphicsLayer {
+                    val height = ExpressiveTrackHeight.toPx()
+                    val travel = ExpressiveTrackWidth.toPx() - height
+                    // The thumb's centre runs from one end's half-height to the other's.
+                    val x = height / 2f + travel * position - thumbSize.toPx() / 2f
+                    translationX = if (ltr) x else -x
+                }
+                .size(thumbSize)
+                .background(thumb, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+private val ExpressiveTrackWidth = 52.dp
+private val ExpressiveTrackHeight = 32.dp

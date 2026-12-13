@@ -351,6 +351,8 @@
     <string name="no_results">Brak wyników</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Bardziej zaokrąglone kształty, tonalne powierzchnie i wybrane przez Ciebie kolory</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">Odtwarzacz, pasek kart, miniodtwarzacz i przełączniki też w stylu Expressive</string>
     <string name="background_color">Kolor tła</string>
     <string name="accent_color">Kolor akcentu</string>
     <string name="color_default">Domyślny</string>

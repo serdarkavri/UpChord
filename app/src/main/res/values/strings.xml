@@ -604,6 +604,8 @@
     <string name="no_results">No results</string>
     <string name="material_expressive">Material 3 Expressive</string>
     <string name="material_expressive_subtitle">Rounder shapes, tonal surfaces and colours you choose</string>
+    <string name="material_expressive_plus">Material 3 Expressive+</string>
+    <string name="material_expressive_plus_subtitle">The player, tab bar, mini player and switches in the Expressive style too</string>
     <string name="background_color">Background colour</string>
     <string name="accent_color">Accent colour</string>
     <string name="color_default">Default</string>

@@ -376,6 +376,7 @@ import com.serdarkavri.upchord.ui.replay.ReplayShareSheet
 import com.serdarkavri.upchord.ui.replay.ReplayStories
 import com.serdarkavri.upchord.ui.replay.ReplayStoryPage
 import com.serdarkavri.upchord.ui.replay.rememberReplayState
+import com.serdarkavri.upchord.ui.player.LocalExpressivePlus
 import com.serdarkavri.upchord.ui.theme.UpChordTheme
 import com.serdarkavri.upchord.ui.theme.expressiveStyleOf
 import com.serdarkavri.upchord.ui.theme.isEffectivelyDark
@@ -443,6 +444,9 @@ class MainActivity : AppCompatActivity() {
             val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
             val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
             val expressiveAccent by AppSettings.expressiveAccent.collectAsStateWithLifecycle()
+            val expressivePlusSetting by AppSettings.expressivePlus.collectAsStateWithLifecycle()
+            // Expressive+ is a layer on the Expressive look, never on its own.
+            val expressivePlus = materialExpressive && expressivePlusSetting
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -485,8 +489,11 @@ class MainActivity : AppCompatActivity() {
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    // Expressive+ draws solid tonal bars, so the glass bar and its
+                    // backdrop recording stand down under it.
+                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && !expressivePlus),
                     LocalAppBackdrop provides appBackdrop,
+                    LocalExpressivePlus provides expressivePlus,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
