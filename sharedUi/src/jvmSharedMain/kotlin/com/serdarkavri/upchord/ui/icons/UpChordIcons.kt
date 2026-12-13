@@ -216,6 +216,26 @@ object UpChordIcons {
         ).build()
     }
 
+    /**
+     * The Videos tab: a solid rounded screen with a play triangle cut out of
+     * it, so it reads as a video at the bar's size and sits at the same weight
+     * as the filled Explore, Library and Search glyphs beside it.
+     */
+    val TabVideos: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_tab_videos",
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).addPath(
+            pathData = addPathNodes(
+                "M6.5,4.5H17.5Q21.5,4.5 21.5,8.5V15.5Q21.5,19.5 17.5,19.5H6.5Q2.5,19.5 2.5,15.5V8.5Q2.5,4.5 6.5,4.5Z" +
+                    "M10,8.6V15.4L15.7,12Z",
+            ),
+            pathFillType = PathFillType.EvenOdd,
+            fill = stroke,
+        ).build()
+    }
+
     /** A filled glyph outline in the 512-unit em box — see [TabExplore]. */
     private fun fontGlyph(name: String, pathData: String): ImageVector =
         ImageVector.Builder(

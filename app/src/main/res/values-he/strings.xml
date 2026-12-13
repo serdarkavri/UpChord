@@ -352,6 +352,14 @@
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
     <string name="no_results">אין תוצאות</string>
+    <string name="videos">סרטונים</string>
+    <string name="search_videos_hint">חיפוש סרטונים</string>
+    <string name="videos_trending">פופולרי</string>
+    <string name="videos_music">מוזיקה</string>
+    <string name="videos_gaming">גיימינג</string>
+    <string name="videos_news">חדשות</string>
+    <string name="videos_sports">ספורט</string>
+    <string name="videos_podcasts">פודקאסטים</string>
     <string name="downloaded_playlist_empty">שום דבר מרשימת ההשמעה הזו לא נשאר במכשיר הזה</string>
     <string name="no_local_audio_found">לא נמצאו קבצי שמע במכשיר זה</string>
     <string name="no_internet_connection">אין חיבור אינטרנט</string>

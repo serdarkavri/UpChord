@@ -351,6 +351,14 @@
     <string name="history_sign_in_required">आपने क्या सुना है, यह देखने के लिए साइन इन करें</string>
     <string name="history_empty">अभी तक कुछ नहीं चलाया गया</string>
     <string name="no_results">कोई नतीजे नहीं मिले</string>
+    <string name="videos">वीडियो</string>
+    <string name="search_videos_hint">वीडियो खोजें</string>
+    <string name="videos_trending">ट्रेंडिंग</string>
+    <string name="videos_music">संगीत</string>
+    <string name="videos_gaming">गेमिंग</string>
+    <string name="videos_news">समाचार</string>
+    <string name="videos_sports">खेल</string>
+    <string name="videos_podcasts">पॉडकास्ट</string>
     <string name="downloaded_playlist_empty">इस प्लेलिस्ट का कुछ भी इस डिवाइस पर मौजूद नहीं है</string>
     <string name="no_local_audio_found">इस डिवाइस पर कोई ऑडियो फ़ाइल नहीं मिली</string>
     <string name="no_internet_connection">इंटरनेट कनेक्शन नहीं है</string>

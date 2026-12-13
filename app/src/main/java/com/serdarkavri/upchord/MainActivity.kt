@@ -182,6 +182,8 @@ import com.serdarkavri.upchord.ui.screens.DiscordDialogHost
 import com.serdarkavri.upchord.ui.screens.DiscordScreen
 import com.serdarkavri.upchord.ui.screens.EqualizerScreen
 import com.serdarkavri.upchord.ui.screens.HistoryScreen
+import com.serdarkavri.upchord.ui.screens.VideosScreen
+import com.serdarkavri.upchord.ui.screens.VideosState
 import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
 import com.serdarkavri.upchord.ui.screens.libraryDeviceItems
 import com.serdarkavri.upchord.ui.screens.SPOTIFY_BROWSE_ID
@@ -1229,12 +1231,14 @@ private fun UpChordApp(
     val libraryShowAllGridState = rememberLazyGridState()
     val moodsGridState = rememberLazyGridState()
     val searchListState = rememberLazyListState()
+    val videosListState = rememberLazyListState()
     val mixesListState = rememberLazyListState()
     val currentListState = when (selectedTab) {
         TAB_HOME -> homeListState
         TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
         TAB_RADIO -> mixesListState
         TAB_LIBRARY -> libraryListState
+        TAB_VIDEOS -> videosListState
         else -> searchListState
     }
 
@@ -1353,22 +1357,26 @@ private fun UpChordApp(
     val libraryLabel = stringResource(R.string.library)
     val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
+    val videosLabel = stringResource(R.string.videos)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, videosLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, UpChordIcons.Home),
             BottomTab(exploreLabel, UpChordIcons.TabExplore),
             BottomTab(radioLabel, UpChordIcons.TabRadio),
             BottomTab(libraryLabel, UpChordIcons.TabLibrary),
+            BottomTab(videosLabel, UpChordIcons.TabVideos),
             BottomTab(searchLabel, UpChordIcons.TabSearch),
         )
     }
 
     val scope = rememberCoroutineScope()
+    // The Videos tab's list lives here so that leaving the tab keeps it.
+    val videosState = remember { VideosState(scope) }
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
     // A clash suspends the batch on WebDavUploads.conflict until the dialog
@@ -2813,7 +2821,8 @@ private fun UpChordApp(
                     }
                     PlaybackSourceType.SEARCH -> {
                         viewModel.closeMoodGenre()
-                        selectedTab = TAB_SEARCH
+                        // The Videos tab is a search of its own, and says so by id.
+                        selectedTab = if (sourceId == VIDEOS_SOURCE_ID) TAB_VIDEOS else TAB_SEARCH
                     }
                     PlaybackSourceType.HISTORY -> {
                         navigator.push(AppRoute.History)
@@ -3550,6 +3559,20 @@ private fun UpChordApp(
                                 pullState = explorePull,
                                 contentPadding = listPadding,
                             )
+                            TAB_VIDEOS -> VideosScreen(
+                                state = videosState,
+                                listState = videosListState,
+                                currentSong = player.song,
+                                isPlaying = player.isPlaying,
+                                // The rest of the list follows the one tapped, so
+                                // the tab plays as a feed.
+                                onSongClick = { songs, index ->
+                                    playFrom(songs, index, QueueSource(videosLabel, PlaybackSourceType.SEARCH, VIDEOS_SOURCE_ID))
+                                },
+                                onSongLongPress = openSongMenu,
+                                onSongSwipe = onSongSwipe,
+                                contentPadding = listPadding,
+                            )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
@@ -3924,7 +3947,7 @@ private fun UpChordApp(
                             detail != null && detailActiveShelf != null -> true
                             detail != null -> detailScrolled
                             selectedMoodGenre != null -> true
-                            else -> scrolled || selectedTab == TAB_SEARCH
+                            else -> scrolled || selectedTab == TAB_SEARCH || selectedTab == TAB_VIDEOS
                         }
                     },
                     refreshing = currentFeed != null && currentFeed in refreshing,
@@ -3936,8 +3959,20 @@ private fun UpChordApp(
                         else -> null
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
+                    // Only on the Videos tab itself, not on anything pushed over it:
+                    // a field of its own, since what it searches is not Search's.
                     accessory = if (
+                        selectedTab == TAB_VIDEOS && route == null && detail == null && selectedMoodGenre == null
+                    ) {
+                        {
+                            SearchField(
+                                query = videosState.field,
+                                onQueryChange = { videosState.field = it },
+                                onSubmit = { videosState.open(videosState.field) },
+                                placeholder = stringResource(R.string.search_videos_hint),
+                            )
+                        }
+                    } else if (
                         selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
                     ) {
                         {
@@ -6428,7 +6463,12 @@ private const val TAB_HOME = 0
 private const val TAB_EXPLORE = 1
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
-private const val TAB_SEARCH = 4
+private const val TAB_VIDEOS = 4
+// Search stays last: the bar draws its final tab apart from the others.
+private const val TAB_SEARCH = 5
+
+/** The queue source id of a list played from the Videos tab. */
+private const val VIDEOS_SOURCE_ID = "videos"
 
 /**
  * Smoothly scroll a LazyList back to the top with eased deceleration.

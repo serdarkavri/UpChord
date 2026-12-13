@@ -361,6 +361,14 @@
     <string name="history_sign_in_required">Войдите, чтобы увидеть, что вы слушали</string>
     <string name="history_empty">Пока ничего не воспроизводилось</string>
     <string name="no_results">Нет результатов</string>
+    <string name="videos">Видео</string>
+    <string name="search_videos_hint">Поиск видео</string>
+    <string name="videos_trending">В тренде</string>
+    <string name="videos_music">Музыка</string>
+    <string name="videos_gaming">Игры</string>
+    <string name="videos_news">Новости</string>
+    <string name="videos_sports">Спорт</string>
+    <string name="videos_podcasts">Подкасты</string>
     <string name="downloaded_playlist_empty">На этом устройстве не осталось ничего из этого плейлиста</string>
     <string name="no_local_audio_found">На этом устройстве не найдено аудиофайлов</string>
     <string name="no_internet_connection">Нет подключения к интернету</string>
