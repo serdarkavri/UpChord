@@ -28,6 +28,7 @@
     <string name="explore">Explore</string>
     <string name="listen_now">Listen Now</string>
     <string name="downloads">Downloads</string>
+    <string name="shortcut_continue_playing">Continue playing</string>
     <string name="downloaded_songs">Downloaded songs</string>
     <string name="local_music">Local Music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>

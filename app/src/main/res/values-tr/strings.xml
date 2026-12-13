@@ -28,6 +28,7 @@
     <string name="explore">Keşfet</string>
     <string name="listen_now">Şimdi Dinle</string>
     <string name="downloads">İndirmeler</string>
+    <string name="shortcut_continue_playing">Çalmaya devam et</string>
     <string name="downloaded_songs">İndirilen şarkılar</string>
     <string name="local_music">Yerel Müzik</string>
     <string name="audio_files_on_device">Cihazdaki ses dosyaları</string>

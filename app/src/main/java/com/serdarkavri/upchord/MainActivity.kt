@@ -426,6 +426,7 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        AppShortcuts.publish(this)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -1983,6 +1984,23 @@ private fun UpChordApp(
                     QueueSource(openedFileLabel, PlaybackSourceType.SHARED_LINK, song.localUri),
                 )
                 showNowPlaying = true
+            }
+            // A launcher shortcut: the place itself, from the top, with the
+            // player out of the way.
+            is LinkRequest.Open -> {
+                dismissPlayer()
+                navigator.clear()
+                when (request.place) {
+                    LinkRequest.Place.SEARCH -> selectedTab = TAB_SEARCH
+                    LinkRequest.Place.LIBRARY -> selectedTab = TAB_LIBRARY
+                    LinkRequest.Place.DOWNLOADS -> {
+                        selectedTab = TAB_LIBRARY
+                        viewModel.openDetail(
+                            browseId = "local:downloads",
+                            title = context.getString(R.string.downloads),
+                        )
+                    }
+                }
             }
         }
         MusicLink.handled()

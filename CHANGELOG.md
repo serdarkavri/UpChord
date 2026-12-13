@@ -14,6 +14,8 @@ each published APK.
   SHA-256, so the service never learns which video is playing. Songs, addon
   copies and local files are never skipped, since segments are drawn on the
   video's own timeline.
+- **Launcher shortcuts.** Long-pressing the app icon offers Continue playing,
+  Search, Library and Downloads.
 
 ## 2.0.6
 
