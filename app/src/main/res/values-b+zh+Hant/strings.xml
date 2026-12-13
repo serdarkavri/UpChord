@@ -993,6 +993,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">音樂影片會略過 SponsorBlock 社群標記為非音樂的片段，例如片頭、短劇和片尾</string>
+    <string name="dont_recommend_song">不再推薦這首歌</string>
+    <string name="recommend_song_again">重新推薦這首歌</string>
+    <string name="dont_recommend_artist">不再推薦這位藝人</string>
+    <string name="recommend_artist_again">重新推薦這位藝人</string>
+    <string name="hidden_from_recommendations">已從推薦中隱藏</string>
+    <string name="hidden_from_recommendations_none">沒有隱藏的項目。可從歌曲或藝人的選單隱藏；你自己選擇時仍會播放。</string>
+    <string name="hidden_from_recommendations_count">已隱藏 %1$d 項</string>
+    <string name="hidden_kind_artist">藝人</string>
+    <string name="unhide">取消隱藏</string>
     <string name="smart_version_alignment">智慧音訊對齊</string>
     <string name="smart_version_alignment_subtitle">分析音訊波形，精確匹配對應的播放時刻</string>
 
