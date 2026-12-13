@@ -7,6 +7,14 @@ each published APK.
 
 ### Fixed
 
+- **Videos from the Videos tab start sooner.** They went through everything a
+  song does before playing: offered by title to every source ranked above
+  YouTube and raced against them, and, with "Prefer music-only version" on,
+  held for up to 15 s while YouTube Music was searched for a song an ordinary
+  video does not have. They now play straight from YouTube. The picture is
+  also looked up the moment a video is tapped, alongside its audio, instead of
+  only after the audio has started. With "Prefer music-only version" on, these
+  videos now show their picture too.
 - **Convert to video no longer sits for up to a minute.** Switching a song to
   its music video, when YouTube does not pair the two officially, measures how
   the two recordings line up. That wait was allowed 20 s to fetch and 30 s to

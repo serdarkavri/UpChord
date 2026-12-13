@@ -43,9 +43,11 @@ import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.playback.toSong
 import com.serdarkavri.upchord.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,6 +120,9 @@ object MusicVideoEngine {
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
+
+    /** Pictures asked for by [prefetch] and not yet taken by [load], with the height asked at. */
+    private val prefetching = HashMap<String, Pair<Int, Deferred<InnerTubeXResolver.VideoStream?>>>()
 
     /**
      * Tracks with no picture to show, so a track change back to one doesn't ask
@@ -325,7 +330,35 @@ object MusicVideoEngine {
     private fun wanted(): Song? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
         return song.takeIf {
-            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
+            it.isVideo && it.videoId !in noPicture &&
+                MusicOnlyPlayback.showsPicture(it)
+        }
+    }
+
+    /**
+     * Starts resolving [videoId]'s picture now, before its track is current.
+     *
+     * [load] otherwise asks only once the audio has become the current item and
+     * a surface wants a picture, so a video tapped in a list waited for its
+     * audio to be resolved and then for its picture, one after the other. The
+     * answer lands in [streams], or is waited on by a [load] that starts before
+     * it has. A failure here is not remembered: [load] asks again in its own
+     * way. Main thread.
+     */
+    fun prefetch(videoId: String) {
+        if (videoId in noPicture) return
+        val cap = capFor(videoId)
+        if (cachedStream(videoId, cap) != null || prefetching[videoId]?.first == cap) return
+        prefetching.values.removeAll { it.second.isCompleted }
+        prefetching[videoId] = cap to scope.async {
+            try {
+                resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.d(TAG, "video: early picture lookup failed: ${e.message}", about = videoId)
+                null
+            }
         }
     }
 
@@ -405,6 +438,7 @@ object MusicVideoEngine {
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
+                    ?: prefetching.remove(videoId)?.takeIf { it.first == cap }?.second?.await()
                     ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e

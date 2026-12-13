@@ -37,6 +37,7 @@ import com.serdarkavri.upchord.data.sources.SourceKind
 import com.serdarkavri.upchord.data.sources.SourceRegistry
 import com.serdarkavri.upchord.data.sources.SourceResolver
 import com.serdarkavri.upchord.data.sources.TrackMatcher
+import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import com.serdarkavri.upchord.download.Downloads
 import com.serdarkavri.upchord.ui.rememberIsForeground
 import kotlinx.coroutines.Dispatchers
@@ -807,6 +808,12 @@ fun Song.toMediaItem(): MediaItem {
         // Auto. Everything downstream reads the item's URI and nothing reads
         // the preference, so this is the only place it has to be said.
         OriginalVersion.isPinned(videoId) -> directYouTubeUri()
+        // A video from the Videos tab is only ever YouTube's. Without this it
+        // went through everything a song does before it could start: offered
+        // by title to every source ranked above YouTube, raced against them,
+        // and, with "Prefer music-only version" on, held while YouTube Music
+        // was searched for a song that an ordinary video does not have.
+        YoutubeVideos.isFromVideosTab(this) -> directYouTubeUri()
         // The same three fields, for the same reason, on the YouTube path: a
         // source ranked above YouTube gets offered this track before YouTube
         // resolves it — see [SourceResolver.substituteForYouTube] — and that
