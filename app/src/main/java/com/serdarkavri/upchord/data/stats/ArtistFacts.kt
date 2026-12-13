@@ -21,11 +21,14 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Request
 import java.io.File
+import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -54,23 +57,27 @@ import java.util.concurrent.TimeUnit
  *
  * The picture and the page come from a YouTube Music artist search, which this
  * app is already talking to constantly and which is therefore not worth a
- * setting. The genre comes from Last.fm's `artist.getTopTags`, which is a
+ * setting. The genre comes from a MusicBrainz artist search, which is a
  * different service and *is* a setting ([AppSettings.replayGenres]): it sends an
  * artist's name and nothing else — no track, no time, no id, no indication that
  * anything was played — and turned off, the genre chart simply isn't drawn while
- * every other chart is unaffected.
+ * every other chart is unaffected. MusicBrainz needs no API key, so the chart
+ * works in every build; it asks for no more than one request a second per
+ * client and a User-Agent it can trace back to the app, and the worker's
+ * [REQUEST_SPACING_MS] keeps under the first.
  *
  * Both are asked once per artist and kept on this device for good, so the cost
  * is a couple of requests the first time somebody new turns up.
  *
  * ## Why the tags are filtered rather than used
  *
- * Last.fm tags are folksonomy, not taxonomy: alongside "shoegaze" sit "seen
- * live", "favourites", "albums i own" and several thousand more that describe
- * the tagger rather than the music. Taking the top tag verbatim produces a chart
- * whose leading genre is "awesome". So a tag only counts if it matches
- * [VOCABULARY] — a fixed list of things that are actually genres — and an artist
- * with no matching tag contributes nothing rather than a wrong answer.
+ * MusicBrainz tags are folksonomy, not taxonomy: alongside "pop" and "r&b" an
+ * artist carries "american", "2000s", "grammy winner" and "best female
+ * rapper", which describe the tagger or the career rather than the music.
+ * Taking the top tag verbatim produces a chart whose leading genre is
+ * "british". So a tag only counts if it matches [VOCABULARY] — a fixed list of
+ * things that are actually genres — and an artist with no matching tag
+ * contributes nothing rather than a wrong answer.
  */
 object ArtistFacts {
 
@@ -121,9 +128,9 @@ object ArtistFacts {
 
     private val ready: Boolean get() = this::file.isInitialized
 
-    /** Whether a genre chart can be drawn at all on this build and these settings. */
+    /** Whether a genre chart can be drawn at all with these settings. */
     val genresAvailable: Boolean
-        get() = AppSettings.replayGenres.value && BuildConfig.LASTFM_API_KEY.isNotBlank()
+        get() = AppSettings.replayGenres.value
 
     // ── Reading ─────────────────────────────────────────────────────────────
     //
@@ -229,31 +236,69 @@ object ArtistFacts {
     }
 
     private fun fetchGenres(name: String) {
-        val url = "https://ws.audioscrobbler.com/2.0/?method=artist.gettoptags" +
-            "&artist=${Uri.encode(name)}" +
-            "&api_key=${Uri.encode(BuildConfig.LASTFM_API_KEY)}" +
-            "&autocorrect=1&format=json"
+        // A phrase query: inside the quotes only a quote and a backslash are special.
+        val phrase = name.replace("\\", "\\\\").replace("\"", "\\\"")
+        val url = "https://musicbrainz.org/ws/2/artist/" +
+            "?query=${Uri.encode("artist:\"$phrase\"")}" +
+            "&limit=$MUSICBRAINZ_RESULTS&fmt=json"
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        // A refusal (MusicBrainz answers 503 when it is busy or the client is
+        // too fast) is not recorded, so the next session asks again rather than
+        // waiting out [RETRY_DAYS] for an artist it never heard about.
         val body = Http.client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return
             response.body?.string()
         } ?: return
 
-        val tags = runCatching {
-            Json.parseToJsonElement(body).jsonObject["toptags"]
-                ?.jsonObject?.get("tag")?.jsonArray
-                ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.content }
-        }.getOrNull().orEmpty()
-
-        val genres = tags.asSequence()
-            .mapNotNull { canonical(it) }
-            .distinct()
-            .take(MAX_GENRES_PER_ARTIST)
-            .toList()
-
+        val genres = genresFromMusicBrainz(body, name)
         val entry = known[key(name)] ?: StoredArtist(key = key(name))
         known[key(name)] = entry.copy(genres = genres, genresAt = System.currentTimeMillis())
         dirty = true
+    }
+
+    /**
+     * The genres a MusicBrainz artist search answer gives [name], best first.
+     *
+     * The search returns near misses as well as the artist: asking for
+     * "Radiohead" also brings back "DJ Radiohead". So only a result whose name,
+     * or one of whose aliases, is [name] once case and accents are set aside
+     * counts — "Beyonce" finds "Beyoncé" — and when none is, the artist gets no
+     * genre rather than a namesake's.
+     *
+     * Tags arrive in no particular order, each with its votes. They are taken
+     * most voted first, a tag voted down to zero or below is ignored, and only
+     * tags in [VOCABULARY] survive, through [canonical].
+     */
+    internal fun genresFromMusicBrainz(body: String, name: String): List<String> = runCatching {
+        val wanted = comparable(name)
+        val artist = Json.parseToJsonElement(body).jsonObject["artists"]?.jsonArray.orEmpty()
+            .map { it.jsonObject }
+            .firstOrNull { candidate ->
+                val names = listOfNotNull(candidate["name"]?.jsonPrimitive?.contentOrNull) +
+                    candidate["aliases"]?.jsonArray.orEmpty()
+                        .mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+                names.any { comparable(it) == wanted }
+            } ?: return@runCatching emptyList()
+        artist["tags"]?.jsonArray.orEmpty()
+            .mapNotNull { element ->
+                val tag = element.jsonObject
+                val votes = tag["count"]?.jsonPrimitive?.intOrNull ?: 0
+                tag["name"]?.jsonPrimitive?.contentOrNull?.takeIf { votes > 0 }?.let { it to votes }
+            }
+            .sortedByDescending { it.second }
+            .asSequence()
+            .mapNotNull { canonical(it.first) }
+            .distinct()
+            .take(MAX_GENRES_PER_ARTIST)
+            .toList()
+    }.getOrDefault(emptyList())
+
+    /** A name with case and accents set aside, for telling an artist from a namesake. */
+    private fun comparable(name: String): String {
+        val folded = Normalizer.normalize(name.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        // Punctuation goes too ("AC/DC" and "ACDC"), unless it is all there is.
+        return folded.filter(Char::isLetterOrDigit).ifEmpty { folded }
     }
 
     /**
@@ -319,7 +364,10 @@ object ArtistFacts {
 
     private const val TAG = "UpChordArtists"
     private const val FILE_NAME = "artist_facts.json"
-    private const val USER_AGENT = "UpChord/${BuildConfig.VERSION_NAME}"
+    /** MusicBrainz asks for the app's name, version and a way to reach its maintainers. */
+    private const val USER_AGENT = "UpChord/${BuildConfig.VERSION_NAME} ( https://github.com/serdarkavri/UpChord )"
+    /** Search results to look through for the artist itself, past namesakes ranked above it. */
+    private const val MUSICBRAINZ_RESULTS = 5
     private const val MAX_NAME_LENGTH = 120
     private const val MAX_GENRES_PER_ARTIST = 2
     private const val MAX_ARTISTS = 4_000

@@ -56,6 +56,12 @@ fun AccountAndScrobblingScreen(
     val lastfmScrobbleEnabled by AppSettings.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
     val lastfmNowPlayingEnabled by AppSettings.lastfmNowPlaying.collectAsStateWithLifecycle()
     val lastfmPrimaryArtistOnly by AppSettings.lastfmPrimaryArtistOnly.collectAsStateWithLifecycle()
+    val lastfmApiKey by AppSettings.lastfmApiKey.collectAsStateWithLifecycle()
+    // Last.fm signs every call with the build's API key. A build made without
+    // the LASTFM_* secrets cannot sign anyone in, so the row is only offered
+    // when there is a key, or when an account is already signed in and needs a
+    // way to sign out. ListenBrainz needs no key and is always offered.
+    val lastfmOffered = lastfmApiKey.isNotBlank() || lastfmSessionKey.isNotBlank()
     val scrobbleMinDuration by AppSettings.scrobbleMinDuration.collectAsStateWithLifecycle()
     val scrobbleDelayPercent by AppSettings.scrobbleDelayPercent.collectAsStateWithLifecycle()
     val scrobbleDelaySeconds by AppSettings.scrobbleDelaySeconds.collectAsStateWithLifecycle()
@@ -200,79 +206,81 @@ fun AccountAndScrobblingScreen(
                         onClick = { AppSettings.setListenBrainzPrimaryArtistOnly(!listenBrainzPrimaryArtistOnly) },
                     )
                 }
-                RowDivider()
-                SettingsRow(
-                    icon = SfIcons.History,
-                    title = "Last.fm",
-                    subtitle = if (lastfmSessionKey.isNotBlank()) {
-                        stringResource(R.string.signed_in_as, lastfmUsername)
-                    } else {
-                        stringResource(R.string.tap_to_sign_in)
-                    },
-                    trailing = {
-                        IosSwitch(
-                            checked = lastfmEnabled,
-                            onCheckedChange = { checked ->
-                                if (checked && lastfmSessionKey.isBlank()) {
-                                    onOpenLastfmLogin()
-                                } else {
-                                    AppSettings.setLastfmEnabled(checked)
-                                }
-                            },
-                        )
-                    },
-                    onClick = {
-                        if (lastfmSessionKey.isNotBlank()) {
-                            AppSettings.setLastfmSessionKey("")
-                            AppSettings.setLastfmUsername("")
-                            AppSettings.setLastfmEnabled(false)
-                            AppSettings.setLastfmScrobbleEnabled(false)
-                            AppSettings.setLastfmNowPlaying(false)
+                if (lastfmOffered) {
+                    RowDivider()
+                    SettingsRow(
+                        icon = SfIcons.History,
+                        title = "Last.fm",
+                        subtitle = if (lastfmSessionKey.isNotBlank()) {
+                            stringResource(R.string.signed_in_as, lastfmUsername)
                         } else {
-                            onOpenLastfmLogin()
-                        }
-                    },
-                )
-                if (lastfmEnabled && lastfmSessionKey.isNotBlank()) {
-                    RowDivider()
-                    SettingsRow(
-                        icon = SfIcons.GraphicEq,
-                        title = stringResource(R.string.scrobble_tracks),
-                        subtitle = stringResource(R.string.scrobble_tracks_subtitle),
+                            stringResource(R.string.tap_to_sign_in)
+                        },
                         trailing = {
                             IosSwitch(
-                                checked = lastfmScrobbleEnabled,
-                                onCheckedChange = AppSettings::setLastfmScrobbleEnabled,
+                                checked = lastfmEnabled,
+                                onCheckedChange = { checked ->
+                                    if (checked && lastfmSessionKey.isBlank()) {
+                                        onOpenLastfmLogin()
+                                    } else {
+                                        AppSettings.setLastfmEnabled(checked)
+                                    }
+                                },
                             )
                         },
-                        onClick = { AppSettings.setLastfmScrobbleEnabled(!lastfmScrobbleEnabled) },
-                    )
-                    RowDivider()
-                    SettingsRow(
-                        icon = SfIcons.GraphicEq,
-                        title = stringResource(R.string.scrobble_primary_artist_only),
-                        subtitle = stringResource(R.string.scrobble_primary_artist_only_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = lastfmPrimaryArtistOnly,
-                                onCheckedChange = AppSettings::setLastfmPrimaryArtistOnly,
-                            )
+                        onClick = {
+                            if (lastfmSessionKey.isNotBlank()) {
+                                AppSettings.setLastfmSessionKey("")
+                                AppSettings.setLastfmUsername("")
+                                AppSettings.setLastfmEnabled(false)
+                                AppSettings.setLastfmScrobbleEnabled(false)
+                                AppSettings.setLastfmNowPlaying(false)
+                            } else {
+                                onOpenLastfmLogin()
+                            }
                         },
-                        onClick = { AppSettings.setLastfmPrimaryArtistOnly(!lastfmPrimaryArtistOnly) },
                     )
-                    RowDivider()
-                    SettingsRow(
-                        icon = SfIcons.GraphicEq,
-                        title = stringResource(R.string.now_playing),
-                        subtitle = stringResource(R.string.lastfm_now_playing_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = lastfmNowPlayingEnabled,
-                                onCheckedChange = AppSettings::setLastfmNowPlaying,
-                            )
-                        },
-                        onClick = { AppSettings.setLastfmNowPlaying(!lastfmNowPlayingEnabled) },
-                    )
+                    if (lastfmEnabled && lastfmSessionKey.isNotBlank()) {
+                        RowDivider()
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = stringResource(R.string.scrobble_tracks),
+                            subtitle = stringResource(R.string.scrobble_tracks_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = lastfmScrobbleEnabled,
+                                    onCheckedChange = AppSettings::setLastfmScrobbleEnabled,
+                                )
+                            },
+                            onClick = { AppSettings.setLastfmScrobbleEnabled(!lastfmScrobbleEnabled) },
+                        )
+                        RowDivider()
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = stringResource(R.string.scrobble_primary_artist_only),
+                            subtitle = stringResource(R.string.scrobble_primary_artist_only_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = lastfmPrimaryArtistOnly,
+                                    onCheckedChange = AppSettings::setLastfmPrimaryArtistOnly,
+                                )
+                            },
+                            onClick = { AppSettings.setLastfmPrimaryArtistOnly(!lastfmPrimaryArtistOnly) },
+                        )
+                        RowDivider()
+                        SettingsRow(
+                            icon = SfIcons.GraphicEq,
+                            title = stringResource(R.string.now_playing),
+                            subtitle = stringResource(R.string.lastfm_now_playing_subtitle),
+                            trailing = {
+                                IosSwitch(
+                                    checked = lastfmNowPlayingEnabled,
+                                    onCheckedChange = AppSettings::setLastfmNowPlaying,
+                                )
+                            },
+                            onClick = { AppSettings.setLastfmNowPlaying(!lastfmNowPlayingEnabled) },
+                        )
+                    }
                 }
             }
 
