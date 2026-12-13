@@ -197,10 +197,14 @@ These facts were established before the web port and remain reference points:
 - Work is pushed to `serdarkavri/UpChord` and verified by GitHub Actions; the
   maintainer works without a local Android SDK. Release APKs come only from
   `release-apk.yml` on push to `main`. See `AGENTS.md` for the procedure.
-- The repository is a fork of `kushagrasinghx/BitChord`. Some runtime and CI
-  endpoints still point at upstream: Automix models download from upstream
-  `BitChord` releases (`AutomixModels.kt`) and `FUNDING.yml` names the
-  upstream author. Changing either needs a replacement first.
+- The repository is a fork of `kushagrasinghx/BitChord`. `FUNDING.yml` still
+  names the upstream author.
+- Automix models download from this repository's `automix-models-v1` release
+  (`AutomixModels.kt`), not from upstream. That release is a pre-release never
+  marked latest, because the update checker reads `releases/latest`.
+  Publishing any release fires `desktop.yml`'s `release` trigger; cancel that
+  run for a models release. New weights need a new tag and new sizes and
+  hashes in `AutomixModels.kt`.
 - As of this date the repository holds only the four release-signing secrets.
   `LASTFM_*`, `ADDON_AUTH_SERVER`, `BITCHORD_ADDON_AUTH_URL` and
   `DEBUG_KEYSTORE_BASE64` are unset, so CI release APKs ship without Last.fm

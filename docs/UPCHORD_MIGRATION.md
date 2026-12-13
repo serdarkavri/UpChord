@@ -54,10 +54,11 @@ the app's classes until that pass.
   `bitchord_offline_playlists` hold existing users' data. Renaming a preference
   file is indistinguishable from deleting it.
 - **Hostnames and deployment.** `bitchord.in`, `bitchord-8bw.pages.dev` and the
-  `BITCHORD_SITE_ORIGINS` build variable are live infrastructure. They can move later, with redirects and a deploy.
-- **Automix model URL.** The ONNX models are published on the upstream
-  repository's releases. The download URL still points there until the models
-  are mirrored.
+  `BITCHORD_SITE_ORIGINS` build variable are live infrastructure. They can move
+  later, with redirects and a deploy.
+- **Automix model URL.** It pointed at the upstream repository's releases
+  until 2026-12-13. The app now downloads the ONNX models from this
+  repository's `automix-models-v1` release.
 
 ## Signing
 
