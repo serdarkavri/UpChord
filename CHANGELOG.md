@@ -14,6 +14,11 @@ each published APK.
   SHA-256, so the service never learns which video is playing. Songs, addon
   copies and local files are never skipped, since segments are drawn on the
   video's own timeline.
+- **Crash reports** (Settings › Miscellaneous). A crash writes a report to the
+  app's private storage: build, device, stack trace and the last 200 lines of
+  the track log, with tokens and signed URLs redacted. Nothing is sent; tapping
+  the row shares the newest report through the share sheet. The newest five
+  are kept, and they are left out of backups.
 
 ## 2.0.6
 

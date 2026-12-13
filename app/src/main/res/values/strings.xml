@@ -426,6 +426,9 @@
     <string name="hide_volume_bar_subtitle">Removes the volume slider from the main player</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
+    <string name="crash_reports">Crash reports</string>
+    <string name="crash_reports_none">No crashes recorded. Reports stay on this device until you share one.</string>
+    <string name="crash_reports_latest">Last crash %1$s. Tap to share the report.</string>
     <string name="hide_song_status">Hide Song Status</string>
     <string name="show_queue_history">Show queue history</string>
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>

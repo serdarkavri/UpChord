@@ -261,6 +261,9 @@
     <string name="hide_volume_bar_subtitle">Ses kaydırıcısını ana oynatıcıdan kaldırır</string>
     <string name="hide_status_bar_in_player">Oynatıcıda durum çubuğunu gizle</string>
     <string name="hide_status_bar_in_player_subtitle">Ana oynatıcı açıkken saat, pil ve bildirim simgelerini gizler</string>
+    <string name="crash_reports">Çökme raporları</string>
+    <string name="crash_reports_none">Kayıtlı çökme yok. Raporlar siz paylaşana kadar bu cihazda kalır.</string>
+    <string name="crash_reports_latest">Son çökme %1$s. Raporu paylaşmak için dokunun.</string>
     <string name="hide_song_status">Şarkı durumunu gizle</string>
     <string name="hide_song_status_subtitle">Ana oynatıcıdaki “Şuradan çalınıyor” veya “Çalan” yazısını gizler</string>
     <string name="off">Kapalı</string>
