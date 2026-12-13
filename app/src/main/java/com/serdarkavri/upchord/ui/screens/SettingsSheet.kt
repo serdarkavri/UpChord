@@ -157,6 +157,8 @@ import com.serdarkavri.upchord.data.model.Account
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
 import com.serdarkavri.upchord.data.scrobbling.LastFM
+import com.serdarkavri.upchord.data.blocklist.Blocklist
+import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
 import com.serdarkavri.upchord.data.settings.BitPerfectMode
@@ -348,6 +350,8 @@ fun SettingsScreen(
     var importStatus by remember { mutableStateOf<String?>(null) }
     var confirmImport by remember { mutableStateOf(false) }
     var confirmClearSongCache by remember { mutableStateOf(false) }
+    var showingHidden by remember { mutableStateOf(false) }
+    val hiddenFromRecommendations by Blocklist.rules.collectAsStateWithLifecycle()
     var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
@@ -1027,6 +1031,20 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setSponsorBlockEnabled(!sponsorBlockEnabled) },
+                )
+            }
+            val hiddenTitle = stringResource(R.string.hidden_from_recommendations)
+            row(hiddenTitle, "hide", "block", "artist", "recommend", "autoplay", "radio") {
+                val count = hiddenFromRecommendations.songs.size + hiddenFromRecommendations.artists.size
+                SettingsRow(
+                    icon = SfIcons.VisibilityOff,
+                    title = hiddenTitle,
+                    subtitle = if (count == 0) {
+                        stringResource(R.string.hidden_from_recommendations_none)
+                    } else {
+                        stringResource(R.string.hidden_from_recommendations_count, count)
+                    },
+                    onClick = if (count == 0) null else ({ showingHidden = true }),
                 )
             }
             val hideRecentsTitle = stringResource(R.string.hide_recents)
@@ -1954,6 +1972,40 @@ fun SettingsScreen(
                 .padding(top = 24.dp, bottom = 8.dp),
         )
         }
+    }
+
+    // What the song menu hid, each one undone on its own. Closes by itself once
+    // the last one is gone.
+    if (showingHidden) {
+        val hidden = hiddenFromRecommendations
+        if (hidden.isEmpty) showingHidden = false
+        AlertDialog(
+            onDismissRequest = { showingHidden = false },
+            title = { Text(stringResource(R.string.hidden_from_recommendations)) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    hidden.artists.forEach { artist ->
+                        HiddenEntry(
+                            title = artist.name,
+                            subtitle = stringResource(R.string.hidden_kind_artist),
+                            onUnhide = { Blocklist.setArtistBlocked(artist, false) },
+                        )
+                    }
+                    hidden.songs.forEach { song ->
+                        HiddenEntry(
+                            title = song.title.ifBlank { song.videoId },
+                            subtitle = song.artist,
+                            onUnhide = { Blocklist.setSongBlocked(Song(song.videoId, song.title, song.artist, null), false) },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showingHidden = false }) {
+                    Text(stringResource(R.string.done))
+                }
+            },
+        )
     }
 
     // Everything in the Cached songs folder goes with it, so say so first.
@@ -3266,6 +3318,31 @@ internal fun <T> ChoiceGroup(
                     )
                 }
             }
+        }
+    }
+}
+
+/** One hidden artist or song in the Hidden from recommendations dialog. */
+@Composable
+private fun HiddenEntry(title: String, subtitle: String, onUnhide: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        TextButton(onClick = onUnhide) {
+            Text(stringResource(R.string.unhide))
         }
     }
 }

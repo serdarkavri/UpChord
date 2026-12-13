@@ -14,6 +14,10 @@ each published APK.
   SHA-256, so the service never learns which video is playing. Songs, addon
   copies and local files are never skipped, since segments are drawn on the
   video's own timeline.
+- **Hide songs and artists from recommendations.** A song's menu offers
+  "Don't recommend this song" and "Don't recommend this artist". Hidden
+  entries are left out of AutoPlay, stations and the Home feed, and still play
+  when picked by hand. Settings › Content Preferences lists them for undoing.
 
 ## 2.0.6
 

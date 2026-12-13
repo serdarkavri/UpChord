@@ -1016,6 +1016,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">קליפים מדלגים על קטעים שקהילת SponsorBlock סימנה כלא מוזיקה, כמו פתיחים, מערכונים וסיומים</string>
+    <string name="dont_recommend_song">אל תמליץ על השיר הזה</string>
+    <string name="recommend_song_again">המלץ שוב על השיר הזה</string>
+    <string name="dont_recommend_artist">אל תמליץ על האמן הזה</string>
+    <string name="recommend_artist_again">המלץ שוב על האמן הזה</string>
+    <string name="hidden_from_recommendations">מוסתרים מההמלצות</string>
+    <string name="hidden_from_recommendations_none">אין פריטים מוסתרים. אפשר להסתיר שיר או אמן מהתפריט שלו; הוא עדיין יתנגן כשתבחרו בו בעצמכם.</string>
+    <string name="hidden_from_recommendations_count">%1$d מוסתרים</string>
+    <string name="hidden_kind_artist">אמן</string>
+    <string name="unhide">הצג</string>
     <string name="smart_version_alignment">יישור אודיו חכם</string>
     <string name="smart_version_alignment_subtitle">ניתוח צורות הגל כדי למצוא בדיוק את רגע ההשמעה התואם</string>
 

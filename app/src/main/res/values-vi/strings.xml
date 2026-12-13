@@ -859,6 +859,15 @@
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
     <string name="sponsor_block_subtitle">Video âm nhạc bỏ qua các đoạn cộng đồng SponsorBlock đánh dấu là không phải nhạc, như phần mở đầu, tiểu phẩm và phần kết</string>
+    <string name="dont_recommend_song">Không đề xuất bài này</string>
+    <string name="recommend_song_again">Đề xuất lại bài này</string>
+    <string name="dont_recommend_artist">Không đề xuất nghệ sĩ này</string>
+    <string name="recommend_artist_again">Đề xuất lại nghệ sĩ này</string>
+    <string name="hidden_from_recommendations">Ẩn khỏi đề xuất</string>
+    <string name="hidden_from_recommendations_none">Chưa ẩn gì. Ẩn bài hát hoặc nghệ sĩ từ menu của mục đó; bạn tự chọn thì vẫn phát.</string>
+    <string name="hidden_from_recommendations_count">Đã ẩn %1$d</string>
+    <string name="hidden_kind_artist">Nghệ sĩ</string>
+    <string name="unhide">Bỏ ẩn</string>
     <string name="smart_version_alignment">Smart audio alignment</string>
 
     <string name="smart_version_alignment_subtitle">Analyze audio waveforms to match the exact corresponding playback moment</string>
