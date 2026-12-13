@@ -318,6 +318,13 @@ object MusicVideoEngine {
         }
         .also { player = it }
 
+    /**
+     * Asks again whether the playing track wants its picture, after something
+     * other than a track change has answered differently: a Videos tab video
+     * turned into sound, or back. Main thread.
+     */
+    fun pictureChoiceChanged() = refresh()
+
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
         val exo = player ?: return
