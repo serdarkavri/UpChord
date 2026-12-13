@@ -1231,6 +1231,12 @@
     <string name="wear_os_done">Xong</string>
     <string name="signed_by">Được ký bởi %1$s</string>
     <string name="song_info">Thông tin bài hát</string>
+    <string name="edit_song_info">Sửa thông tin bài hát</string>
+    <string name="edit_song_info_note">Chỉ lưu trong UpChord. Tệp không bị thay đổi nên ứng dụng khác vẫn hiển thị thẻ gốc.</string>
+    <string name="tag_title">Tiêu đề</string>
+    <string name="tag_artist">Nghệ sĩ</string>
+    <string name="tag_album">Album</string>
+    <string name="reset_tag_edits">Đặt lại</string>
     <string name="song_info_album">Album</string>
     <string name="song_info_release_date">Ngày phát hành</string>
     <string name="song_info_views">Lượt phát / lượt xem</string>

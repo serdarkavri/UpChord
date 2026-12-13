@@ -1314,6 +1314,12 @@
     <string name="wear_os_done">हो गया</string>
     <string name="signed_by">%1$s द्वारा हस्ताक्षरित</string>
     <string name="song_info">गाने की जानकारी</string>
+    <string name="edit_song_info">गाने की जानकारी बदलें</string>
+    <string name="edit_song_info_note">सिर्फ़ UpChord में सेव होता है। फ़ाइल नहीं बदलती, इसलिए दूसरे ऐप उसके अपने टैग ही दिखाते हैं।</string>
+    <string name="tag_title">शीर्षक</string>
+    <string name="tag_artist">कलाकार</string>
+    <string name="tag_album">एल्बम</string>
+    <string name="reset_tag_edits">रीसेट करें</string>
     <string name="song_info_album">एल्बम</string>
     <string name="song_info_release_date">रिलीज़ की तारीख</string>
     <string name="song_info_views">प्ले / व्यू</string>

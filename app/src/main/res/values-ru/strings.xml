@@ -1346,6 +1346,12 @@
     <string name="wear_os_done">Готово</string>
     <string name="signed_by">Подпись: %1$s</string>
     <string name="song_info">Информация о песне</string>
+    <string name="edit_song_info">Изменить сведения</string>
+    <string name="edit_song_info_note">Сохраняется только в UpChord. Сам файл не меняется, другие приложения показывают его собственные теги.</string>
+    <string name="tag_title">Название</string>
+    <string name="tag_artist">Исполнитель</string>
+    <string name="tag_album">Альбом</string>
+    <string name="reset_tag_edits">Сбросить</string>
     <string name="song_info_album">Альбом</string>
     <string name="song_info_release_date">Дата выпуска</string>
     <string name="song_info_views">Прослушивания / просмотры</string>
