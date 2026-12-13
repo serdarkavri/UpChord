@@ -29,6 +29,7 @@
     <string name="explore">Explorer</string>
     <string name="listen_now">Écouter maintenant</string>
     <string name="downloads">Téléchargements</string>
+    <string name="shortcut_continue_playing">Reprendre la lecture</string>
     <string name="downloaded_songs">Chansons téléchargées</string>
     <string name="local_music">Musique locale</string>
     <string name="audio_files_on_device">Fichiers audio sur l\'appareil</string>

@@ -27,6 +27,7 @@
     <string name="explore">สำรวจ</string>
     <string name="listen_now">ฟังตอนนี้</string>
     <string name="downloads">การดาวน์โหลด</string>
+    <string name="shortcut_continue_playing">เล่นต่อ</string>
     <string name="downloaded_songs">เพลงที่ดาวน์โหลดไว้</string>
     <string name="local_music">เพลงในเครื่อง</string>
     <string name="audio_files_on_device">ไฟล์เสียงในอุปกรณ์</string>

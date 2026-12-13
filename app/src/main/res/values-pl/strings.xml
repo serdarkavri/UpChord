@@ -31,6 +31,7 @@
     <string name="explore">Odkrywaj</string>
     <string name="listen_now">Posłuchaj teraz</string>
     <string name="downloads">Pobrane</string>
+    <string name="shortcut_continue_playing">Wznów odtwarzanie</string>
     <string name="downloaded_songs">Pobrane piosenki</string>
     <string name="local_music">Muzyka lokalna</string>
     <string name="audio_files_on_device">Pliki audio na urządzeniu</string>
