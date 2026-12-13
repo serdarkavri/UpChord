@@ -7,6 +7,12 @@ each published APK.
 
 ### Changed
 
+- **A new app icon and logo.** The mark is now three nested U arches in white on
+  the same red gradient. It replaces the old wordmark everywhere the app draws
+  it: the launcher icon in every style, the themed and notification icons, the
+  Home heading, the Mixes tiles, the Top Picks corners, the Replay cards and
+  stories, and the welcome page. Because the new mark is nearly square where the
+  old one was wide, those places were resized to match.
 - **The YouTube extraction library is updated.** InnerTubeX moves from 0.7.0 to
   0.13.2, five months of fixes to the client catalogue, the signature solver, PoToken
   handling and SABR, which is the transport YouTube's web player uses. Nothing in
