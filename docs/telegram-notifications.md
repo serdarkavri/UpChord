@@ -33,6 +33,9 @@ Yanıttaki `channel_post.chat.id` değeri `TELEGRAM_CHAT_ID` olarak kullanılır
 - `Release APK` işi yeni bir sürüm yayınladıktan sonra `telegram` işi çalışır.
 - `tools/telegram_release.py` sürümün notlarını GitHub API'den okur, Türkçeye
   çevirir ve Telegram'ın 4096 karakter sınırına göre böler.
+- Duyurudan sonra `arm64-v8a` APK dosyası `.zip` olarak belge şeklinde eklenir. Evrensel APK
+  (~88 MB) Telegram'ın 50 MB yükleme sınırını aştığı için yalnızca bağlantı
+  olarak mesajda kalır. Arm64 APK de sınırı aşarsa dosya eklenmez, bağlantı yeter.
 - Secret'lar eksikse duyuru atlanır ve iş bir uyarı ile yeşil kalır. APK
   yayınlanmaya devam eder.
 - Aynı tag yeniden çalıştırılırsa mevcut APK değiştirilir; yeni sürüm

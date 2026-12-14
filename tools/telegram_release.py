@@ -13,6 +13,7 @@ Environment:
   TELEGRAM_BOT_TOKEN  bot token from @BotFather
   TELEGRAM_CHAT_ID    @channel name or numeric channel id
   DEEPL_API_KEY       optional; a free key ends in :fx
+  TELEGRAM_APK_PATH   optional; APK sent as a .zip with the announcement (50 MB max)
   DRY_RUN             print the message instead of sending it
 """
 
@@ -23,7 +24,9 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
+import zipfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -32,6 +35,7 @@ GITHUB_API = "https://api.github.com"
 TELEGRAM_API = "https://api.telegram.org"
 GOOGLE_TRANSLATE = "https://translate.googleapis.com/translate_a/single"
 MAX_MESSAGE = 3_900
+MAX_UPLOAD = 49 * 1024 * 1024  # Bot API refuses uploads above 50 MB.
 TRANSLATE_CHUNK = 3_500
 
 
@@ -235,6 +239,65 @@ def send_message(message: str) -> None:
             time.sleep(1)
 
 
+def telegram_send_document(token: str, chat_id: str, path: str, caption: str) -> None:
+    boundary = "----upchord" + os.urandom(8).hex()
+    parts: list[bytes] = []
+    for name, value in (("chat_id", chat_id), ("caption", caption)):
+        parts.append(
+            (
+                f"--{boundary}\r\nContent-Disposition: form-data; "
+                f'name="{name}"\r\n\r\n{value}\r\n'
+            ).encode()
+        )
+    with open(path, "rb") as handle:
+        content = handle.read()
+    parts.append(
+        (
+            f"--{boundary}\r\nContent-Disposition: form-data; "
+            f'name="document"; filename="{os.path.basename(path)}"\r\n'
+            "Content-Type: application/zip\r\n\r\n"
+        ).encode()
+        + content
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    payload = read_json(
+        f"{TELEGRAM_API}/bot{token}/sendDocument",
+        data=b"".join(parts),
+        headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "upchord-telegram",
+        },
+        timeout=300,
+        label="Telegram sendDocument",
+    )
+    if not payload.get("ok"):
+        raise RuntimeError(f"Telegram refused the document: {payload}")
+
+
+def send_apk(caption: str) -> None:
+    path = env("TELEGRAM_APK_PATH")
+    if not path:
+        return
+    if not os.path.isfile(path):
+        log(f"APK not found, skipping the attachment: {path}")
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        archive = os.path.join(
+            folder, os.path.splitext(os.path.basename(path))[0] + ".zip"
+        )
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bundle:
+            bundle.write(path, os.path.basename(path))
+        size = os.path.getsize(archive)
+        if size > MAX_UPLOAD:
+            log(f"ZIP is {size} bytes, over the Bot API upload limit; link only")
+            return
+        telegram_send_document(
+            env("TELEGRAM_BOT_TOKEN"), env("TELEGRAM_CHAT_ID"), archive, caption
+        )
+        log(f"Attached {os.path.basename(archive)} ({size} bytes)")
+
+
 def main() -> int:
     repo = env("GITHUB_REPOSITORY") or env("REPO")
     if not repo:
@@ -246,6 +309,7 @@ def main() -> int:
         print(message)
         return 0
     send_message(message)
+    send_apk(f"{release.get('name') or release.get('tag_name') or 'UpChord'} - arm64 APK (zip)")
     log(f"Announced {release.get('tag_name') or tag} on Telegram")
     return 0
 

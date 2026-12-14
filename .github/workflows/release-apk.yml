@@ -87,6 +87,19 @@ jobs:
           cp "$APK" "UpChord-$VERSION_NAME.apk"
           ls -lh "UpChord-$VERSION_NAME.apk"
           echo "APK=UpChord-$VERSION_NAME.apk" >> "$GITHUB_ENV"
+          # The universal APK is over Telegram's 50 MB upload limit, so the
+          # announcement attaches the arm64 build (most phones) instead.
+          ARM=$(find app/build/outputs/apk/prod/release -name '*arm64-v8a*.apk' | head -n 1)
+          mkdir -p telegram-apk
+          [ -z "$ARM" ] || cp "$ARM" "telegram-apk/UpChord-$VERSION_NAME-arm64-v8a.apk"
+
+      - name: Keep the arm64 APK for the Telegram announcement
+        uses: actions/upload-artifact@v7
+        with:
+          name: telegram-apk
+          path: telegram-apk
+          if-no-files-found: ignore
+          retention-days: 1
 
       - name: Publish the release
         id: publish
@@ -126,6 +139,14 @@ jobs:
             echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing; skipping the announcement."
           fi
 
+      - name: Download the arm64 APK
+        if: steps.config.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: telegram-apk
+          path: telegram-apk
+
       - name: Send the announcement
         if: steps.config.outputs.ready == 'true'
         env:
@@ -134,4 +155,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
-        run: python3 tools/telegram_release.py
+        run: |
+          export TELEGRAM_APK_PATH="$(ls telegram-apk/*.apk 2>/dev/null | head -n 1)"
+          python3 tools/telegram_release.py
