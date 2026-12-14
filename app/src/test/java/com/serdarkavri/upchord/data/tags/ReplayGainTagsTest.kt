@@ -161,7 +161,8 @@ class ReplayGainTagsTest {
         return box("data", payload.toByteArray())
     }
 
-    private fun box(type: String, payload: ByteArray): ByteArray {
+    private fun box(type: String, vararg parts: ByteArray): ByteArray {
+        val payload = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
         val size = 8 + payload.size
         val out = ByteArrayOutputStream()
         out.write(byteArrayOf(
