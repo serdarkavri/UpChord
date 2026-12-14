@@ -101,6 +101,7 @@ import com.serdarkavri.upchord.ui.components.IosSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -173,6 +174,7 @@ import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
 import com.serdarkavri.upchord.data.settings.BitPerfectMode
@@ -1208,6 +1210,7 @@ fun SettingsScreen(
             val islandOn by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
             val islandAlign by AppSettings.dynamicIslandAlign.collectAsStateWithLifecycle()
             val islandOffset by AppSettings.dynamicIslandOffset.collectAsStateWithLifecycle()
+            val islandOffsetX by AppSettings.dynamicIslandOffsetX.collectAsStateWithLifecycle()
             val setIsland: (Boolean) -> Unit = { on ->
                 AppSettings.setDynamicIsland(on)
                 if (on && !Settings.canDrawOverlays(context)) {
@@ -1220,6 +1223,13 @@ fun SettingsScreen(
                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                 }
+            }
+            // The island is only ever shown with the app in the background, which
+            // would leave these settings with nothing to look at. While they are
+            // open it is shown as well, so every change can be seen as it is made.
+            DisposableEffect(islandOn) {
+                DynamicIsland.setPreview(islandOn)
+                onDispose { DynamicIsland.setPreview(false) }
             }
             row(islandTitle, "dynamic island", "island", "overlay", "floating", "liquid glass", "background") {
                 SettingsRow(
@@ -1236,17 +1246,25 @@ fun SettingsScreen(
                 val islandText by AppSettings.dynamicIslandTextScale.collectAsStateWithLifecycle()
                 val islandIcon by AppSettings.dynamicIslandIconScale.collectAsStateWithLifecycle()
                 val islandSpeed by AppSettings.dynamicIslandSpeed.collectAsStateWithLifecycle()
+                val islandCapsule by AppSettings.dynamicIslandCapsule.collectAsStateWithLifecycle()
+                val islandRadius by AppSettings.dynamicIslandRadius.collectAsStateWithLifecycle()
+                val islandAutoExpand by AppSettings.dynamicIslandAutoExpand.collectAsStateWithLifecycle()
+                val islandAbove by DynamicIsland.accessibilityConnected.collectAsStateWithLifecycle()
+
                 val styleTitle = stringResource(R.string.dynamic_island_style)
-                row(styleTitle, "dynamic island", "island", "style", "material", "expressive", "glass") {
+                row(styleTitle, "dynamic island", "island", "style", "material", "expressive", "glass", "black") {
                     SettingsRow(icon = Icons.Rounded.PictureInPictureAlt, title = styleTitle)
+                    // Black first, because it is the default: it matches the camera. Stored as 3, 0, 1, 2.
+                    val styleOrder = listOf(3, 0, 1, 2)
                     SegmentedControl(
                         options = listOf(
+                            stringResource(R.string.dynamic_island_style_black),
                             stringResource(R.string.dynamic_island_style_glass),
                             stringResource(R.string.dynamic_island_style_expressive),
                             stringResource(R.string.dynamic_island_style_expressive_plus),
                         ),
-                        selectedIndex = islandStyle,
-                        onSelect = AppSettings::setDynamicIslandStyle,
+                        selectedIndex = styleOrder.indexOf(islandStyle).coerceAtLeast(0),
+                        onSelect = { AppSettings.setDynamicIslandStyle(styleOrder[it]) },
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
@@ -1276,6 +1294,18 @@ fun SettingsScreen(
                         sliderValue = islandOffset.toFloat(),
                         onSliderValue = { AppSettings.setDynamicIslandOffset(it.toInt()) },
                         valueRange = -60f..160f,
+                        steps = 0,
+                    )
+                }
+                val offsetXTitle = stringResource(R.string.dynamic_island_offset_x)
+                row(offsetXTitle, "dynamic island", "island", "horizontal", "position", "left", "right") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = offsetXTitle,
+                        value = "$islandOffsetX dp",
+                        sliderValue = islandOffsetX.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandOffsetX(it.toInt()) },
+                        valueRange = -120f..120f,
                         steps = 0,
                     )
                 }
@@ -1315,6 +1345,30 @@ fun SettingsScreen(
                         steps = 0,
                     )
                 }
+                val capsuleTitle = stringResource(R.string.dynamic_island_capsule)
+                row(capsuleTitle, "dynamic island", "island", "shape", "capsule", "round", "corner") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = capsuleTitle,
+                        value = "$islandCapsule%",
+                        sliderValue = islandCapsule.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandCapsule(it.toInt()) },
+                        valueRange = 0f..100f,
+                        steps = 0,
+                    )
+                }
+                val radiusTitle = stringResource(R.string.dynamic_island_radius)
+                row(radiusTitle, "dynamic island", "island", "shape", "corner", "radius", "round") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = radiusTitle,
+                        value = "$islandRadius dp",
+                        sliderValue = islandRadius.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandRadius(it.toInt()) },
+                        valueRange = 8f..44f,
+                        steps = 0,
+                    )
+                }
                 val speedTitle = stringResource(R.string.dynamic_island_speed)
                 row(speedTitle, "dynamic island", "island", "animation", "speed") {
                     SliderRow(
@@ -1325,6 +1379,36 @@ fun SettingsScreen(
                         onSliderValue = { AppSettings.setDynamicIslandSpeed(it.toInt()) },
                         valueRange = 50f..250f,
                         steps = 0,
+                    )
+                }
+                val autoTitle = stringResource(R.string.dynamic_island_auto_expand)
+                row(autoTitle, "dynamic island", "island", "expand", "song", "change") {
+                    SettingsRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = autoTitle,
+                        subtitle = stringResource(R.string.dynamic_island_auto_expand_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = islandAutoExpand,
+                                onCheckedChange = AppSettings::setDynamicIslandAutoExpand,
+                            )
+                        },
+                        onClick = { AppSettings.setDynamicIslandAutoExpand(!islandAutoExpand) },
+                    )
+                }
+                val aboveTitle = stringResource(R.string.dynamic_island_above)
+                row(aboveTitle, "dynamic island", "island", "status bar", "accessibility", "above") {
+                    SettingsRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = aboveTitle,
+                        subtitle = stringResource(
+                            if (islandAbove) R.string.dynamic_island_above_on else R.string.dynamic_island_above_off,
+                        ),
+                        onClick = {
+                            context.startActivity(
+                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        },
                     )
                 }
                 if (!Settings.canDrawOverlays(context)) {
