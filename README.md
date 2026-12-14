@@ -78,8 +78,9 @@ under the GPLv3, built with Kotlin, Jetpack Compose and Media3.
 - **Dolby Atmos** playback where the device has the decoders, and **DSD** (DSF/DFF) files.
 - **APE and WavPack** files play through the bundled FFmpeg decoder alongside FLAC, ALAC and the
   rest.
-- **ReplayGain / R128** — local files are levelled from their own tags, with YouTube's loudness
-  figure still taking priority.
+- **ReplayGain / R128** — local files are levelled from their own tags: FLAC, MP3, M4A, Ogg
+  Vorbis and Opus, with a track/album switch and a cache that survives restarts. YouTube's
+  loudness figure still takes priority.
 - **Equalizer, spatial audio and loudness normalization** in the app's own audio chain, with
   per-output EQ profiles and **AutoEq ParametricEQ/GraphicEQ** import.
 - **True-peak limiting** — the chain's limiter reconstructs inter-sample peaks at 4× so a

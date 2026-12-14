@@ -44,10 +44,13 @@ each published APK.
 
 ### Added
 
-- **Local files are loudness-normalised from their own tags.** A FLAC, MP3 or
-  M4A carrying ReplayGain (or R128) is read once, off the audio thread, and the
-  existing normalization switch now applies it. YouTube's own figure still wins
-  when a track has one, and a file with no tag is left untouched.
+- **Local files are loudness-normalised from their own tags.** A FLAC, MP3, M4A,
+  Ogg Vorbis or Opus carrying ReplayGain (or R128) is read once, off the audio
+  thread, and the existing normalization switch now applies it. The track
+  figure is used by default; "Use album gain" switches to album figures where
+  the file has them, falling back to track gain, and resolved values are cached
+  across restarts. YouTube's own figure still wins when a track has one, and a
+  file with no tag is left untouched.
 - **The limiter now catches inter-sample peaks.** A 4× cubic reconstruction
   looks between samples instead of only at them, so a full-scale master whose
   true peak lands in the gap can no longer clip in a DAC's reconstruction
