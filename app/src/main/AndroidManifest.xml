@@ -634,6 +634,20 @@
           Downloads. Not exported: it is started by the app and by its own
           cancel action, and nothing outside has any business queueing work.
         -->
+        <!-- Optional: draws the Dynamic Island above the status bar. See the class. -->
+        <service
+            android:name=".ui.island.IslandAccessibilityService"
+            android:exported="true"
+            android:label="@string/dynamic_island"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/island_accessibility_service" />
+        </service>
+
         <service
             android:name=".download.DownloadService"
             android:exported="false"

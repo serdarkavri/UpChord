@@ -389,8 +389,20 @@ object AppSettings {
     /** Vertical nudge of the Dynamic Island from its natural spot, in dp (negative is up). */
     val dynamicIslandOffset = MutableStateFlow(0)
 
-    /** The Dynamic Island's look: 0 liquid glass, 1 Material 3 Expressive, 2 Expressive+. */
-    val dynamicIslandStyle = MutableStateFlow(0)
+    /** Horizontal nudge of the Dynamic Island from its natural spot, in dp (negative is left). */
+    val dynamicIslandOffsetX = MutableStateFlow(0)
+
+    /** The Dynamic Island's look: 0 liquid glass, 1 Material 3 Expressive, 2 Expressive+, 3 black. */
+    val dynamicIslandStyle = MutableStateFlow(3)
+
+    /** How round the resting capsule is, in percent: 100 is a full capsule, 0 a rounded rectangle. */
+    val dynamicIslandCapsule = MutableStateFlow(100)
+
+    /** Corner radius of the opened Dynamic Island, in dp. */
+    val dynamicIslandRadius = MutableStateFlow(28)
+
+    /** Whether the Dynamic Island opens by itself for a moment when the song changes. */
+    val dynamicIslandAutoExpand = MutableStateFlow(false)
 
     /** Dynamic Island sizes and speed, in percent of the default. */
     val dynamicIslandScale = MutableStateFlow(100)
@@ -1187,7 +1199,11 @@ object AppSettings {
         dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, false)
         dynamicIslandAlign.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 3).coerceIn(0, 3)
         dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 0).coerceIn(-60, 160)
-        dynamicIslandStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 0).coerceIn(0, 2)
+        dynamicIslandOffsetX.value = prefs.getInt(KEY_DYNAMIC_ISLAND_NUDGE_X, 0).coerceIn(-120, 120)
+        dynamicIslandStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 3).coerceIn(0, 3)
+        dynamicIslandCapsule.value = prefs.getInt(KEY_DYNAMIC_ISLAND_CAPSULE, 100).coerceIn(0, 100)
+        dynamicIslandRadius.value = prefs.getInt(KEY_DYNAMIC_ISLAND_RADIUS, 28).coerceIn(8, 44)
+        dynamicIslandAutoExpand.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_AUTO_EXPAND, false)
         dynamicIslandScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_SCALE, 100).coerceIn(70, 160)
         dynamicIslandTextScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_TEXT, 100).coerceIn(70, 150)
         dynamicIslandIconScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ICON, 100).coerceIn(70, 150)
@@ -2256,8 +2272,31 @@ object AppSettings {
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_OFFSET, offset).apply()
     }
 
+    fun setDynamicIslandOffsetX(value: Int) {
+        val offset = value.coerceIn(-120, 120)
+        dynamicIslandOffsetX.value = offset
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_NUDGE_X, offset).apply()
+    }
+
+    fun setDynamicIslandCapsule(value: Int) {
+        val roundness = value.coerceIn(0, 100)
+        dynamicIslandCapsule.value = roundness
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_CAPSULE, roundness).apply()
+    }
+
+    fun setDynamicIslandRadius(value: Int) {
+        val radius = value.coerceIn(8, 44)
+        dynamicIslandRadius.value = radius
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_RADIUS, radius).apply()
+    }
+
+    fun setDynamicIslandAutoExpand(value: Boolean) {
+        dynamicIslandAutoExpand.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_AUTO_EXPAND, value).apply()
+    }
+
     fun setDynamicIslandStyle(value: Int) {
-        val style = value.coerceIn(0, 2)
+        val style = value.coerceIn(0, 3)
         dynamicIslandStyle.value = style
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_STYLE, style).apply()
     }
@@ -2746,7 +2785,13 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_ALIGN = "dynamic_island_position"
     // A new key: the first version stored a different meaning (distance from the top edge).
     private const val KEY_DYNAMIC_ISLAND_OFFSET = "dynamic_island_nudge"
-    private const val KEY_DYNAMIC_ISLAND_STYLE = "dynamic_island_style"
+    // The style key is new too: the first version had no black look, and a style
+    // chosen before it would otherwise keep the island from matching the camera.
+    private const val KEY_DYNAMIC_ISLAND_STYLE = "dynamic_island_look"
+    private const val KEY_DYNAMIC_ISLAND_NUDGE_X = "dynamic_island_nudge_x"
+    private const val KEY_DYNAMIC_ISLAND_CAPSULE = "dynamic_island_capsule"
+    private const val KEY_DYNAMIC_ISLAND_RADIUS = "dynamic_island_radius"
+    private const val KEY_DYNAMIC_ISLAND_AUTO_EXPAND = "dynamic_island_auto_expand"
     private const val KEY_DYNAMIC_ISLAND_SCALE = "dynamic_island_scale"
     private const val KEY_DYNAMIC_ISLAND_TEXT = "dynamic_island_text"
     private const val KEY_DYNAMIC_ISLAND_ICON = "dynamic_island_icon"

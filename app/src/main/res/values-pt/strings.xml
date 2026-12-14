@@ -1604,12 +1604,22 @@
     <string name="dynamic_island_permission">Allow display over other apps</string>
     <string name="dynamic_island_permission_subtitle">Android needs this permission before the island can appear. Tap to open the setting.</string>
     <string name="dynamic_island_style">Island style</string>
-    <string name="dynamic_island_style_glass">Liquid glass</string>
-    <string name="dynamic_island_style_expressive">Material 3 Expressive</string>
+    <string name="dynamic_island_style_glass">Glass</string>
+    <string name="dynamic_island_style_expressive">Expressive</string>
     <string name="dynamic_island_style_expressive_plus">Expressive+</string>
     <string name="dynamic_island_align_camera">Camera</string>
     <string name="dynamic_island_size">Island size</string>
     <string name="dynamic_island_text_size">Island text size</string>
     <string name="dynamic_island_icon_size">Island icon size</string>
     <string name="dynamic_island_speed">Island animation speed</string>
+    <string name="dynamic_island_style_black">Black</string>
+    <string name="dynamic_island_offset_x">Island horizontal position</string>
+    <string name="dynamic_island_capsule">Capsule roundness</string>
+    <string name="dynamic_island_radius">Opened corner radius</string>
+    <string name="dynamic_island_auto_expand">Open when the song changes</string>
+    <string name="dynamic_island_auto_expand_subtitle">The island opens for a few seconds to show what started</string>
+    <string name="dynamic_island_above">Show above the status bar</string>
+    <string name="dynamic_island_above_on">On. An opened island covers the status bar icons.</string>
+    <string name="dynamic_island_above_off">Off. Turn on UpChord\'s Dynamic Island in Accessibility so an opened island does not collide with the status bar icons. If the switch is greyed out: App info, then the menu, then Allow restricted settings.</string>
+    <string name="dynamic_island_accessibility_description">Lets the Dynamic Island appear above the status bar. It reads nothing on your screen.</string>
 </resources>

@@ -1551,12 +1551,22 @@
     <string name="dynamic_island_permission">Diğer uygulamaların üzerinde göstermeye izin ver</string>
     <string name="dynamic_island_permission_subtitle">Adanın görünmesi için Android bu izni ister. Ayarı açmak için dokun.</string>
     <string name="dynamic_island_style">Ada stili</string>
-    <string name="dynamic_island_style_glass">Liquid glass</string>
-    <string name="dynamic_island_style_expressive">Material 3 Expressive</string>
+    <string name="dynamic_island_style_glass">Cam</string>
+    <string name="dynamic_island_style_expressive">Expressive</string>
     <string name="dynamic_island_style_expressive_plus">Expressive+</string>
     <string name="dynamic_island_align_camera">Kamera</string>
     <string name="dynamic_island_size">Ada boyutu</string>
     <string name="dynamic_island_text_size">Ada yazı boyutu</string>
     <string name="dynamic_island_icon_size">Ada ikon boyutu</string>
     <string name="dynamic_island_speed">Ada animasyon hızı</string>
+    <string name="dynamic_island_style_black">Siyah</string>
+    <string name="dynamic_island_offset_x">Ada yatay konumu</string>
+    <string name="dynamic_island_capsule">Kapsül yuvarlaklığı</string>
+    <string name="dynamic_island_radius">Açık haldeki köşe yuvarlaklığı</string>
+    <string name="dynamic_island_auto_expand">Şarkı değişince aç</string>
+    <string name="dynamic_island_auto_expand_subtitle">Ada, başlayan şarkıyı göstermek için birkaç saniye açılır</string>
+    <string name="dynamic_island_above">Durum çubuğunun üstünde göster</string>
+    <string name="dynamic_island_above_on">Açık. Açılan ada durum çubuğu simgelerini kaplar.</string>
+    <string name="dynamic_island_above_off">Kapalı. Açılan ada durum çubuğu simgeleriyle çakışmasın diye Erişilebilirlik\'ten UpChord Dinamik Ada\'yı aç. Anahtar gri ise: Uygulama bilgisi, menü, Kısıtlı ayarlara izin ver.</string>
+    <string name="dynamic_island_accessibility_description">Dinamik Ada\'nın durum çubuğunun üstünde görünmesini sağlar. Ekranındaki hiçbir şeyi okumaz.</string>
 </resources>
