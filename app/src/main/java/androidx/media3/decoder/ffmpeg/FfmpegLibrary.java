@@ -158,6 +158,12 @@ public final class FfmpegLibrary {
         return "pcm_mulaw";
       case MimeTypes.AUDIO_ALAW:
         return "pcm_alaw";
+      // UpChord's own two lossless containers, read by ApeWavPackExtractorsFactory.
+      case "audio/x-ape":
+        return "ape";
+      case "audio/wavpack":
+      case "audio/x-wavpack":
+        return "wavpack";
       case MimeTypes.VIDEO_H264:
         return "h264";
       case MimeTypes.VIDEO_H265:

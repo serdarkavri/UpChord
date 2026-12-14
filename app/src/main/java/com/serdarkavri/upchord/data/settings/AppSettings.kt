@@ -93,6 +93,15 @@ enum class BitPerfectMode {
 }
 
 /**
+ * How a DSD file leaves the decoder when bit-perfect output is active.
+ *
+ * [PCM] is the old path: a decimation filter turns DSD into 176.4 kHz float.
+ * [DOP] packs the raw 1-bit stream into 24-bit DoP frames, which a
+ * DoP-capable DAC unwraps back into DSD.
+ */
+enum class DsdOutputMode { PCM, DOP }
+
+/**
  * What to keep when a track is saved to the device.
  *
  * Deliberately not [AudioQuality]. That enum budgets a *stream*, and is priced
@@ -318,6 +327,17 @@ object AppSettings {
     /** Unprocessed output to a DAC; see [BitPerfectMode]. */
     val bitPerfectMode = MutableStateFlow(BitPerfectMode.OFF)
 
+    /** DSD as decimated PCM or as DoP on the bit-perfect output. */
+    val dsdOutput = MutableStateFlow(DsdOutputMode.PCM)
+
+    /**
+     * Resample a 44.1-family stream to the output's own rate inside UpChord,
+     * with a windowed-sinc kernel, instead of leaving it to AudioFlinger.
+     * Off by default: it costs battery and the system mixer is good enough for
+     * most listeners.
+     */
+    val highQualityResampling = MutableStateFlow(false)
+
     /**
      * Lets direct USB play to a DAC with no volume control UpChord can set:
      * full scale, with the DAC's own knob (if any) the only volume. Off unless
@@ -450,6 +470,26 @@ object AppSettings {
      * makes the row say that preset's name again instead of "Custom" forever.
      */
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
+
+    /**
+     * Remembered tunings keyed by output — see [DeviceEqProfiles] for why the
+     * key is kind plus product name rather than a device id.
+     */
+    val equalizerDeviceProfiles = MutableStateFlow<Map<String, DeviceEqProfile>>(emptyMap())
+
+    /** Whether the output currently playing gets its own remembered tuning. */
+    val rememberEqualizerPerDevice = MutableStateFlow(false)
+
+    /** The key of the active output, published by PlaybackService. Runtime only. */
+    val equalizerDeviceKey = MutableStateFlow<String?>(null)
+
+    /** The AutoEq file's raw text, read by [com.serdarkavri.upchord.playback.AutoEqProfile]. */
+    val autoEqProfileText = MutableStateFlow<String?>(null)
+    val autoEqProfileName = MutableStateFlow<String?>(null)
+
+    /** The output the profile was imported for; null means it applies everywhere. */
+    val autoEqDeviceKey = MutableStateFlow<String?>(null)
+    val autoEqEnabled = MutableStateFlow(false)
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
@@ -1114,6 +1154,10 @@ object AppSettings {
         bitPerfectMode.value = runCatching {
             BitPerfectMode.valueOf(prefs.getString(KEY_BIT_PERFECT_MODE, null) ?: BitPerfectMode.OFF.name)
         }.getOrDefault(BitPerfectMode.OFF)
+        dsdOutput.value = runCatching {
+            DsdOutputMode.valueOf(prefs.getString(KEY_DSD_OUTPUT, null) ?: DsdOutputMode.PCM.name)
+        }.getOrDefault(DsdOutputMode.PCM)
+        highQualityResampling.value = prefs.getBoolean(KEY_HIGH_QUALITY_RESAMPLING, false)
         usbAllowFixedVolume.value = prefs.getBoolean(KEY_USB_ALLOW_FIXED_VOLUME, false)
         convertForLimitedDac.value = prefs.getBoolean(KEY_CONVERT_FOR_LIMITED_DAC, false)
         loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
@@ -1122,16 +1166,13 @@ object AppSettings {
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
-        equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
-        equalizerMode.value = runCatching {
-            EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
-        }.getOrDefault(EqualizerMode.DYNAMIC)
-        equalizerToneX.value = prefs.getInt(KEY_EQ_TONE_X, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
-        equalizerToneY.value = prefs.getInt(KEY_EQ_TONE_Y, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
-        equalizerFocused.value = prefs.getBoolean(KEY_EQ_FOCUSED, false)
-        equalizerBalance.value = prefs.getFloat(KEY_EQ_BALANCE, 0f).coerceIn(-1f, 1f)
-        equalizerBands.value = readEqualizerBands()
-        equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
+        loadEqualizerFromPrefs()
+        equalizerDeviceProfiles.value = DeviceEqProfiles.decode(prefs.getString(KEY_EQ_DEVICE_PROFILES, null))
+        rememberEqualizerPerDevice.value = prefs.getBoolean(KEY_EQ_PER_DEVICE, false)
+        autoEqProfileText.value = prefs.getString(KEY_AUTO_EQ_TEXT, null)
+        autoEqProfileName.value = prefs.getString(KEY_AUTO_EQ_NAME, null)
+        autoEqDeviceKey.value = prefs.getString(KEY_AUTO_EQ_DEVICE, null)
+        autoEqEnabled.value = prefs.getBoolean(KEY_AUTO_EQ_ENABLED, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1506,11 +1547,13 @@ object AppSettings {
     fun setEqualizerEnabled(value: Boolean) {
         equalizerEnabled.value = value
         prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
+        saveEqualizerProfile()
     }
 
     fun setEqualizerMode(value: EqualizerMode) {
         equalizerMode.value = value
         prefs.edit().putString(KEY_EQ_MODE, value.name).apply()
+        saveEqualizerProfile()
     }
 
     fun setEqualizerTone(x: Int, y: Int) {
@@ -1520,17 +1563,20 @@ object AppSettings {
         equalizerToneX.value = clampedX
         equalizerToneY.value = clampedY
         prefs.edit().putInt(KEY_EQ_TONE_X, clampedX).putInt(KEY_EQ_TONE_Y, clampedY).apply()
+        saveEqualizerProfile()
     }
 
     fun setEqualizerFocused(value: Boolean) {
         equalizerFocused.value = value
         prefs.edit().putBoolean(KEY_EQ_FOCUSED, value).apply()
+        saveEqualizerProfile()
     }
 
     fun setEqualizerBalance(value: Float) {
         val clamped = value.coerceIn(-1f, 1f)
         equalizerBalance.value = clamped
         prefs.edit().putFloat(KEY_EQ_BALANCE, clamped).apply()
+        saveEqualizerProfile()
     }
 
     /**
@@ -1547,6 +1593,7 @@ object AppSettings {
         equalizerBands.value = clamped
         equalizerPreset.value = EqualizerPreset.matching(clamped)
         prefs.edit().putString(KEY_EQ_BANDS, clamped.joinToString(",")).apply()
+        saveEqualizerProfile()
     }
 
     /** Applies a preset's curve. [EqualizerPreset.CUSTOM] carries none, so it does nothing. */
@@ -1565,6 +1612,112 @@ object AppSettings {
         return List(EqLayout.MANUAL_COUNT) {
             stored.getOrElse(it) { 0f }.coerceIn(-EqLayout.MANUAL_RANGE_DB, EqLayout.MANUAL_RANGE_DB)
         }
+    }
+
+    private fun loadEqualizerFromPrefs() {
+        equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
+        equalizerMode.value = runCatching {
+            EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
+        }.getOrDefault(EqualizerMode.DYNAMIC)
+        equalizerToneX.value = prefs.getInt(KEY_EQ_TONE_X, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
+        equalizerToneY.value = prefs.getInt(KEY_EQ_TONE_Y, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
+        equalizerFocused.value = prefs.getBoolean(KEY_EQ_FOCUSED, false)
+        equalizerBalance.value = prefs.getFloat(KEY_EQ_BALANCE, 0f).coerceIn(-1f, 1f)
+        equalizerBands.value = readEqualizerBands()
+        equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
+    }
+
+    /**
+     * Points the equaliser at the output [key] names.
+     *
+     * Called by PlaybackService whenever the route changes, on the app thread.
+     * A known output loads its tuning; an unknown one captures whatever is
+     * currently set, so the first time a device is used it starts from the
+     * sound the listener already chose.
+     */
+    fun bindEqualizerToDevice(key: String?) {
+        equalizerDeviceKey.value = key
+        if (!rememberEqualizerPerDevice.value || key == null) return
+        val profile = equalizerDeviceProfiles.value[key]
+        if (profile == null) {
+            saveEqualizerProfile()
+            return
+        }
+        applyEqualizerProfile(profile)
+    }
+
+    fun setRememberEqualizerPerDevice(value: Boolean) {
+        rememberEqualizerPerDevice.value = value
+        prefs.edit().putBoolean(KEY_EQ_PER_DEVICE, value).apply()
+        if (value) {
+            // An output that already has a profile gets it back; one that does
+            // not has the current tuning captured by [bindEqualizerToDevice].
+            bindEqualizerToDevice(equalizerDeviceKey.value)
+        } else {
+            // Back to the one tuning the prefs hold, rather than leaving the
+            // last output's profile in the sliders.
+            loadEqualizerFromPrefs()
+        }
+    }
+
+    fun setAutoEqProfile(name: String?, text: String?) {
+        autoEqProfileText.value = text
+        autoEqProfileName.value = name
+        autoEqDeviceKey.value = equalizerDeviceKey.value
+        autoEqEnabled.value = text != null
+        prefs.edit()
+            .putString(KEY_AUTO_EQ_TEXT, text)
+            .putString(KEY_AUTO_EQ_NAME, name)
+            .putString(KEY_AUTO_EQ_DEVICE, equalizerDeviceKey.value)
+            .putBoolean(KEY_AUTO_EQ_ENABLED, text != null)
+            .apply()
+    }
+
+    fun setAutoEqEnabled(value: Boolean) {
+        autoEqEnabled.value = value && autoEqProfileText.value != null
+        prefs.edit().putBoolean(KEY_AUTO_EQ_ENABLED, autoEqEnabled.value).apply()
+    }
+
+    fun clearAutoEqProfile() {
+        autoEqProfileText.value = null
+        autoEqProfileName.value = null
+        autoEqDeviceKey.value = null
+        autoEqEnabled.value = false
+        prefs.edit()
+            .remove(KEY_AUTO_EQ_TEXT)
+            .remove(KEY_AUTO_EQ_NAME)
+            .remove(KEY_AUTO_EQ_DEVICE)
+            .putBoolean(KEY_AUTO_EQ_ENABLED, false)
+            .apply()
+    }
+
+    private fun applyEqualizerProfile(profile: DeviceEqProfile) {
+        val bands = profile.clampedBands()
+        equalizerEnabled.value = profile.enabled
+        equalizerMode.value = profile.modeOrDefault()
+        equalizerToneX.value = profile.toneX.coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
+        equalizerToneY.value = profile.toneY.coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
+        equalizerFocused.value = profile.focused
+        equalizerBalance.value = profile.balance.coerceIn(-1f, 1f)
+        equalizerBands.value = bands
+        equalizerPreset.value = EqualizerPreset.matching(bands)
+    }
+
+    private fun saveEqualizerProfile() {
+        if (!rememberEqualizerPerDevice.value) return
+        val key = equalizerDeviceKey.value ?: return
+        val profile = DeviceEqProfile(
+            enabled = equalizerEnabled.value,
+            mode = equalizerMode.value.name,
+            toneX = equalizerToneX.value,
+            toneY = equalizerToneY.value,
+            focused = equalizerFocused.value,
+            balance = equalizerBalance.value,
+            bands = equalizerBands.value,
+        )
+        val updated = equalizerDeviceProfiles.value + (key to profile)
+        equalizerDeviceProfiles.value = updated
+        prefs.edit().putString(KEY_EQ_DEVICE_PROFILES, DeviceEqProfiles.encode(updated)).apply()
     }
 
     fun setPlaybackSpeed(value: Float) {
@@ -2024,6 +2177,16 @@ object AppSettings {
     fun setBitPerfectMode(value: BitPerfectMode) {
         bitPerfectMode.value = value
         prefs.edit().putString(KEY_BIT_PERFECT_MODE, value.name).apply()
+    }
+
+    fun setDsdOutput(value: DsdOutputMode) {
+        dsdOutput.value = value
+        prefs.edit().putString(KEY_DSD_OUTPUT, value.name).apply()
+    }
+
+    fun setHighQualityResampling(value: Boolean) {
+        highQualityResampling.value = value
+        prefs.edit().putBoolean(KEY_HIGH_QUALITY_RESAMPLING, value).apply()
     }
 
     fun setUsbAllowFixedVolume(value: Boolean) {
@@ -2490,6 +2653,8 @@ object AppSettings {
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_BIT_PERFECT_MODE = "bit_perfect_mode"
+    private const val KEY_DSD_OUTPUT = "dsd_output"
+    private const val KEY_HIGH_QUALITY_RESAMPLING = "high_quality_resampling"
     private const val KEY_USB_ALLOW_FIXED_VOLUME = "usb_allow_fixed_volume"
     private const val KEY_CONVERT_FOR_LIMITED_DAC = "convert_for_limited_dac"
     private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"
@@ -2505,6 +2670,12 @@ object AppSettings {
     private const val KEY_EQ_FOCUSED = "equalizer_focused"
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
+    private const val KEY_EQ_DEVICE_PROFILES = "equalizer_device_profiles"
+    private const val KEY_EQ_PER_DEVICE = "equalizer_per_device"
+    private const val KEY_AUTO_EQ_TEXT = "auto_eq_profile_text"
+    private const val KEY_AUTO_EQ_NAME = "auto_eq_profile_name"
+    private const val KEY_AUTO_EQ_DEVICE = "auto_eq_device"
+    private const val KEY_AUTO_EQ_ENABLED = "auto_eq_enabled"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"

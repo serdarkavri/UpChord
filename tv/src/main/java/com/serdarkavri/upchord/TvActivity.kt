@@ -85,6 +85,7 @@ class TvActivity : ComponentActivity() {
             }
         }
         super.onDestroy()
+        com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine.release()
         TvRefreshRateController.detach()
     }
 }

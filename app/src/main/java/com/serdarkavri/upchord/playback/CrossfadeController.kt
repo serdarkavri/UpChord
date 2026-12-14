@@ -3221,6 +3221,16 @@ class CrossfadeController(
             if (handedOff) filters.outgoing(lowPassHz, highPassHz) else filters.incoming(lowPassHz, highPassHz)
         }
 
+        override fun incomingDuck(db: Float) {
+            if (!aimIncoming) return
+            if (handedOff) filters.incomingDuck(db) else filters.outgoingDuck(db)
+        }
+
+        override fun outgoingDuck(db: Float) {
+            if (!aimOutgoing) return
+            if (handedOff) filters.outgoingDuck(db) else filters.incomingDuck(db)
+        }
+
         override fun incomingLeadMs(): Long =
             if (handedOff) filters.incomingLeadMs() else filters.outgoingLeadMs()
 
@@ -3390,6 +3400,8 @@ class CrossfadeController(
             TransitionFilterProcessor.OPEN_HZ,
             entryHighPass(progress, amount, VOCAL_SEPARATION_HIGH_PASS_HZ, ENTRY_OPEN_BY),
         )
+        tracks.incomingDuck(0f)
+        tracks.outgoingDuck((-VOCAL_DUCK_DB * amount).toFloat())
     }
 
     /**
@@ -3563,6 +3575,8 @@ class CrossfadeController(
         )
         tracks.incoming(TransitionFilterProcessor.OPEN_HZ, entry)
         tracks.outgoing(blendExitLowPass(progress, clash), bassCutoff(handover))
+        tracks.incomingDuck(0f)
+        tracks.outgoingDuck((-VOCAL_DUCK_DB * clash).toFloat())
     }
 
     /**
@@ -4296,6 +4310,18 @@ class CrossfadeController(
          * clear step below that one leaves the two ranked the way their tiers are.
          */
         const val VOCAL_SEPARATION_HIGH_PASS_HZ = 700.0
+
+        /**
+         * The presence-band dip laid over the outgoing track at a full vocal
+         * collision, in decibels.
+         *
+         * The complementary low-pass and high-pass pull the voices apart at the
+         * edges; the 2 kHz presence band is where two leads still sit on top of
+         * each other, so a modest dip there is what stops the pair reading as one
+         * slurred vocal. Six is deliberate: enough to hear the clash go, not
+         * enough to hear a hole in the mix.
+         */
+        const val VOCAL_DUCK_DB = 6.0
 
         /**
          * [ENTRY_HIGH_PASS_HZ]'s counterpart for a beat-matched blend: lower, and

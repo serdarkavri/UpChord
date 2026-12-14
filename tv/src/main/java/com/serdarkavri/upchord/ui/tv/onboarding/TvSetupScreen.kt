@@ -49,7 +49,6 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.TvSettings
 import com.serdarkavri.upchord.ui.MainViewModel
 import com.serdarkavri.upchord.ui.tv.TvAppMark
-import com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine
 import com.serdarkavri.upchord.ui.tv.components.TvButton
 import com.serdarkavri.upchord.ui.tv.components.TvListRow
 import com.serdarkavri.upchord.ui.tv.components.tvClick
@@ -274,7 +273,6 @@ private fun TvPreferencesStep(onContinue: () -> Unit) {
                     value = if (spatial) "On" else "Off",
                     onClick = {
                         TvSettings.setSpatialAudioEnabled(!spatial)
-                        TvSpatialAudioEngine.setEnabled(!spatial)
                     },
                 )
             }

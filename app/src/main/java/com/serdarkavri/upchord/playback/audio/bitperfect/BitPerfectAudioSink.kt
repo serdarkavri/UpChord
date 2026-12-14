@@ -22,6 +22,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
+import com.serdarkavri.upchord.playback.dsd.DopPacker
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -66,9 +67,10 @@ internal class BitPerfectAudioSink(
         val channelCount = format.channelCount
         val sourceBits = BitPerfectPcm.sourceBits(encoding) ?: 0
         val frameBytes = BitPerfectPcm.bytesPerSample(encoding) * channelCount
+        val dop = format.containerMimeType == DopPacker.CONTAINER_MIME
 
         fun sameStream(other: Input?) = other != null && encoding == other.encoding &&
-            sampleRate == other.sampleRate && channelCount == other.channelCount
+            sampleRate == other.sampleRate && channelCount == other.channelCount && dop == other.dop
     }
 
     /** What a reopened transport must match for audio kept from the old one to play on it unchanged. */
@@ -156,6 +158,10 @@ internal class BitPerfectAudioSink(
         if (format.encoderDelay > 0 || format.encoderPadding > 0) return false
         val bits = BitPerfectPcm.sourceBits(format.pcmEncoding) ?: return false
         if (format.channelCount !in 1..2 || format.sampleRate <= 0) return false
+        val dop = format.containerMimeType == DopPacker.CONTAINER_MIME
+        if (dop) {
+            if (format.pcmEncoding != C.ENCODING_PCM_24BIT_PACKED || format.channelCount != 2) return false
+        }
         return outputs.canOpen(format.sampleRate, format.channelCount, bits, this)
     }
 
@@ -228,13 +234,30 @@ internal class BitPerfectAudioSink(
             while (buffer.remaining() >= input.frameBytes) {
                 output.clear()
                 val before = buffer.position()
-                val converter = converter
-                if (converter != null) {
-                    converter.process(buffer, output)
-                } else if (!BitPerfectPcm.convert(buffer, input.encoding, input.channelCount, requireNotNull(transport).outputBits, output)) {
-                    markInexact()
+                if (input.dop) {
+                    // DoP is already the exact wire format: copy it, never
+                    // convert it. Re-reading these as 24-bit PCM would still
+                    // round-trip, but any depth conversion would not.
+                    val frames = minOf(
+                        buffer.remaining() / input.frameBytes,
+                        output.remaining() / outputFrameBytes,
+                    )
+                    if (frames <= 0) return false
+                    val bytes = frames * input.frameBytes
+                    val slice = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+                    slice.limit(slice.position() + bytes)
+                    output.put(slice)
+                    buffer.position(buffer.position() + bytes)
+                    submittedFrames += frames
+                } else {
+                    val converter = converter
+                    if (converter != null) {
+                        converter.process(buffer, output)
+                    } else if (!BitPerfectPcm.convert(buffer, input.encoding, input.channelCount, requireNotNull(transport).outputBits, output)) {
+                        markInexact()
+                    }
+                    submittedFrames += (buffer.position() - before) / input.frameBytes
                 }
-                submittedFrames += (buffer.position() - before) / input.frameBytes
                 val blockEnd = buffer.position()
                 output.flip()
                 try {
@@ -430,7 +453,21 @@ internal class BitPerfectAudioSink(
         }
         transport = opened
         current = input
-        converter = if (opened.sampleRate != input.sampleRate || opened.validBits < input.sourceBits) {
+        if (input.dop && (opened.outputBits != 24 || opened.validBits < 24 ||
+                opened.sampleRate != input.sampleRate)
+        ) {
+            closeTransport()
+            throw AudioSink.InitializationException(
+                "DoP needs an exact 24-bit bit-perfect output at the DSD rate",
+                AudioTrack.STATE_UNINITIALIZED,
+                input.format,
+                /* isRecoverable = */ true,
+                null,
+            )
+        }
+        converter = if (input.dop) {
+            null
+        } else if (opened.sampleRate != input.sampleRate || opened.validBits < input.sourceBits) {
             DacFormatConverter(
                 encoding = input.encoding,
                 channels = input.channelCount,

@@ -32,7 +32,6 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.TvSettings
 import com.serdarkavri.upchord.ui.MainViewModel
 import com.serdarkavri.upchord.ui.tv.TvAppMark
-import com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine
 import com.serdarkavri.upchord.ui.tv.components.TvChromePinned
 import com.serdarkavri.upchord.ui.tv.components.TvListHeader
 import com.serdarkavri.upchord.ui.tv.components.TvListRow
@@ -209,7 +208,6 @@ fun TvSettingsScreen(
                     onFocused = { blurb = "Widens stereo music using the TV's audio virtualizer, where it has one." },
                     onClick = {
                         TvSettings.setSpatialAudioEnabled(!spatial)
-                        TvSpatialAudioEngine.setEnabled(!spatial)
                     },
                 )
             }

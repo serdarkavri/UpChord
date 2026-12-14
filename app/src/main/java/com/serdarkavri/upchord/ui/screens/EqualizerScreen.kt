@@ -1,5 +1,11 @@
 package com.serdarkavri.upchord.ui.screens
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.serdarkavri.upchord.ui.icons.SfIcons
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -37,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,8 +66,12 @@ import com.serdarkavri.upchord.R
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.EqualizerMode
 import com.serdarkavri.upchord.playback.AudioOutputStatus
+import com.serdarkavri.upchord.playback.AutoEqProfile
 import com.serdarkavri.upchord.playback.EqLayout
 import com.serdarkavri.upchord.playback.EqualizerPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
 import java.util.Locale
@@ -101,7 +112,32 @@ fun EqualizerScreen(
     val balance by AppSettings.equalizerBalance.collectAsStateWithLifecycle()
     val bands by AppSettings.equalizerBands.collectAsStateWithLifecycle()
     val preset by AppSettings.equalizerPreset.collectAsStateWithLifecycle()
+    val rememberPerDevice by AppSettings.rememberEqualizerPerDevice.collectAsStateWithLifecycle()
+    val autoEqEnabled by AppSettings.autoEqEnabled.collectAsStateWithLifecycle()
+    val autoEqName by AppSettings.autoEqProfileName.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+    val autoEqPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text == null) {
+                Toast.makeText(context, R.string.auto_eq_parse_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val parsed = withContext(Dispatchers.Default) { AutoEqProfile.parse(text) }
+            if (parsed == null) {
+                Toast.makeText(context, R.string.auto_eq_parse_failed, Toast.LENGTH_SHORT).show()
+            } else {
+                AppSettings.setAutoEqProfile(autoEqDisplayName(context, uri), text)
+            }
+        }
+    }
 
     val haptics = rememberHaptics()
 
@@ -133,6 +169,53 @@ fun EqualizerScreen(
                     AppSettings.setEqualizerEnabled(!enabled)
                 },
             )
+        }
+
+        SettingsGroup(footer = stringResource(R.string.equalizer_per_device_footer)) {
+            SettingsRow(
+                icon = SfIcons.Phone,
+                title = stringResource(R.string.equalizer_per_device),
+                subtitle = stringResource(R.string.equalizer_per_device_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = rememberPerDevice,
+                        onCheckedChange = {
+                            haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
+                            AppSettings.setRememberEqualizerPerDevice(it)
+                        },
+                    )
+                },
+                onClick = {
+                    haptics.play(if (!rememberPerDevice) Haptic.ToggleOn else Haptic.ToggleOff)
+                    AppSettings.setRememberEqualizerPerDevice(!rememberPerDevice)
+                },
+            )
+        }
+
+        SettingsGroup(header = stringResource(R.string.auto_eq), footer = stringResource(R.string.auto_eq_footer)) {
+            SettingsRow(
+                icon = SfIcons.GraphicEq,
+                title = stringResource(R.string.auto_eq_import),
+                subtitle = autoEqName ?: stringResource(R.string.auto_eq_none),
+                onClick = { autoEqPicker.launch(arrayOf("*/*")) },
+            )
+            if (autoEqName != null) {
+                RowDivider()
+                SettingsRow(
+                    title = stringResource(R.string.auto_eq_use),
+                    trailing = {
+                        IosSwitch(
+                            checked = autoEqEnabled,
+                            onCheckedChange = { AppSettings.setAutoEqEnabled(it) },
+                        )
+                    },
+                    onClick = { AppSettings.setAutoEqEnabled(!autoEqEnabled) },
+                )
+                RowDivider()
+                DestructiveRow(label = stringResource(R.string.auto_eq_clear)) {
+                    AppSettings.clearAutoEqProfile()
+                }
+            }
         }
 
         // Off, the whole apparatus below reads as unavailable rather than
@@ -861,6 +944,20 @@ private fun EqualizerPreset.localizedLabel(): String = stringResource(
         EqualizerPreset.CUSTOM -> R.string.eq_preset_custom
     },
 )
+
+/** The picked file's own name, for the row that shows which profile is loaded. */
+private fun autoEqDisplayName(context: Context, uri: Uri): String {
+    val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
+    context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0) {
+                cursor.getString(index)?.takeIf { it.isNotBlank() }?.let { return it }
+            }
+        }
+    }
+    return uri.lastPathSegment ?: "AutoEq"
+}
 
 private val PAD_HEIGHT = 230.dp
 private val PUCK_RADIUS = 19.dp

@@ -32,7 +32,7 @@ object LocalMediaRepository {
     // and Apple music downloads come as (AC-4, E-AC-3, ALAC). `dsf`/`dff` are
     // DSD, which DsdExtractor plays.
     private val localMusicExtensions = setOf(
-        "mp3", "m4a", "mp4", "flac", "ogg", "opus", "aac", "webm", "dsf", "dff",
+        "mp3", "m4a", "mp4", "flac", "ogg", "opus", "aac", "webm", "dsf", "dff", "ape", "wv",
     )
 
     private val nonMusicPathSegments = listOf(
@@ -505,6 +505,7 @@ object LocalMediaRepository {
             lower.endsWith(".flac") || lower.endsWith(".wav") ||
             lower.endsWith(".ogg") || lower.endsWith(".opus") ||
             lower.endsWith(".aac") || lower.endsWith(".webm") ||
+            lower.endsWith(".ape") || lower.endsWith(".wv") ||
             lower.endsWith(".3gp")
     }
 

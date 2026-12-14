@@ -235,6 +235,16 @@
     <string name="skip_silence_subtitle">Bir saniyeden uzun boşlukları kırp</string>
     <string name="skip_silence_float_subtitle">32 bit float çıkışta kullanılamaz</string>
     <string name="equalizer">Ekolayzır</string>
+    <string name="equalizer_per_device">Bu çıkış için hatırla</string>
+    <string name="equalizer_per_device_subtitle">Her hoparlör, kulaklık veya DAC kendi eğrisini saklar</string>
+    <string name="equalizer_per_device_footer">Çıkış türü ve adıyla tanınır; aynı cihaz yeniden bağlandığında eğrisi geri yüklenir.</string>
+    <string name="auto_eq">AutoEq profili</string>
+    <string name="auto_eq_import">Profil içe aktar</string>
+    <string name="auto_eq_none">Yok</string>
+    <string name="auto_eq_use">Bu profili kullan</string>
+    <string name="auto_eq_clear">Profili kaldır</string>
+    <string name="auto_eq_footer">Bu çıkış için AutoEq\'ten ParametricEQ veya GraphicEQ metni içe aktar. Açıkken yedi bant ve ton pedi uygulanmaz.</string>
+    <string name="auto_eq_parse_failed">Bu dosyada UpChord\'un okuyabileceği parametrik filtre yok</string>
     <string name="equalizer_subtitle">Cihazınızın sistem paneli</string>
     <string name="show_nerd_stats">Meraklılar için istatistikleri göster</string>
     <string name="show_nerd_stats_subtitle">Oynatıcıda codec, bit hızı ve örnekleme oranı</string>
@@ -1339,6 +1349,10 @@
     <string name="font_default_subtitle">SF Pro Display · Apple Music ağırlıkları</string>
     <string name="font_legacy_subtitle">SF Pro Display · Orijinal kalın ağırlıklar</string>
     <string name="font_footer">Eski, uygulamanın Apple Music\'e uyarlanmadan önce kullandığı daha kalın ve sıkı yazı tipini geri getirir.</string>
+    <string name="dsd_output">Yerel DSD (DoP)</string>
+    <string name="high_quality_resampling">Yüksek kaliteli yeniden örnekleme</string>
+    <string name="high_quality_resampling_subtitle">Android\'in mikseri yerine UpChord\'un kendi filtresiyle telefonun çıkış hızına çevir</string>
+    <string name="dsd_output_subtitle">Ham DSD\'yi PCM\'e çevirmek yerine DoP olarak DAC\'a gönderir. Çıkış DSD hızında 24 bit taşıyamıyorsa PCM\'e döner.</string>
     <string name="bit_perfect_output">Bit-perfect çıkış</string>
     <string name="bit_perfect_bypassed_footer">Bit-perfect çıkış hazır, bu nedenle soluk ayarlar atlanır ve Dolby Atmos sürümleri istenmez. DAC çıkarıldığında veya mod kapatıldığında yeniden çalışırlar.</string>
     <string name="bit_perfect_sheet_warning">Parçayı DAC\'a değiştirmeden gönderir. Ekolayzır, ses yüksekliği normalleştirme, çapraz geçiş, Automix, çalma hızı ve UpChord\'un ses düzeyi atlanır.</string>

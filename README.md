@@ -73,8 +73,19 @@ under the GPLv3, built with Kotlin, Jetpack Compose and Media3.
 #### Sound
 - **Bit-perfect USB output** — lossless tracks reach a USB DAC unchanged, at each track's own
   sample rate and bit depth.
+- **Native DSD (DoP)** — with direct USB output on, DSF/DFF can reach a DoP-capable DAC as raw
+  1-bit DSD instead of decimated PCM.
 - **Dolby Atmos** playback where the device has the decoders, and **DSD** (DSF/DFF) files.
-- **Equalizer, spatial audio and loudness normalization** in the app's own audio chain.
+- **APE and WavPack** files play through the bundled FFmpeg decoder alongside FLAC, ALAC and the
+  rest.
+- **ReplayGain / R128** — local files are levelled from their own tags, with YouTube's loudness
+  figure still taking priority.
+- **Equalizer, spatial audio and loudness normalization** in the app's own audio chain, with
+  per-output EQ profiles and **AutoEq ParametricEQ/GraphicEQ** import.
+- **True-peak limiting** — the chain's limiter reconstructs inter-sample peaks at 4× so a
+  full-scale master cannot clip in the DAC's reconstruction filter.
+- **Optional high-quality resampling** to the phone's own output rate, and a **TV spatializer**
+  that actually attaches to the playback session.
 - **Per-network quality** — separate ceilings for Wi-Fi and mobile data.
 - **Stats for nerds** — codec, bit depth, sample rate and source on the now-playing screen.
 

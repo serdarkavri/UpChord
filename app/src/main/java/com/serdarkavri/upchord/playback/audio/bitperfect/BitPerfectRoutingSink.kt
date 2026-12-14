@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioOffloadSupport
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
+import com.serdarkavri.upchord.playback.dsd.DopPacker
 import java.nio.ByteBuffer
 
 /**
@@ -66,16 +67,24 @@ internal class BitPerfectRoutingSink(
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         lastConfig = audioSinkConfig
+        val dop = isDop(audioSinkConfig.format)
         val target = if (bitPerfect.canAccept(audioSinkConfig.format)) {
             try {
                 bitPerfect.configure(audioSinkConfig)
                 bitPerfect
             } catch (error: AudioSink.ConfigurationException) {
+                if (dop) throw error
                 Log.i(TAG, "Using normal output: ${error.message}")
                 normal.configure(audioSinkConfig)
                 normal
             }
         } else {
+            if (dop) {
+                throw AudioSink.ConfigurationException(
+                    "DoP needs a 24-bit bit-perfect output",
+                    audioSinkConfig.format,
+                )
+            }
             normal.configure(audioSinkConfig)
             normal
         }
@@ -165,7 +174,7 @@ internal class BitPerfectRoutingSink(
     override fun handleDiscontinuity() = active.handleDiscontinuity()
 
     override fun supportsFormat(format: Format): Boolean =
-        bitPerfect.canAccept(format) || normal.supportsFormat(format)
+        if (isDop(format)) bitPerfect.canAccept(format) else bitPerfect.canAccept(format) || normal.supportsFormat(format)
 
     /**
      * Answered for the exclusive output first: this is what tells a FLAC
@@ -173,7 +182,9 @@ internal class BitPerfectRoutingSink(
      * hand over a 24-bit sample intact.
      */
     override fun getFormatSupport(format: Format): Int =
-        if (bitPerfect.canAccept(format)) {
+        if (isDop(format)) {
+            if (bitPerfect.canAccept(format)) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY else AudioSink.SINK_FORMAT_UNSUPPORTED
+        } else if (bitPerfect.canAccept(format)) {
             AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
         } else {
             normal.getFormatSupport(format)
@@ -231,12 +242,17 @@ internal class BitPerfectRoutingSink(
 
     /** The exclusive output failed; the stream carries on through [normal]. */
     private fun fallBack(error: Exception) {
+        // A DoP stream through an ordinary sink is noise, not a fallback.
+        if (lastConfig?.format?.let(::isDop) == true) throw error
         Log.w(TAG, "Bit-perfect output failed; continuing on normal output", error)
         bitPerfect.reset()
         active = normal
         lastConfig?.let(normal::configure)
         if (playing) normal.play()
     }
+
+    private fun isDop(format: Format): Boolean =
+        format.containerMimeType == DopPacker.CONTAINER_MIME
 
     private inline fun both(action: (AudioSink) -> Unit) {
         action(normal)

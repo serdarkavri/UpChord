@@ -85,6 +85,8 @@ import com.serdarkavri.upchord.playback.cast.Speakers
 import com.serdarkavri.upchord.playback.cast.CastStream
 import com.serdarkavri.upchord.playback.audio.PrecisionAudioSink
 import com.serdarkavri.upchord.playback.dsd.DsdExtractorsFactory
+import com.serdarkavri.upchord.playback.dsd.DsdOutputPolicy
+import com.serdarkavri.upchord.playback.extractor.ApeWavPackExtractorsFactory
 import com.serdarkavri.upchord.playback.audio.DirectAudioProbe
 import com.serdarkavri.upchord.playback.audio.OutputNegotiator
 import com.serdarkavri.upchord.playback.audio.PcmEncoding
@@ -144,6 +146,8 @@ import com.serdarkavri.upchord.data.scrobbling.ScrobbleManager
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.AudioQuality
 import com.serdarkavri.upchord.data.settings.BitPerfectMode
+import com.serdarkavri.upchord.data.settings.DeviceEqProfiles
+import com.serdarkavri.upchord.data.settings.DsdOutputMode
 import com.serdarkavri.upchord.data.settings.permits
 import com.serdarkavri.upchord.data.settings.EqualizerMode
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
@@ -673,6 +677,9 @@ class PlaybackService : MediaLibraryService() {
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
 
+    /** Last parsed AutoEq text, so a slider drag does not re-parse the file. */
+    private var autoEqParsed: Pair<String, AutoEqProfile.Parsed?>? = null
+
     /**
      * Loudness normalization, one per player like the other stages — see
      * [LoudnessProcessor] for why it stopped being a single session effect.
@@ -682,6 +689,9 @@ class PlaybackService : MediaLibraryService() {
     private val loudnessA = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private var loudnessRetryJob: Job? = null
+
+    /** Local files' own ReplayGain figures, read off the audio thread. */
+    private val replayGain = ReplayGainResolver(this)
 
     /** The platform audio session currently advertised to system audio tools. */
     private var advertisedAudioEffectSessionId: Int = C.AUDIO_SESSION_ID_UNSET
@@ -1876,7 +1886,7 @@ class PlaybackService : MediaLibraryService() {
         // cannot open at all. A DSD file leaves the extractor as float PCM.
         mediaSourceFactory = DefaultMediaSourceFactory(
             MusicOnlyPlayback.holdingFactory(AudioCache.playbackFactory(defaultDataSourceFactory)),
-            DsdExtractorsFactory(),
+            DsdExtractorsFactory(ApeWavPackExtractorsFactory()),
         )
             .setLoadErrorHandlingPolicy(PermanentAwareLoadErrorPolicy())
         // The watch, when it is the speaker, reads tracks through this same chain.
@@ -2122,6 +2132,10 @@ class PlaybackService : MediaLibraryService() {
                 override fun outgoing(lowPassHz: Float, highPassHz: Float) =
                     spareFilter.setCutoffs(lowPassHz, highPassHz)
 
+                override fun incomingDuck(db: Float) = activeFilter.setVocalDuck(db)
+
+                override fun outgoingDuck(db: Float) = spareFilter.setVocalDuck(db)
+
                 override fun incomingLeadMs(): Long = activeFilter.leadUs / 1000
 
                 override fun outgoingLeadMs(): Long = spareFilter.leadUs / 1000
@@ -2142,7 +2156,10 @@ class PlaybackService : MediaLibraryService() {
             // the session player at the handoff — so the incoming track is
             // levelled on its own sink before it renders a frame, and the
             // outgoing track keeps its own gain for the rest of the blend.
-            onArmIncoming = { item, nextId -> spareLoudness().track(item.mediaId, nextId) },
+            onArmIncoming = { item, nextId ->
+                spareLoudness().track(item.mediaId, nextId)
+                replayGain.request(item.mediaId, localPlaybackUri(item))
+            },
             onArmAutoMixIncoming = ::prefetchAutoMixIncoming,
             // Both sinks, not a role: the trim is about what the pair sums to.
             onBlendHeadroom = { trim ->
@@ -4196,6 +4213,7 @@ class PlaybackService : MediaLibraryService() {
         // [Player.Listener.onMediaItemTransition] via [swappingMediaId] — which
         // is precisely what carries the applied gain across the swap.
         setupLoudness(mediaItem?.mediaId)
+        replayGain.request(mediaItem?.mediaId, localPlaybackUri(mediaItem))
         scheduleLoudnessRetry(mediaItem?.mediaId)
 
         // Keep a real, bounded history in the player rather than merely hiding
@@ -6345,19 +6363,8 @@ class PlaybackService : MediaLibraryService() {
         if (mediaId.startsWith("content://") || mediaId.startsWith("file://") || mediaId.startsWith("/")) {
             return true
         }
-        val uri = mediaItem?.localConfiguration?.uri
-        if (uri != null && (uri.scheme == "file" || uri.scheme == "content")) {
-            return true
-        }
-        val requestUri = mediaItem?.requestMetadata?.mediaUri
-        if (requestUri != null && (requestUri.scheme == "file" || requestUri.scheme == "content")) {
-            return true
-        }
+        if (localPlaybackUri(mediaItem) != null) return true
         val extras = mediaItem?.mediaMetadata?.extras
-        val localUri = extras?.getString(EXTRA_LOCAL_URI)
-        if (!localUri.isNullOrBlank() && (localUri.startsWith("content://") || localUri.startsWith("file://"))) {
-            return true
-        }
         val localPath = extras?.getString(EXTRA_LOCAL_PATH)
         if (!localPath.isNullOrBlank()) {
             return true
@@ -6366,6 +6373,16 @@ class PlaybackService : MediaLibraryService() {
             return true
         }
         return false
+    }
+
+    /** The on-disk URI of [mediaItem], wherever this item happens to carry it. */
+    private fun localPlaybackUri(mediaItem: MediaItem?): Uri? {
+        val candidates = sequenceOf(
+            mediaItem?.localConfiguration?.uri,
+            mediaItem?.requestMetadata?.mediaUri,
+            mediaItem?.mediaMetadata?.extras?.getString(EXTRA_LOCAL_URI)?.let(Uri::parse),
+        )
+        return candidates.firstOrNull { it != null && (it.scheme == "file" || it.scheme == "content") }
     }
 
     private fun currentSourceName(mediaId: String?, mediaItem: MediaItem?): String? {
@@ -7533,6 +7550,29 @@ class PlaybackService : MediaLibraryService() {
                 dspChain = dspChain,
                 enableFloatOutput = enableFloatOutput,
                 preferredOutputEncodingProvider = { format -> resolvePreferredOutputEncoding(format) },
+                // The primary output's own rate, asked of AudioManager rather
+                // than guessed. Only the routes that share that mixer qualify;
+                // USB and Bluetooth have their own clocks (and their own
+                // bit-perfect path), and are left alone.
+                outputRateProvider = { format ->
+                    if (!AppSettings.highQualityResampling.value) {
+                        null
+                    } else if (AppSettings.crossfadeSeconds.value > 0 || AppSettings.smartFadeEnabled.value) {
+                        // Two players blending have their own timing; a
+                        // resampler's window delay would land in the overlap.
+                        null
+                    } else {
+                        val route = AudioOutputStatus.current.value.routeKind
+                        if (route != AudioRouting.Kind.PHONE && route != AudioRouting.Kind.WIRED) {
+                            null
+                        } else {
+                            runCatching {
+                                audioManager?.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
+                            }.getOrNull()
+                                ?.takeIf { it != format.sampleRate && it in format.sampleRate / 2..format.sampleRate * 2 }
+                        }
+                    }
+                },
                 // Which of the two sinks the listener can hear, told by the
                 // role its transition filter currently holds — [activeFilter]
                 // and [spareFilter] trade places at every handoff. Only the
@@ -7993,6 +8033,62 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
         }
         scope.launch {
+            // A sink's output rate is chosen at configure time, so changing
+            // this has to rebuild the players rather than wait for a skip.
+            AppSettings.highQualityResampling
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { requestOutputReconfiguration(rebuild = true) }
+        }
+        scope.launch {
+            // DoP changes the format the DSD extractor builds, so the decision
+            // has to be ready before the next DSD track's source is created.
+            combine(
+                AppSettings.dsdOutput,
+                AppSettings.bitPerfectMode,
+                AppSettings.crossfadeSeconds,
+                AppSettings.smartFadeEnabled,
+                AppSettings.convertForLimitedDac,
+            ) { dsd, mode, crossfade, smartFade, convert ->
+                listOf(dsd, mode, crossfade, smartFade, convert)
+            }
+                .distinctUntilChanged()
+                .collect { values ->
+                    val dsd = values[0] as DsdOutputMode
+                    val mode = values[1] as BitPerfectMode
+                    val crossfade = values[2] as Int
+                    val smartFade = values[3] as Boolean
+                    val convert = values[4] as Boolean
+                    // One exclusive stream: a crossfade's second player would
+                    // be refused the DAC, and a DoP fallback to the normal
+                    // sink is noise. PCM decimation is the safe answer there.
+                    // DoP is only chosen for the direct USB driver, where the
+                    // wire rate is exact; a converted or mixer path may not be.
+                    if (dsd == DsdOutputMode.DOP && mode == BitPerfectMode.USB_DIRECT &&
+                        crossfade == 0 && !smartFade && !convert
+                    ) {
+                        val outputs = BitPerfectOutput.forContext(this@PlaybackService)
+                        DsdOutputPolicy.configure(true) { rate, channels ->
+                            outputs.canOpen(rate, channels, 24, DsdOutputPolicy)
+                        }
+                    } else {
+                        DsdOutputPolicy.configure(false, null)
+                    }
+                }
+        }
+        scope.launch {
+            // The output is part of the equaliser's identity when per-device
+            // memory is on; bind first so the settings collector below renders
+            // the profile rather than the previous output's sliders.
+            AudioOutputStatus.current
+                .map { DeviceEqProfiles.keyOf(it.routeKind, it.deviceName) }
+                .distinctUntilChanged()
+                .collect { key ->
+                    AppSettings.bindEqualizerToDevice(key)
+                    applyEqualizer()
+                }
+        }
+        scope.launch {
             AppSettings.loudnessNormalization.collect {
                 setupLoudness(player?.currentMediaItem?.mediaId)
             }
@@ -8023,6 +8119,8 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerFocused,
                 AppSettings.equalizerBalance,
                 AppSettings.equalizerBands,
+                AppSettings.autoEqEnabled,
+                AppSettings.autoEqProfileText,
             ) { }.collect { applyEqualizer() }
         }
     }
@@ -8042,7 +8140,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applyEqualizer() {
         val enabled = AppSettings.equalizerEnabled.value
-        val curve = when (AppSettings.equalizerMode.value) {
+        val curve = autoEqCurve() ?: when (AppSettings.equalizerMode.value) {
             EqualizerMode.DYNAMIC -> toneCurve(
                 x = AppSettings.equalizerToneX.value,
                 y = AppSettings.equalizerToneY.value,
@@ -8053,6 +8151,26 @@ class PlaybackService : MediaLibraryService() {
         val balance = AppSettings.equalizerBalance.value
         equalizerProcessorA.setTuning(enabled, curve, balance)
         equalizerProcessorB.setTuning(enabled, curve, balance)
+    }
+
+    /**
+     * The imported profile, while it is on and this is the output it was
+     * imported for. An AutoEq correction is measured for one pair of
+     * headphones; applying it to the phone speaker is worse than flat.
+     */
+    private fun autoEqCurve(): EqCurve? {
+        if (!AppSettings.autoEqEnabled.value) return null
+        val importedFor = AppSettings.autoEqDeviceKey.value
+        val current = AppSettings.equalizerDeviceKey.value
+        if (importedFor != null && current != null && importedFor != current) return null
+        val text = AppSettings.autoEqProfileText.value ?: return null
+        val cached = autoEqParsed
+        val parsed = if (cached?.first == text) {
+            cached.second
+        } else {
+            AutoEqProfile.parse(text).also { autoEqParsed = text to it }
+        }
+        return parsed?.curve
     }
 
     /**
@@ -8093,8 +8211,12 @@ class PlaybackService : MediaLibraryService() {
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null
         val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id) ?: return null
-        return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
+        // YouTube's own figure describes the stream it served, so it wins. A
+        // local file has none, and its ReplayGain tag is the answer instead.
+        StreamResolver.loudnessDbFor(id)?.let { loudnessDb ->
+            return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
+        }
+        return replayGain.cachedMb(id)?.coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
     /**
@@ -8120,11 +8242,13 @@ class PlaybackService : MediaLibraryService() {
 
     private fun publishLoudnessFor(mediaId: String?) {
         val gainMb = loudnessGainMb(mediaId)
+        // A local file's ReplayGain has no LUFS figure to pair with it; the
+        // readout still shows the gain it is applying.
         val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)
-        if (gainMb == null || lufs == null) {
+        if (gainMb == null) {
             AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
         } else {
-            AudioOutputStatus.publishLoudness(gainDb = gainMb / 100f, lufs = lufs.toFloat())
+            AudioOutputStatus.publishLoudness(gainDb = gainMb / 100f, lufs = lufs?.toFloat())
         }
     }
 
@@ -8525,6 +8649,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyrics = null
         cancelPrefetch()
         trackAnalyzer.release()
+        replayGain.shutdown()
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never

@@ -175,6 +175,7 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
 import com.serdarkavri.upchord.data.settings.BitPerfectMode
+import com.serdarkavri.upchord.data.settings.DsdOutputMode
 import com.serdarkavri.upchord.playback.AudioOutputStatus
 import com.serdarkavri.upchord.playback.audio.bitperfect.BitPerfectOutput
 import com.serdarkavri.upchord.data.settings.AutomixPerformanceMode
@@ -291,6 +292,8 @@ fun SettingsScreen(
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
     val bitPerfectMode by AppSettings.bitPerfectMode.collectAsStateWithLifecycle()
+    val dsdOutput by AppSettings.dsdOutput.collectAsStateWithLifecycle()
+    val highQualityResampling by AppSettings.highQualityResampling.collectAsStateWithLifecycle()
     val bitPerfectStatus by BitPerfectOutput.status.collectAsStateWithLifecycle()
     val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
     val dacVolume by BitPerfectOutput.hardwareVolume.collectAsStateWithLifecycle()
@@ -702,6 +705,21 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val resamplingTitle = stringResource(R.string.high_quality_resampling)
+            row(resamplingTitle, "resample", "sample rate", "src", "48", "44.1") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = resamplingTitle,
+                    subtitle = stringResource(R.string.high_quality_resampling_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = highQualityResampling,
+                            onCheckedChange = AppSettings::setHighQualityResampling,
+                        )
+                    },
+                    onClick = { AppSettings.setHighQualityResampling(!highQualityResampling) },
+                )
+            }
             val preferUsbDacTitle = stringResource(R.string.prefer_usb_dac)
             row(preferUsbDacTitle, "headphone", "output") {
                 SettingsSubRow(
@@ -765,6 +783,19 @@ fun SettingsScreen(
                         checked = usbAllowFixedVolume,
                         onCheckedChange = { on ->
                             if (on) onConfirmFixedVolume() else AppSettings.setUsbAllowFixedVolume(false)
+                        },
+                    )
+                }
+            }
+            if (bitPerfectMode != BitPerfectMode.OFF && bitPerfectMode.isSupported) {
+                val dsdTitle = stringResource(R.string.dsd_output)
+                row(dsdTitle, "dsd", "dop", "sacd", "usb", "dac", divided = false) {
+                    SettingsSubRow(
+                        title = dsdTitle,
+                        subtitle = stringResource(R.string.dsd_output_subtitle),
+                        checked = dsdOutput == DsdOutputMode.DOP,
+                        onCheckedChange = { useDop ->
+                            AppSettings.setDsdOutput(if (useDop) DsdOutputMode.DOP else DsdOutputMode.PCM)
                         },
                     )
                 }

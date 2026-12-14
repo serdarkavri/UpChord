@@ -323,6 +323,16 @@
     <string name="equalizer">Equalizer</string>
     <string name="equalizer_subtitle">Tone, seven bands and balance</string>
     <string name="equalizer_footer">Shapes the sound inside UpChord, before it reaches the system.</string>
+    <string name="equalizer_per_device">Remember for this output</string>
+    <string name="equalizer_per_device_subtitle">Each speaker, headset or DAC keeps its own curve</string>
+    <string name="equalizer_per_device_footer">The output is identified by its kind and name, so reconnecting the same device restores its curve.</string>
+    <string name="auto_eq">AutoEq profile</string>
+    <string name="auto_eq_import">Import profile</string>
+    <string name="auto_eq_none">None</string>
+    <string name="auto_eq_use">Use this profile</string>
+    <string name="auto_eq_clear">Remove profile</string>
+    <string name="auto_eq_footer">Import ParametricEQ or GraphicEQ text from AutoEq for this output. While it is on, the seven bands and the tone pad are not applied.</string>
+    <string name="auto_eq_parse_failed">That file has no parametric filters UpChord can read</string>
     <string name="equalizer_dynamic">Dynamic</string>
     <string name="equalizer_manual">Manual</string>
     <string name="equalizer_tone">Tone</string>
@@ -1052,6 +1062,10 @@
     <string name="prefer_usb_dac">Prefer USB DAC</string>
 
     <string name="bit_perfect_output">Bit-perfect output</string>
+    <string name="high_quality_resampling">High-quality resampling</string>
+    <string name="high_quality_resampling_subtitle">Resample to the phone\'s output rate with UpChord\'s own filter instead of Android\'s mixer</string>
+    <string name="dsd_output">Native DSD (DoP)</string>
+    <string name="dsd_output_subtitle">Sends raw DSD to the DAC as DoP instead of converting it to PCM. Falls back to PCM unless the output can carry 24-bit at the DSD rate.</string>
     <string name="bit_perfect_bypassed_footer">Bit-perfect output is ready, so the faded settings are bypassed and Dolby Atmos versions aren\'t requested. They work again when the DAC is disconnected or the mode is off.</string>
     <string name="bit_perfect_sheet_warning">Sends the track to the DAC unchanged. The equalizer, loudness normalization, crossfade, Automix, playback speed and UpChord\'s volume are bypassed.</string>
     <string name="bit_perfect_mode_off_subtitle">Audio goes through Android\'s mixer and UpChord\'s effects.</string>

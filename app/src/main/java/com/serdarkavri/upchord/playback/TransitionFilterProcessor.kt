@@ -12,6 +12,7 @@ import java.nio.ByteOrder
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.tan
 
 /**
@@ -33,15 +34,33 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     @Volatile
     private var targetHighPassHz: Float = OFF_HZ
 
+    /**
+     * Dip applied to the vocal band on top of the cutoffs, in decibels, at most
+     * zero. The low-pass takes the outgoing voice's top and the high-pass lifts
+     * the incoming one's body, but both leave the 1–4 kHz presence band where
+     * two leads fight; this is the narrow correction for that.
+     */
+    @Volatile
+    private var targetDuckDb: Float = 0f
+
     private var channelCount = 0
     private var sampleRate = 0
 
     private var currentLowPassHz = OPEN_HZ
     private var currentHighPassHz = OFF_HZ
+    private var currentDuckDb = 0f
 
     /** Two integrator states per second-order section, per channel. */
     private var lowState = FloatArray(0)
     private var highState = FloatArray(0)
+
+    /** One section's state per channel for the vocal-band dip. */
+    private var duckState = FloatArray(0)
+    private var duckA1 = 0f
+    private var duckA2 = 0f
+    private var duckA3 = 0f
+    private var duckMixInput = 1f
+    private var duckMixBand = 0f
 
     private val lowA1 = FloatArray(STAGES)
     private val lowA2 = FloatArray(STAGES)
@@ -121,14 +140,26 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     }
 
     /** Parks both filters. Glided, not snapped. */
-    fun open() = setCutoffs(OPEN_HZ, OFF_HZ)
+    fun open() {
+        setCutoffs(OPEN_HZ, OFF_HZ)
+        setVocalDuck(0f)
+    }
+
+    /**
+     * Dips the 1–4 kHz presence band by [db] (0 to -9) for as long as two
+     * vocals are colliding. Glided with the cutoffs.
+     */
+    fun setVocalDuck(db: Float) {
+        targetDuckDb = db.coerceIn(-MAX_DUCK_DB, 0f)
+    }
 
     /** Whether the feedback delay is currently adding wet signal. */
     val isEchoing: Boolean get() = echoEngaged
 
     val isFiltering: Boolean
         get() = targetLowPassHz < OPEN_HZ || targetHighPassHz > OFF_HZ ||
-            currentLowPassHz < OPEN_HZ - SETTLED_HZ || currentHighPassHz > OFF_HZ + SETTLED_HZ
+            currentLowPassHz < OPEN_HZ - SETTLED_HZ || currentHighPassHz > OFF_HZ + SETTLED_HZ ||
+            targetDuckDb < -SETTLED_DB || currentDuckDb < -SETTLED_DB
 
     /**
      * Engages the echo out, or moves it: [delaySeconds] between repeats, [send]
@@ -175,8 +206,13 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             lowState = FloatArray(requiredSize)
             highState = FloatArray(requiredSize)
         }
+        if (duckState.size != channelCount * 2) {
+            duckState = FloatArray(channelCount * 2)
+        }
         currentLowPassHz = targetLowPassHz
         currentHighPassHz = targetHighPassHz
+        currentDuckDb = targetDuckDb
+        if (currentDuckDb < -SETTLED_DB) updateDuckCoefficients()
         if (echoLow.size != channelCount) {
             echoLow = FloatArray(channelCount)
             echoHigh = FloatArray(channelCount)
@@ -203,8 +239,10 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     private fun filter(block: AudioBlock, frameCount: Int) {
         val targetLow = targetLowPassHz
         val targetHigh = targetHighPassHz
-        val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ &&
-            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ
+        val targetDuck = targetDuckDb
+        val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ && targetDuck >= -SETTLED_DB &&
+            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ &&
+            currentDuckDb >= -SETTLED_DB
         if (parked) {
             clearStateIfNeeded()
             return
@@ -217,10 +255,13 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             val subBlock = min(remaining, GLIDE_FRAMES)
             currentLowPassHz = glide(currentLowPassHz, targetLow)
             currentHighPassHz = glide(currentHighPassHz, targetHigh)
+            currentDuckDb = currentDuckDb + (targetDuck - currentDuckDb) * GLIDE_RATE
             val lowOn = currentLowPassHz < OPEN_HZ - SETTLED_HZ
             val highOn = currentHighPassHz > OFF_HZ + SETTLED_HZ
+            val duckOn = currentDuckDb < -SETTLED_DB
             if (lowOn) updateLowCoefficients()
             if (highOn) updateHighCoefficients()
+            if (duckOn) updateDuckCoefficients()
 
             for (f in 0 until subBlock) {
                 val baseIdx = (frameOffset + f) * channelCount
@@ -228,6 +269,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
                     var sample = block.samples[baseIdx + channel]
                     if (lowOn) sample = lowPass(channel, sample)
                     if (highOn) sample = highPass(channel, sample)
+                    if (duckOn) sample = duck(channel, sample)
                     // Headroom preserved: no clamping to [-1.0f, +1.0f]
                     block.samples[baseIdx + channel] = sample
                 }
@@ -256,8 +298,10 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     override fun onFlush() {
         lowState.fill(0f)
         highState.fill(0f)
+        duckState.fill(0f)
         currentLowPassHz = targetLowPassHz
         currentHighPassHz = targetHighPassHz
+        currentDuckDb = targetDuckDb
         // Whatever the ring holds is from before the seek; start it clean.
         echoSeenGeneration = echoGeneration - 1
     }
@@ -267,8 +311,11 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoSeenGeneration = echoGeneration - 1
         targetLowPassHz = OPEN_HZ
         targetHighPassHz = OFF_HZ
+        targetDuckDb = 0f
+        currentDuckDb = 0f
         lowState = FloatArray(0)
         highState = FloatArray(0)
+        duckState = FloatArray(0)
         channelCount = 0
         sampleRate = 0
     }
@@ -282,8 +329,10 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
         val targetLow = targetLowPassHz
         val targetHigh = targetHighPassHz
-        val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ &&
-            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ
+        val targetDuck = targetDuckDb
+        val parked = targetLow >= OPEN_HZ && targetHigh <= OFF_HZ && targetDuck >= -SETTLED_DB &&
+            currentLowPassHz >= OPEN_HZ - SETTLED_HZ && currentHighPassHz <= OFF_HZ + SETTLED_HZ &&
+            currentDuckDb >= -SETTLED_DB
         if (parked) {
             clearStateIfNeeded()
             outputBuffer.put(inputBuffer)
@@ -301,16 +350,20 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
             val subBlock = min(remaining, GLIDE_FRAMES)
             currentLowPassHz = glide(currentLowPassHz, targetLow)
             currentHighPassHz = glide(currentHighPassHz, targetHigh)
+            currentDuckDb = currentDuckDb + (targetDuck - currentDuckDb) * GLIDE_RATE
             val lowOn = currentLowPassHz < OPEN_HZ - SETTLED_HZ
             val highOn = currentHighPassHz > OFF_HZ + SETTLED_HZ
+            val duckOn = currentDuckDb < -SETTLED_DB
             if (lowOn) updateLowCoefficients()
             if (highOn) updateHighCoefficients()
+            if (duckOn) updateDuckCoefficients()
 
             repeat(subBlock) {
                 for (channel in 0 until channelCount) {
                     var sample = inputBuffer.short.toFloat() * invScale
                     if (lowOn) sample = lowPass(channel, sample)
                     if (highOn) sample = highPass(channel, sample)
+                    if (duckOn) sample = duck(channel, sample)
                     outputBuffer.putShort(PcmBoundary.clamp16FromFloat(sample))
                 }
             }
@@ -332,6 +385,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         if (!filterStateDirty) return
         lowState.fill(0f)
         highState.fill(0f)
+        duckState.fill(0f)
         filterStateDirty = false
     }
 
@@ -452,6 +506,32 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         }
     }
 
+    /** One peaking section over the presence band — see [setVocalDuck]. */
+    private fun updateDuckCoefficients() {
+        if (sampleRate <= 0) return
+        val a = 10f.pow(currentDuckDb / 40f)
+        val g = tan(Math.PI * usableCutoff(DUCK_HZ) / sampleRate).toFloat()
+        val k = 1f / (DUCK_Q * a)
+        duckMixInput = 1f
+        duckMixBand = k * (a * a - 1f)
+        val d = 1f / (1f + g * (g + k))
+        duckA1 = d
+        duckA2 = g * d
+        duckA3 = g * (g * d)
+    }
+
+    private fun duck(channel: Int, input: Float): Float {
+        val i = channel * 2
+        val ic1 = duckState[i]
+        val ic2 = duckState[i + 1]
+        val v3 = input - ic2
+        val v1 = duckA1 * ic1 + duckA2 * v3
+        val v2 = ic2 + duckA2 * ic1 + duckA3 * v3
+        duckState[i] = 2f * v1 - ic1
+        duckState[i + 1] = 2f * v2 - ic2
+        return duckMixInput * input + duckMixBand * v1
+    }
+
     private fun lowPass(channel: Int, input: Float): Float {
         var value = input
         for (stage in 0 until STAGES) {
@@ -514,6 +594,18 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         /** How close to a parked value counts as parked, so a glide terminates. */
         private const val SETTLED_HZ = 1f
 
+        /** How close to zero a duck counts as off. */
+        private const val SETTLED_DB = 0.01f
+
+        /** Centre of the presence band two lead vocals fight over. */
+        private const val DUCK_HZ = 2_000f
+
+        /** Wide enough to cover a voice, narrow enough to leave the mix around it. */
+        private const val DUCK_Q = 0.7f
+
+        /** The most this ever takes off; damage control, not a filter ride. */
+        private const val MAX_DUCK_DB = 9f
+
         /** Keeps `tan` away from its pole at Nyquist. */
         private const val MAX_CUTOFF_FRACTION = 0.45f
 
@@ -558,6 +650,12 @@ interface TransitionFilters {
     /** The track fading out — the ghost player. */
     fun outgoing(lowPassHz: Float, highPassHz: Float)
 
+    /** Presence-band dip on the arriving track — see [TransitionFilterProcessor.setVocalDuck]. */
+    fun incomingDuck(db: Float) = Unit
+
+    /** Presence-band dip on the leaving track — see [TransitionFilterProcessor.setVocalDuck]. */
+    fun outgoingDuck(db: Float) = Unit
+
     /**
      * How far ahead of the speaker each side's filter is running, in that
      * track's media milliseconds — see [TransitionFilterProcessor.leadUs].
@@ -577,6 +675,8 @@ interface TransitionFilters {
     fun open() {
         incoming(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
         outgoing(TransitionFilterProcessor.OPEN_HZ, TransitionFilterProcessor.OFF_HZ)
+        incomingDuck(0f)
+        outgoingDuck(0f)
     }
 
     /** For callers with no audio sink to filter — tests, and the default wiring. */

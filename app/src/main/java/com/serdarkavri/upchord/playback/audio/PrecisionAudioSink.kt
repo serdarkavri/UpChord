@@ -65,6 +65,12 @@ class PrecisionAudioSink(
     private val enableFloatOutput: Boolean,
     private val preferredOutputEncodingProvider: ((Format) -> PcmEncoding?)? = null,
     /**
+     * The rate the output should really run at, when UpChord is to resample
+     * into it instead of leaving the conversion to AudioFlinger. Null keeps the
+     * source's own rate, which is the default and the bit-exact choice.
+     */
+    private val outputRateProvider: ((Format) -> Int?)? = null,
+    /**
      * Whether this sink is the one the listener can currently hear.
      *
      * A crossfade keeps two players alive, each with its own sink, both writing
@@ -97,6 +103,12 @@ class PrecisionAudioSink(
 
     /** Sample rate of the configured format, for timestamping split sub-blocks. */
     private var configuredSampleRate: Int = 0
+
+    /** The rate the delegate and the DSP chain run at; equal to the source unless resampling. */
+    private var outputSampleRate: Int = 0
+
+    private var resampler: StreamingResampler? = null
+    private var resampledBlock: AudioBlock? = null
 
     private var audioBlock: AudioBlock = AudioBlock(
         channelCount = AudioBlock.DEFAULT_CHANNELS,
@@ -174,18 +186,40 @@ class PrecisionAudioSink(
                 val sampleRate = format.sampleRate
                 val channelCount = format.channelCount
 
+                // A trusted output rate, not a guess: the provider answers
+                // only when the route's own rate is known and within one
+                // octave of the source.
+                val targetRate = outputRateProvider?.invoke(format)?.takeIf {
+                    it != sampleRate && it >= sampleRate / 2 && it <= sampleRate * 2
+                }
+                outputSampleRate = targetRate ?: sampleRate
+                resampler = targetRate?.let {
+                    StreamingResampler(sampleRate, it, channelCount, DEFAULT_CAPACITY_FRAMES)
+                }
+                resampledBlock = if (resampler != null) {
+                    AudioBlock(channelCount, DEFAULT_CAPACITY_FRAMES * 2 + 16)
+                } else {
+                    null
+                }
+
                 // 1. Configure the Float32 DSP chain
-                dspChain.configure(sampleRate, channelCount)
+                dspChain.configure(outputSampleRate, channelCount)
 
                 // 2. Ensure internal buffers are sized for max frames and channel count
                 ensureBuffers(channelCount)
                 configuredSampleRate = sampleRate
 
+                val outputFormat = if (outputSampleRate != sampleRate) {
+                    format.buildUpon().setSampleRate(outputSampleRate).build()
+                } else {
+                    format
+                }
+
                 // 3. Determine target output encoding
-                val floatFormat = format.buildUpon()
+                val floatFormat = outputFormat.buildUpon()
                     .setPcmEncoding(C.ENCODING_PCM_FLOAT)
                     .build()
-                val pcm16Format = format.buildUpon()
+                val pcm16Format = outputFormat.buildUpon()
                     .setPcmEncoding(C.ENCODING_PCM_16BIT)
                     .build()
 
@@ -195,7 +229,7 @@ class PrecisionAudioSink(
                 )
 
                 // 4. Configure delegate DefaultAudioSink
-                val delegateFormat = format.buildUpon()
+                val delegateFormat = outputFormat.buildUpon()
                     .setPcmEncoding(targetEncoding.toMedia3PcmEncoding())
                     .build()
 
@@ -256,6 +290,9 @@ class PrecisionAudioSink(
                     isPrecisionActive = false
                     inputPcmEncoding = null
                     targetOutputEncoding = null
+                    resampler = null
+                    resampledBlock = null
+                    outputSampleRate = 0
                 }
             }
         }
@@ -268,6 +305,9 @@ class PrecisionAudioSink(
         inputPcmEncoding = null
         targetOutputEncoding = null
         configuredSampleRate = 0
+        outputSampleRate = 0
+        resampler = null
+        resampledBlock = null
         publishLoopFormat(0, 0, false)
         if (isAudible()) {
             AudioOutputStatus.publishOutputExactness(
@@ -409,12 +449,18 @@ class PrecisionAudioSink(
             }
 
             // Process normalized Float32 samples through custom DSP chain
-            dspChain.process(audioBlock)
+            val processed = processForOutput()
+            if (processed.frameCount == 0) {
+                // The resampler's window is still filling; this input is not
+                // lost, its output arrives with the next block.
+                framesEmittedForInput += decodedFrames
+                continue
+            }
 
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
             outputByteBuffer.clear()
             PcmBoundary.encode(
-                sourceBlock = audioBlock,
+                sourceBlock = processed,
                 encoding = outEncoding,
                 outputBuffer = outputByteBuffer,
                 dither = outEncoding == PcmEncoding.PCM_16BIT && inEncoding != PcmEncoding.PCM_16BIT,
@@ -422,8 +468,9 @@ class PrecisionAudioSink(
             outputByteBuffer.flip()
 
             val blockTimeUs = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
-            if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
-                processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
+            if (blockTimeUs != C.TIME_UNSET && outputSampleRate > 0) {
+                processedEndUs = blockTimeUs +
+                    Util.sampleCountToDurationUs(processed.frameCount.toLong(), outputSampleRate)
             }
             // The access-unit count describes the whole decoder buffer, so it is
             // reported once, on the first piece of it.
@@ -482,7 +529,10 @@ class PrecisionAudioSink(
      * first, is not.
      */
     override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
-        if (streaming) dspChain.onStreamBoundary()
+        if (streaming) {
+            dspChain.onStreamBoundary()
+            resampler?.reset()
+        }
         loop.streamOffsetUs = outputStreamOffsetUs
         super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
@@ -513,6 +563,23 @@ class PrecisionAudioSink(
     }
 
     // ---- The Automix loop mix ---------------------------------------------------------------
+
+    /**
+     * Runs the block through the resampler (when one is configured) and then
+     * the DSP chain, returning the block to encode. Zero frames means the
+     * resampler's window is still filling; the caller keeps the input.
+     */
+    private fun processForOutput(): AudioBlock {
+        val resampler = resampler
+        val resampled = resampledBlock
+        if (resampler == null || resampled == null) {
+            dspChain.process(audioBlock)
+            return audioBlock
+        }
+        val frames = resampler.process(audioBlock, resampled)
+        if (frames > 0) dspChain.process(resampled)
+        return resampled
+    }
 
     private fun publishLoopFormat(sampleRate: Int, channelCount: Int, precision: Boolean) {
         loop.sampleRate = sampleRate
@@ -589,13 +656,16 @@ class PrecisionAudioSink(
             audioBlock.reset(frames)
             arm.renderer.render(loopNextFrame, audioBlock.samples, 0, frames)
             loopNextFrame += frames
-            dspChain.process(audioBlock)
-            outputByteBuffer.clear()
-            PcmBoundary.encode(sourceBlock = audioBlock, encoding = outEncoding, outputBuffer = outputByteBuffer)
-            outputByteBuffer.flip()
+            val processed = processForOutput()
+            if (processed.frameCount > 0) {
+                outputByteBuffer.clear()
+                PcmBoundary.encode(sourceBlock = processed, encoding = outEncoding, outputBuffer = outputByteBuffer)
+                outputByteBuffer.flip()
+            }
             val blockUs = loopNextUs
             loopNextUs += Util.sampleCountToDurationUs(frames.toLong(), configuredSampleRate)
             processedEndUs = loopNextUs
+            if (processed.frameCount == 0) return@repeat
             pendingPresentationTimeUs = blockUs
             pendingAccessUnitCount = 0
             val consumed = delegate.handleBuffer(outputByteBuffer, blockUs, 0)
@@ -671,6 +741,7 @@ class PrecisionAudioSink(
         if (isPrecisionActive) {
             dspChain.flush()
         }
+        resampler?.reset()
         delegate.flush()
     }
 
@@ -695,6 +766,9 @@ class PrecisionAudioSink(
         targetOutputEncoding = null
         activeFormat = null
         configuredSampleRate = 0
+        outputSampleRate = 0
+        resampler = null
+        resampledBlock = null
         if (isAudible()) {
             AudioOutputStatus.publishOutputExactness(exact = false, detail = null)
             AudioOutputStatus.publishDsp(
@@ -852,7 +926,8 @@ class PrecisionAudioSink(
             audioBlock.reset(0)
         }
 
-        val requiredCapacity = audioBlock.capacityFrames * channelCount * PcmEncoding.PCM_FLOAT.bytesPerSample
+        val requiredCapacity = (audioBlock.capacityFrames * 2 + 16) * channelCount *
+            PcmEncoding.PCM_FLOAT.bytesPerSample
         if (outputByteBuffer.capacity() < requiredCapacity) {
             outputByteBuffer = ByteBuffer.allocateDirect(requiredCapacity).order(ByteOrder.nativeOrder())
         }

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -174,8 +175,20 @@ fun TvApp(
     var updateDismissed by remember { mutableStateOf(false) }
 
     val spatialAudio by TvSettings.spatialAudioEnabled.collectAsState()
-    LaunchedEffect(spatialAudio) {
+    val audioSessionId by com.serdarkavri.upchord.data.settings.AppSettings.audioSessionId.collectAsState()
+    LaunchedEffect(spatialAudio, audioSessionId) {
+        // The session id is only known once the service has opened its track,
+        // and changes on a player handoff; re-attaching is what keeps the
+        // effect on the session that is actually playing. Set the state first
+        // so an attach never flashes the effect on for a listener who turned
+        // it off.
         com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine.setEnabled(spatialAudio)
+        if (audioSessionId > 0) {
+            com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine.attach(audioSessionId)
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { com.serdarkavri.upchord.ui.tv.audio.TvSpatialAudioEngine.release() }
     }
 
     val signedIn by viewModel.signedIn.collectAsState()

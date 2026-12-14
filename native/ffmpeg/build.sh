@@ -38,7 +38,7 @@ esac
 TC="$NDK/toolchains/llvm/prebuilt/$HOST/bin"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 8)}"
 
-DECODERS=ac4,alac,ac3,eac3,truehd,mlp,dca,flac,mp3,aac,vorbis,opus,pcm_alaw,pcm_mulaw
+DECODERS=ac4,alac,ac3,eac3,truehd,mlp,dca,flac,mp3,aac,vorbis,opus,pcm_alaw,pcm_mulaw,ape,wavpack
 
 SRC="$WORK/librempeg"
 if [ ! -d "$SRC/.git" ]; then

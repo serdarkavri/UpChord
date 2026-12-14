@@ -20,6 +20,24 @@ enum class FilterKind { BELL, LOW_SHELF, HIGH_SHELF }
 class FilterSlot(val kind: FilterKind, val frequencyHz: Float)
 
 /**
+ * One filter from an imported AutoEq profile.
+ *
+ * Unlike [FilterSlot], both the frequency and the gain travel with the profile:
+ * AutoEq picks its own centres, and rounding them onto the seven manual bands
+ * is what would make an imported correction stop being the one that was
+ * measured for the headphones.
+ */
+class EqBand(
+    val kind: FilterKind,
+    val frequencyHz: Float,
+    val gainDb: Float,
+    val q: Float,
+)
+
+/** How many imported filters the engine can run alongside its own ten slots. */
+const val MAX_EXTRA_BANDS = 10
+
+/**
  * Every filter either tab can ask for, in one fixed list.
  *
  * Both tabs drive the *same* ten slots, and a slot the current tab doesn't use
@@ -102,13 +120,19 @@ class EqCurve(
      * them instead.
      */
     val preampDb: Float,
+    /** Extra filters an imported profile asks for, beyond [EqLayout.slots]. */
+    val extraBands: List<EqBand> = emptyList(),
 ) {
     companion object {
         val FLAT = of(FloatArray(EqLayout.SLOTS), FloatArray(EqLayout.SLOTS) { 0.707f })
 
         /** Builds a curve and works out the attenuation it needs. */
         fun of(gainsDb: FloatArray, qs: FloatArray): EqCurve =
-            EqCurve(gainsDb, qs, preampFor(gainsDb, qs))
+            EqCurve(gainsDb, qs, preampFor(gainsDb, qs, emptyList()))
+
+        /** Builds a curve with an imported profile's filters appended. */
+        fun of(gainsDb: FloatArray, qs: FloatArray, extraBands: List<EqBand>): EqCurve =
+            EqCurve(gainsDb, qs, preampFor(gainsDb, qs, extraBands), extraBands)
     }
 }
 
@@ -166,13 +190,18 @@ fun toneCurve(x: Int, y: Int, focused: Boolean): EqCurve {
  * decibels add — and takes its actual peak. Runs on whoever changed the
  * setting, never on the audio thread.
  */
-private fun preampFor(gainsDb: FloatArray, qs: FloatArray): Float {
+private fun preampFor(gainsDb: FloatArray, qs: FloatArray, extraBands: List<EqBand>): Float {
+    val extraSlots = extraBands.map { FilterSlot(it.kind, it.frequencyHz) }
     var peak = 0f
     for (point in 0 until RESPONSE_POINTS) {
         val hz = responseFrequency(point)
         var sum = 0f
         for (slot in 0 until EqLayout.SLOTS) {
             sum += sectionGainDb(EqLayout.slots[slot], gainsDb[slot], qs[slot], hz)
+        }
+        for (band in extraBands.indices) {
+            val extra = extraBands[band]
+            sum += sectionGainDb(extraSlots[band], extra.gainDb, extra.q, hz)
         }
         if (sum > peak) peak = sum
     }

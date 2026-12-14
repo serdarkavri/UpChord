@@ -44,6 +44,41 @@ each published APK.
 
 ### Added
 
+- **Local files are loudness-normalised from their own tags.** A FLAC, MP3 or
+  M4A carrying ReplayGain (or R128) is read once, off the audio thread, and the
+  existing normalization switch now applies it. YouTube's own figure still wins
+  when a track has one, and a file with no tag is left untouched.
+- **The limiter now catches inter-sample peaks.** A 4× cubic reconstruction
+  looks between samples instead of only at them, so a full-scale master whose
+  true peak lands in the gap can no longer clip in a DAC's reconstruction
+  filter. It costs a few multiplies per sample and adds no latency.
+- **The equaliser can remember a curve per output.** Settings → Equalizer has
+  "Remember for this output": each speaker, headset or DAC is keyed by its kind
+  and product name, so the same device gets its curve back after reconnecting.
+- **AutoEq profiles can be imported.** A ParametricEQ or GraphicEQ text file is
+  parsed into up to ten extra filters and shown against the equaliser's own
+  curve. The profile is tagged with the output it was imported for, so a
+  headphone correction is not applied to the phone speaker.
+- **The vocal-clash separation now dips the presence band.** On top of the
+  complementary low-pass and high-pass, the leaving track's 2 kHz band is taken
+  down by up to 6 dB while both tracks have vocals. The amount comes from the
+  open-unmix vocal mask the transition planner already measures.
+- **TV Spatial Audio actually reaches the session.** The Virtualizer was written
+  but never attached; it now follows `AudioSessionId` and is released with the
+  activity.
+- **WavPack and Monkey's Audio (APE) files play.** New Media3 extractors hand
+  FFmpeg whole WavPack blocks and APE frames, and the FFmpeg decoder set gains
+  both codecs. APE 3.98 and later is supported; seeking is offered from each
+  container's own frame table. Requires the rebuilt `libffmpegJNI.so`.
+- **DSD can reach a DAC as DoP.** With bit-perfect output on, "Native DSD (DoP)"
+  packs the raw 1-bit stream into 24-bit DoP frames at one sixteenth the DSD
+  rate instead of decimating it to PCM. If the output cannot carry it exactly,
+  playback refuses rather than sending DoP bytes to an ordinary sink.
+- **Optional high-quality resampling.** On the phone and wired outputs,
+  UpChord can resample to the output's own rate with its Kaiser-windowed sinc
+  kernel instead of leaving it to AudioFlinger. Off by default, and not used
+  while a crossfade or Automix is configured.
+
 - **Material 3 Expressive+.** With the Expressive look on, a second switch carries
   it past the pages: the player gets a plain tonal page, the cover as a rounded
   card, a wavy seek bar in the accent that waves while the music plays, and
