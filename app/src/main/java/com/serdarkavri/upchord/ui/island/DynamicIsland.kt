@@ -20,11 +20,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
@@ -53,8 +51,8 @@ import kotlin.math.roundToInt
 private const val TAG = "DynamicIsland"
 
 /**
- * What is playing, at the top of the screen (or in its corner) while the app is
- * in the background.
+ * What is playing, at the top of the screen (or in its corner), over other apps
+ * and over UpChord itself, its player included.
  *
  * There are two islands to choose from. UpChord's own is an overlay window it
  * draws itself, around the front camera, as the classic capsule, or as a small
@@ -63,8 +61,8 @@ private const val TAG = "DynamicIsland"
  * looking however the phone makes it look.
  *
  * Whether either should be up is decided in one place, [reconcile], from
- * everything that bears on it: the setting, whether the app has a screen
- * showing, the track the playback service last reported, the orientation and
+ * everything that bears on it: the setting, whether the island's setup screen
+ * is showing, the track the playback service last reported, the orientation and
  * the lock screen. That is re-run on every change and on a heartbeat while the
  * island is wanted, so a window the system took away, a permission that arrived
  * late or an attach that failed is put right within a couple of seconds.
@@ -88,7 +86,8 @@ object DynamicIsland {
 
     private class Inputs(
         val track: MediaWidgetSnapshot,
-        val appVisible: Boolean,
+        /** The island's setup screen is up, with its own preview where the island would be. */
+        val setupOpen: Boolean,
         val enabled: Boolean,
         val mode: Int,
     )
@@ -97,7 +96,7 @@ object DynamicIsland {
 
     private val snapshot = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
     private val shown = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
-    private val appVisible = MutableStateFlow(false)
+    private val setupOpen = MutableStateFlow(false)
     private val environment = MutableStateFlow(0)
     private val accessibility = MutableStateFlow(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -122,21 +121,6 @@ object DynamicIsland {
         // A Live Update left by a process that died with it up.
         IslandLiveUpdate.clear(application)
 
-        // Read off the lifecycle rather than assumed: a process the service
-        // started on its own has no activity, so nothing is on screen.
-        val lifecycle = ProcessLifecycleOwner.get().lifecycle
-        appVisible.value = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        lifecycle.addObserver(
-            object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) {
-                    appVisible.value = true
-                }
-
-                override fun onStop(owner: LifecycleOwner) {
-                    appVisible.value = false
-                }
-            },
-        )
         ContextCompat.registerReceiver(
             application,
             object : BroadcastReceiver() {
@@ -163,12 +147,12 @@ object DynamicIsland {
         scope.launch {
             combine(
                 snapshot,
-                appVisible,
+                setupOpen,
                 AppSettings.dynamicIsland,
                 AppSettings.dynamicIslandMode,
                 environment,
-            ) { track, visible, on, mode, _ ->
-                Inputs(track, visible, on, mode)
+            ) { track, setup, on, mode, _ ->
+                Inputs(track, setup, on, mode)
             }.collectLatest(::reconcile)
         }
     }
@@ -176,6 +160,14 @@ object DynamicIsland {
     /** The playback service's latest state; the same snapshot the home-screen widget draws. */
     internal fun publish(state: MediaWidgetSnapshot) {
         snapshot.value = state
+    }
+
+    /**
+     * The setup screen is showing (or has gone). It draws its own island where
+     * the real one would sit, so the real one steps aside meanwhile.
+     */
+    internal fun onSetupVisible(visible: Boolean) {
+        setupOpen.value = visible
     }
 
     internal fun onAccessibilityChanged(connected: Boolean) {
@@ -187,7 +179,9 @@ object DynamicIsland {
 
     private fun decide(application: Application, input: Inputs): Mode = when {
         !input.enabled -> Mode.HIDE
-        input.appVisible || isLandscape(application) || isLocked(application) -> Mode.HIDE
+        // Up over the app too, the player included: only the setup screen, with
+        // its own preview in the island's place, sends it away.
+        input.setupOpen || isLandscape(application) || isLocked(application) -> Mode.HIDE
         !input.track.hasTrack -> Mode.GAP
         input.track.isPlaying -> Mode.SHOW
         else -> Mode.LINGER

@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.ui.island
 
 import android.content.Context
 import android.content.Intent
+import android.media.MediaRouter2
 import android.os.Build
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -22,18 +23,20 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ColorScheme
@@ -67,8 +70,11 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -76,12 +82,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -102,15 +113,14 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 
 /** Line height as a share of the font size, so text blocks can be sized before they are laid out. */
 private const val LINE = 1.3f
 
-/** Height of the progress bar's touch row. */
-private const val BAR_ROW_DP = 14f
+/** Height of the progress bar's touch row, where the wave swings. */
+private const val WAVE_ROW_DP = 20f
 
 /** Time for the overlay window to grow before the island starts to, in milliseconds. */
 internal const val WINDOW_SETTLE_MS = 48L
@@ -118,18 +128,24 @@ internal const val WINDOW_SETTLE_MS = 48L
 /** How long a tapped-open island stays open without being touched again. */
 private const val OPEN_MS = 6_000L
 
+/** Gap between the open island and the screen's sides. */
+private const val OPEN_SIDE_MARGIN_DP = 13f
+
 /** One part's place inside the island, in dp from its top-left corner. */
 internal class Slot(val x: Float, val y: Float, val w: Float, val h: Float)
 
 /** The island's parts, so the layout can tell its children apart. */
-private enum class Part { ART, BARS, PLAY, PREV, NEXT, CAPTION, TEXT, PROGRESS }
+private enum class Part { BACKDROP, ART, BARS, PLAY, PREV, NEXT, SHUFFLE, CAPTION, DEVICE, TEXT, PROGRESS }
 
 /**
  * The size and place of everything in the island, closed and open, in dp.
  *
- * Each part has a closed slot and an open slot, and the island is drawn at some
- * point between the two: the artwork that sits in the capsule's end is the same
- * artwork that ends up, larger, beside the title.
+ * Closed it is a capsule in a dynamic island's proportions: the artwork at one
+ * end, bars at the other. Open it is a now-playing card laid out as the phone's
+ * own media player is: the artwork filling the card behind a scrim, where it is
+ * playing at the top, the title under it, a wave for the progress with the
+ * times beneath, and four round buttons. The artwork grows from its place in
+ * the capsule into the card's background.
  */
 internal class IslandMetrics(
     val layout: Int,
@@ -137,28 +153,35 @@ internal class IslandMetrics(
     val compactH: Float,
     val expandedW: Float,
     val expandedH: Float,
+    /** How far down the open island moves, to hang below the status bar. */
+    val drop: Float,
     val compactRadius: Float,
     val expandedRadius: Float,
-    val art: Pair<Slot, Slot>,
-    val bars: Pair<Slot, Slot>,
+    val backdrop: Pair<Slot, Slot>,
+    val art: Slot,
+    val bars: Slot?,
     val play: Pair<Slot, Slot>,
     val prev: Slot,
     val next: Slot,
+    val shuffle: Slot,
     /** The title and artist of the closed corner window; the other layouts have none. */
     val caption: Slot?,
+    val device: Slot,
     val text: Slot,
     val progress: Slot,
-    val barsWhenClosed: Boolean,
     val playWhenClosed: Boolean,
 )
 
 private fun IslandMetrics.slots(part: Part): Pair<Slot, Slot> = when (part) {
-    Part.ART -> art
-    Part.BARS -> bars
+    Part.BACKDROP -> backdrop
+    Part.ART -> art to art
+    Part.BARS -> (bars ?: art).let { it to it }
     Part.PLAY -> play
     Part.PREV -> prev to prev
     Part.NEXT -> next to next
+    Part.SHUFFLE -> shuffle to shuffle
     Part.CAPTION -> (caption ?: text) to (caption ?: text)
+    Part.DEVICE -> device to device
     Part.TEXT -> text to text
     Part.PROGRESS -> progress to progress
 }
@@ -166,9 +189,8 @@ private fun IslandMetrics.slots(part: Part): Pair<Slot, Slot> = when (part) {
 /**
  * Works out every size from the settings and the camera.
  *
- * Everything in the open island scales together from one size setting, with
- * text and buttons on their own settings on top of it, so the artwork, the
- * title and the controls stay in proportion to each other.
+ * Everything scales together from one size setting, with text and buttons on
+ * their own settings on top of it, so the parts stay in proportion.
  */
 internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics {
     val s = config.scale / 100f
@@ -177,7 +199,7 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
     val layout = effectiveLayout(config, geo)
     val screenW = if (geo.screenWidthDp > 0f) geo.screenWidthDp else 400f
     val barsW = 13f * s
-    val barsH = 16f * s
+    val barsH = 15f * s
 
     val compactH: Float
     val compactW: Float
@@ -188,11 +210,12 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
     when (layout) {
         IslandConfig.LAYOUT_CAMERA -> {
             compactH = cameraCompactDp(geo, s)
-            // Each end as wide as the capsule is tall, with the camera between them.
-            compactW = compactH * 2f + geo.holeWidthDp + 10f
             val art = compactH - 8f
+            // A capsule in proportion, never so short that the camera crowds the ends.
+            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (art + 14f) + 8f)
             artClosed = Slot(4f, 4f, art, art)
-            barsClosed = Slot(compactW - compactH / 2f - barsW / 2f, (compactH - barsH) / 2f, barsW, barsH)
+            // Mirrors the artwork at the other end.
+            barsClosed = Slot(compactW - 4f - art / 2f - barsW / 2f, (compactH - barsH) / 2f, barsW, barsH)
             playClosed = null
             caption = null
         }
@@ -209,51 +232,43 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
             barsClosed = null
         }
         else -> {
-            // The classic capsule: artwork, bars and a play button, as in the first version.
-            compactH = 48f * s
-            val art = compactH - 12f
-            val mini = compactH - 12f
-            compactW = 6f + art + 14f + barsW + 14f + mini + 6f
-            artClosed = Slot(6f, 6f, art, art)
-            barsClosed = Slot(6f + art + 14f, (compactH - barsH) / 2f, barsW, barsH)
-            playClosed = Slot(compactW - 6f - mini, 6f, mini, mini)
+            // The classic capsule: artwork, bars and a play button, in proportion.
+            compactH = 36f * s
+            val art = compactH - 8f
+            compactW = max(compactH * CAPSULE_RATIO, 4f + art + 12f + barsW + 12f + art + 4f)
+            artClosed = Slot(4f, 4f, art, art)
+            barsClosed = Slot((compactW - barsW) / 2f, (compactH - barsH) / 2f, barsW, barsH)
+            playClosed = Slot(compactW - 4f - art, 4f, art, art)
             caption = null
         }
     }
 
-    val pad = 14f * s
-    val art = 60f * s
+    val expandedW = max(
+        compactW,
+        if (layout == IslandConfig.LAYOUT_CORNER) {
+            min(screenW - 2f * CORNER_MARGIN_DP, 380f * s)
+        } else {
+            min(screenW - 2f * OPEN_SIDE_MARGIN_DP, 420f * s)
+        },
+    )
+    val padX = 24f * s
+    val innerW = expandedW - 2f * padX
+    // Where it plays, with the output button at the end.
+    val deviceH = max(24f * i, 13f * t * LINE)
+    val device = Slot(padX, 10f * s, innerW, deviceH)
+    // The title, with the app's mark before it.
     val titleH = 16f * t * LINE
-    val artistH = 13f * t * LINE
-    val textH = titleH + 2f + artistH
-    val play = 52f * i
-    val button = 44f * i
-    val gap = 20f * i
-    val progressH = BAR_ROW_DP + 2f + 11f * t * LINE
-    val expandedW = max(compactW, min(screenW - 24f, 344f * s))
-
-    val artOpen = Slot(pad, pad, art, art)
-    val barsOpen = if (layout == IslandConfig.LAYOUT_CAMERA) {
-        // Level with the camera, as when closed, only out at the edge.
-        Slot(expandedW - pad - barsW, (compactH - barsH) / 2f, barsW, barsH)
-    } else {
-        Slot(expandedW - pad - barsW, pad + 4f, barsW, barsH)
-    }
-    val textX = pad + art + 12f * s
-    var textY = pad + (art - textH) / 2f
-    if (layout == IslandConfig.LAYOUT_CAMERA) {
-        // The words run across the middle, where the camera is, so they start below it.
-        val holeBottom = geo.holeCenterYDp + geo.holeHeightDp / 2f - islandTopDp(config, geo, compactH, layout)
-        textY = max(textY, holeBottom + 4f)
-    }
-    val text = Slot(textX, textY, max(0f, expandedW - textX - pad - barsW - 8f), textH)
-    val contentBottom = max(artOpen.y + art, textY + textH)
-    val progress = Slot(pad, contentBottom + 10f * s, expandedW - 2f * pad, progressH)
-    val controlsY = progress.y + progressH + 6f * s
-    val playOpen = Slot((expandedW - play) / 2f, controlsY, play, play)
-    val prev = Slot(playOpen.x - gap - button, controlsY + (play - button) / 2f, button, button)
-    val next = Slot(playOpen.x + play + gap, controlsY + (play - button) / 2f, button, button)
-    val expandedH = controlsY + play + pad
+    val text = Slot(padX, device.y + deviceH + 1f * s, innerW, titleH)
+    // The wave, and the times under it.
+    val progressH = WAVE_ROW_DP * s + 12f * t * LINE
+    val progress = Slot(padX, text.y + titleH + 5f * s, innerW, progressH)
+    // Four round buttons, centred.
+    val button = 42f * i
+    val gap = 18f * i
+    val controlsY = progress.y + progressH + 2f * s
+    val rowX = (expandedW - (4f * button + 3f * gap)) / 2f
+    fun buttonAt(n: Int) = Slot(rowX + n * (button + gap), controlsY, button, button)
+    val expandedH = controlsY + button + 13f * s
 
     return IslandMetrics(
         layout = layout,
@@ -261,17 +276,20 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
         compactH = compactH,
         expandedW = expandedW,
         expandedH = expandedH,
+        drop = openDropDp(config, geo, compactH, layout),
         compactRadius = compactH / 2f * (config.capsule / 100f),
         expandedRadius = config.radius.toFloat(),
-        art = artClosed to artOpen,
-        bars = (barsClosed ?: barsOpen) to barsOpen,
-        play = (playClosed ?: playOpen) to playOpen,
-        prev = prev,
-        next = next,
+        backdrop = artClosed to Slot(0f, 0f, expandedW, expandedH),
+        art = artClosed,
+        bars = barsClosed,
+        play = (playClosed ?: buttonAt(2)) to buttonAt(2),
+        prev = buttonAt(1),
+        next = buttonAt(3),
+        shuffle = buttonAt(0),
         caption = caption,
+        device = device,
         text = text,
         progress = progress,
-        barsWhenClosed = barsClosed != null,
         playWhenClosed = playClosed != null,
     )
 }
@@ -315,9 +333,10 @@ private class MorphShape(private val open: State<Float>, private val metrics: Is
 /**
  * The island, closed or open.
  *
- * Width, height, corner radius and the place and size of every part follow one
- * spring, so they arrive together and the capsule morphs instead of stretching
- * in steps. Tapping opens or closes it, holding it opens the player in the app.
+ * Width, height, corner radius, the drop below the status bar and the place and
+ * size of every part follow one spring, so they arrive together and the capsule
+ * morphs instead of stretching in steps. Tapping opens or closes it, holding it
+ * opens the player in the app.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -345,27 +364,46 @@ internal fun IslandPill(
         animationSpec = spring(dampingRatio = damping, stiffness = 520f * k),
         label = "island",
     )
-    val artColor = rememberArtColor(track.artworkUrl, config.colorMode == IslandConfig.COLOR_ALBUM)
-    val colors = islandColors(config, artColor, context)
+    // The artwork's colour paints the wave whatever the island's own colours are.
+    val artColor = rememberArtColor(track.artworkUrl, enabled = true)
+    val colors = islandColors(config, artColor.takeIf { config.colorMode == IslandConfig.COLOR_ALBUM }, context)
+    val wave = artColor?.let(::vivid) ?: colors.accent
     val shape = remember(metrics) { MorphShape(open, metrics) }
     val t = config.textScale / 100f
     fun sp(dp: Float): TextUnit = with(density) { dp.dp.toSp() }
-    val expressive = config.style == IslandConfig.STYLE_EXPRESSIVE || config.style == IslandConfig.STYLE_EXPRESSIVE_PLUS
+
+    var shuffle by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(expanded) {
+        while (expanded) {
+            shuffle = controls.shuffleOn()
+            delay(1_000L)
+        }
+    }
 
     Layout(
         modifier = Modifier
+            // Open, the island hangs below the status bar: it moves down as it grows.
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val drop = (metrics.drop * open.value.coerceAtLeast(0f)).dp.roundToPx()
+                layout(placeable.width, placeable.height + drop) { placeable.place(0, drop) }
+            }
             .clip(shape)
             .background(colors.fill)
             .then(colors.sheen?.let { Modifier.background(it) } ?: Modifier)
-            .then(colors.rim?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onToggle,
                 onLongClick = onLongPress,
-            ),
+            )
+            // The rim last, so it is drawn over the artwork too.
+            .then(colors.rim?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier),
         content = {
-            Box(Modifier.layoutId(Part.ART).morph(open, metrics.art)) {
+            Box(Modifier.layoutId(Part.BACKDROP).morph(open, metrics.backdrop) { f -> fade(f, 0.05f, 0.55f) }) {
+                IslandBackdrop(track.artworkUrl, colors.scrim)
+            }
+            Box(Modifier.layoutId(Part.ART).morph(open, metrics.art to metrics.art) { f -> 1f - fade(f, 0.05f, 0.45f) }) {
                 IslandArt(
                     url = track.artworkUrl,
                     shapeKind = config.artShape,
@@ -375,98 +413,103 @@ internal fun IslandPill(
                 )
             }
             Box(
-                Modifier.layoutId(Part.BARS).morph(open, metrics.bars) { f ->
-                    if (metrics.barsWhenClosed) 1f else fade(f, 0.4f)
+                Modifier.layoutId(Part.BARS).morph(open, metrics.slots(Part.BARS)) { f ->
+                    if (metrics.bars == null) 0f else 1f - fade(f, 0f, 0.4f)
                 },
             ) {
                 EqualizerBars(track.isPlaying, colors.bars)
             }
             Box(
-                Modifier.layoutId(Part.PLAY).morph(open, metrics.play) { f ->
-                    if (metrics.playWhenClosed) 1f else fade(f, 0.45f)
-                },
+                Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.45f) },
             ) {
-                PlayButton(
-                    playing = track.isPlaying,
-                    colors = colors,
-                    expressive = expressive,
-                    enabled = expanded || metrics.playWhenClosed,
+                DeviceRow(colors.content, t, enabled = expanded, onClick = {
+                    onInteract()
+                    showOutputSwitcher(context)
+                })
+            }
+            Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.45f) }) {
+                TitleRow(track, colors, t, expanded)
+            }
+            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.5f) }) {
+                IslandProgress(controls, track, expanded, colors, wave, t, onInteract)
+            }
+            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.55f) }) {
+                IslandButton(
+                    icon = Icons.Rounded.Shuffle,
+                    label = stringResource(R.string.shuffle),
+                    enabled = expanded,
+                    active = true,
+                    tint = if (shuffle == true) wave else colors.content.copy(alpha = 0.6f),
+                    container = colors.content.copy(alpha = if (shuffle == true) 0.22f else 0.12f),
                 ) {
                     onInteract()
-                    controls.toggle()
+                    controls.toggleShuffle()
+                    shuffle = shuffle?.not()
                 }
             }
-            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.5f) }) {
+            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.55f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipPrevious,
                     label = stringResource(R.string.island_previous),
                     enabled = expanded,
                     active = track.hasPrevious,
                     tint = colors.content,
+                    container = colors.content.copy(alpha = 0.12f),
                 ) {
                     onInteract()
                     controls.previous()
                 }
             }
-            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.5f) }) {
+            Box(
+                Modifier.layoutId(Part.PLAY).morph(open, metrics.play) { f ->
+                    if (metrics.playWhenClosed) 1f else fade(f, 0.5f)
+                },
+            ) {
+                PlayButton(
+                    playing = track.isPlaying,
+                    open = open,
+                    colors = colors,
+                    enabled = expanded || metrics.playWhenClosed,
+                ) {
+                    onInteract()
+                    controls.toggle()
+                }
+            }
+            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.55f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipNext,
                     label = stringResource(R.string.island_next_track),
                     enabled = expanded,
                     active = track.hasNext,
                     tint = colors.content,
+                    container = colors.content.copy(alpha = 0.12f),
                 ) {
                     onInteract()
                     controls.next()
                 }
             }
             metrics.caption?.let { caption ->
-                Column(Modifier.layoutId(Part.CAPTION).morph(open, caption to caption) { f -> 1f - fade(f, 0f, 0.5f) }) {
-                    Text(
-                        text = track.title,
-                        color = colors.content,
-                        fontSize = sp(13f * t),
-                        lineHeight = sp(13f * t * LINE),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = track.artist,
-                        color = colors.secondary,
-                        fontSize = sp(11f * t),
-                        lineHeight = sp(11f * t * LINE),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Box(Modifier.layoutId(Part.CAPTION).morph(open, caption to caption) { f -> 1f - fade(f, 0f, 0.5f) }) {
+                    androidx.compose.foundation.layout.Column {
+                        Text(
+                            text = track.title,
+                            color = colors.content,
+                            fontSize = sp(13f * t),
+                            lineHeight = sp(13f * t * LINE),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = track.artist,
+                            color = colors.secondary,
+                            fontSize = sp(11f * t),
+                            lineHeight = sp(11f * t * LINE),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-            Column(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.4f) }) {
-                Text(
-                    text = track.title,
-                    color = colors.content,
-                    fontSize = sp(16f * t),
-                    lineHeight = sp(16f * t * LINE),
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (expanded) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = track.artist,
-                    color = colors.secondary,
-                    fontSize = sp(13f * t),
-                    lineHeight = sp(13f * t * LINE),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.5f) }) {
-                IslandProgress(controls, track, expanded, colors, t, onInteract)
             }
         },
     ) { measurables, _ ->
@@ -534,11 +577,7 @@ internal fun OverlayIsland(track: MediaWidgetSnapshot, geo: IslandGeo) {
         }
     }
     Box(
-        modifier = if (windowBig) {
-            Modifier.size((metrics.expandedW + 24f).dp, (metrics.expandedH + 16f).dp)
-        } else {
-            Modifier
-        },
+        modifier = if (windowBig) Modifier.size(islandWindowWidth(metrics).dp, islandWindowHeight(metrics).dp) else Modifier,
         contentAlignment = anchorOf(metrics.layout, config.align),
     ) {
         IslandPill(
@@ -560,6 +599,11 @@ internal fun OverlayIsland(track: MediaWidgetSnapshot, geo: IslandGeo) {
         )
     }
 }
+
+/** The overlay window's size while the island is open, with room for the spring's overshoot. */
+internal fun islandWindowWidth(metrics: IslandMetrics): Float = metrics.expandedW + 24f
+
+internal fun islandWindowHeight(metrics: IslandMetrics): Float = metrics.expandedH + metrics.drop + 16f
 
 /** The island settings as they stand, recomposing whatever reads them when one changes. */
 @Composable
@@ -608,6 +652,17 @@ internal fun openPlayer(context: Context) {
     runCatching { context.startActivity(intent) }
 }
 
+/**
+ * The system's picker for where the music plays (this phone, headphones, a
+ * speaker), as the media player in the notification shade opens it. Before
+ * Android 14 there is no public way in, so the app's player opens instead.
+ */
+private fun showOutputSwitcher(context: Context) {
+    val shown = Build.VERSION.SDK_INT >= 34 &&
+        runCatching { MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)
+    if (!shown) openPlayer(context)
+}
+
 private val ArtPlaceholder = ColorPainter(Color(0x33FFFFFF))
 
 /**
@@ -643,6 +698,109 @@ private fun IslandArt(url: String?, shapeKind: Int, spinning: Boolean) {
             .clip(frame)
             .background(Color.White.copy(alpha = 0.12f)),
     )
+}
+
+/** The open island's background: the artwork, filling the card, under a scrim that keeps the text readable. */
+@Composable
+private fun IslandBackdrop(url: String?, scrim: Color) {
+    var last by remember { mutableStateOf<Painter?>(null) }
+    Box(Modifier.fillMaxSize()) {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            placeholder = last,
+            error = last,
+            onSuccess = { last = it.painter },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(scrim.copy(alpha = scrim.alpha * 0.82f), scrim, scrim.copy(alpha = min(1f, scrim.alpha * 1.18f))),
+                    ),
+                ),
+        )
+    }
+}
+
+/** "This phone" and the button that picks where the music plays. */
+@Composable
+private fun DeviceRow(color: Color, textScale: Float, enabled: Boolean, onClick: () -> Unit) {
+    val density = LocalDensity.current
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.drive_this_phone),
+            color = color.copy(alpha = 0.92f),
+            fontSize = with(density) { (13f * textScale).dp.toSp() },
+            lineHeight = with(density) { (13f * textScale * LINE).dp.toSp() },
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .aspectRatioSquare()
+                .clip(CircleShape)
+                .clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = stringResource(R.string.pipeline_output_device),
+                tint = color,
+                modifier = Modifier.fillMaxSize(0.82f),
+            )
+        }
+    }
+}
+
+private fun Modifier.aspectRatioSquare(): Modifier = layout { measurable, constraints ->
+    val side = constraints.maxHeight
+    val placeable = measurable.measure(Constraints.fixed(side, side))
+    layout(side, side) { placeable.place(0, 0) }
+}
+
+/** The app's mark, then the title and the artist on one line, as the phone's media player shows them. */
+@Composable
+private fun TitleRow(track: MediaWidgetSnapshot, colors: IslandColors, textScale: Float, expanded: Boolean) {
+    val density = LocalDensity.current
+    val size = with(density) { (16f * textScale).dp.toSp() }
+    val line = with(density) { (16f * textScale * LINE).dp.toSp() }
+    val text = buildAnnotatedString {
+        append(track.title)
+        if (track.artist.isNotBlank()) {
+            withStyle(SpanStyle(color = colors.secondary, fontWeight = FontWeight.Medium)) {
+                append(" - ")
+                append(track.artist)
+            }
+        }
+    }
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(R.drawable.ic_notification_logo),
+            contentDescription = null,
+            tint = colors.content,
+            modifier = Modifier.size((15f * textScale).dp),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = text,
+            color = colors.content,
+            fontSize = size,
+            lineHeight = line,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .then(if (expanded) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
+        )
+    }
 }
 
 /** The frame the artwork is cut to. */
@@ -697,29 +855,35 @@ private object SquircleShape : Shape {
     }
 }
 
+/**
+ * Play and pause. Closed, in the capsules that show it, it is the accent-filled
+ * button at the end; open it is one of the four round buttons, the same as the
+ * others. The colours follow the opening.
+ */
 @Composable
 private fun PlayButton(
     playing: Boolean,
+    open: State<Float>,
     colors: IslandColors,
-    expressive: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    // Expressive styles square the button off while paused, as their play buttons do.
-    val corner by animateFloatAsState(if (!expressive || playing) 50f else 30f, label = "playCorner")
+    val f = fade(open.value, 0.2f, 0.8f)
+    val container = lerp(colors.accent, colors.content.copy(alpha = 0.12f), f)
+    val tint = lerp(colors.onAccent, colors.content, f)
     Box(
         Modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(percent = corner.roundToInt()))
-            .background(colors.accent)
+            .clip(CircleShape)
+            .drawBehind { drawCircle(container) }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             contentDescription = stringResource(if (playing) R.string.island_pause else R.string.island_play),
-            tint = colors.onAccent,
-            modifier = Modifier.fillMaxSize(0.56f),
+            tint = tint,
+            modifier = Modifier.fillMaxSize(0.58f),
         )
     }
 }
@@ -731,20 +895,22 @@ private fun IslandButton(
     enabled: Boolean,
     active: Boolean,
     tint: Color,
+    container: Color,
     onClick: () -> Unit,
 ) {
     Box(
         Modifier
             .fillMaxSize()
             .clip(CircleShape)
+            .background(container)
             .clickable(enabled = enabled && active, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = tint.copy(alpha = if (active) 1f else 0.35f),
-            modifier = Modifier.fillMaxSize(0.62f),
+            tint = tint.copy(alpha = if (active) tint.alpha else 0.35f),
+            modifier = Modifier.fillMaxSize(0.52f),
         )
     }
 }
@@ -785,13 +951,18 @@ private fun EqualizerBars(playing: Boolean, color: Color) {
     )
 }
 
-/** Where the track is, with a bar that can be tapped or dragged to seek. */
+/**
+ * Where the track is: a wave up to the thumb, which swings while music plays
+ * and lies flat when it does not, and a plain line after it. Tap or drag to
+ * seek. The time played is under its start, the track's length under its end.
+ */
 @Composable
 private fun IslandProgress(
     controls: IslandControls,
     track: MediaWidgetSnapshot,
     expanded: Boolean,
     colors: IslandColors,
+    wave: Color,
     textScale: Float,
     onInteract: () -> Unit,
 ) {
@@ -809,16 +980,29 @@ private fun IslandProgress(
             delay(if (track.isPlaying) 500L else 1_000L)
         }
     }
+    val swinging = expanded && track.isPlaying && dragging == null
+    val amplitude by animateFloatAsState(if (swinging) 1f else 0f, tween(400), label = "amplitude")
+    val phase: State<Float>? = if (swinging) {
+        rememberInfiniteTransition(label = "wave").animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(1_600, easing = LinearEasing), RepeatMode.Restart),
+            label = "phase",
+        )
+    } else {
+        null
+    }
     val known = duration > 0L
     val fraction = dragging ?: if (known) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val shownPosition = if (dragging != null) (fraction * duration).toLong() else position
-    val timeSize = with(density) { (11f * textScale).dp.toSp() }
-    val timeLine = with(density) { (11f * textScale * LINE).dp.toSp() }
-    Column(Modifier.fillMaxSize()) {
-        Box(
+    val timeSize = with(density) { (12f * textScale).dp.toSp() }
+    val timeLine = with(density) { (12f * textScale * LINE).dp.toSp() }
+    val rest = colors.content.copy(alpha = 0.32f)
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        Spacer(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(BAR_ROW_DP.dp)
+                .weight(1f)
                 .then(
                     if (expanded && known) {
                         Modifier
@@ -854,39 +1038,53 @@ private fun IslandProgress(
                     } else {
                         Modifier
                     },
-                ),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(colors.secondary.copy(alpha = 0.3f)),
-            )
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(colors.content),
-            )
-        }
-        Spacer(Modifier.height(2.dp))
+                )
+                .drawBehind {
+                    val stroke = 4.dp.toPx()
+                    val thumb = 8.dp.toPx()
+                    val cy = size.height / 2f
+                    val start = thumb
+                    val end = size.width - stroke / 2f
+                    val x = start + (end - start) * fraction
+                    // The rest of the track, flat.
+                    if (end > x + thumb) {
+                        drawLine(rest, Offset(x + thumb, cy), Offset(end, cy), stroke, StrokeCap.Round)
+                    }
+                    // What has played, as a wave.
+                    val amp = 3.dp.toPx() * amplitude
+                    val length = 24.dp.toPx()
+                    val shift = phase?.value ?: 0f
+                    if (x > stroke) {
+                        val path = Path()
+                        var px = stroke / 2f
+                        path.moveTo(px, cy + amp * sin(px / length * 2f * PI.toFloat() - shift))
+                        while (px < x) {
+                            px = min(x, px + 2f)
+                            path.lineTo(px, cy + amp * sin(px / length * 2f * PI.toFloat() - shift))
+                        }
+                        drawPath(path, wave, style = Stroke(width = stroke, cap = StrokeCap.Round))
+                    }
+                    // The thumb: the wave's colour in a white ring.
+                    drawCircle(Color.White, radius = thumb, center = Offset(x, cy))
+                    drawCircle(wave, radius = thumb - 2.5.dp.toPx(), center = Offset(x, cy))
+                },
+        )
         Row(Modifier.fillMaxWidth()) {
             Text(
                 text = if (known) formatTime(shownPosition) else "",
                 color = colors.secondary,
                 fontSize = timeSize,
                 lineHeight = timeLine,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = if (known) "-" + formatTime(duration - shownPosition) else "",
+                text = if (known) formatTime(duration) else "",
                 color = colors.secondary,
                 fontSize = timeSize,
                 lineHeight = timeLine,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
             )
         }
@@ -896,6 +1094,13 @@ private fun IslandProgress(
 private fun formatTime(ms: Long): String {
     val seconds = (ms / 1000L).coerceAtLeast(0L)
     return "%d:%02d".format(seconds / 60L, seconds % 60L)
+}
+
+/** [color] made bright and saturated enough to read as a line on the dark open island. */
+private fun vivid(color: Color): Color = when {
+    color.luminance() < 0.12f -> lerp(color, Color.White, 0.45f)
+    color.luminance() < 0.22f -> lerp(color, Color.White, 0.25f)
+    else -> color
 }
 
 /** What an island is painted with. */
@@ -908,6 +1113,8 @@ internal class IslandColors(
     val accent: Color,
     val onAccent: Color,
     val bars: Color,
+    /** Laid over the artwork behind the open island. */
+    val scrim: Color,
 )
 
 private val GlassTop = Color(0xCC26262B)
@@ -946,10 +1153,11 @@ private fun tinted(color: Color, glass: Boolean): IslandColors {
         sheen = if (glass) GlassSheen else null,
         rim = if (glass) GlassRim else null,
         content = content,
-        secondary = content.copy(alpha = 0.7f),
+        secondary = content.copy(alpha = 0.72f),
         accent = content,
         onAccent = color.copy(alpha = 1f),
         bars = content,
+        scrim = color.copy(alpha = if (light) 0.7f else 0.58f),
     )
 }
 
@@ -964,6 +1172,7 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         accent = scheme.primary,
         onAccent = scheme.onPrimary,
         bars = scheme.primary,
+        scrim = scheme.surfaceContainerHigh.copy(alpha = 0.66f),
     )
     // Expressive+: the container colours blended, an accent for the play button.
     IslandConfig.STYLE_EXPRESSIVE_PLUS -> IslandColors(
@@ -975,6 +1184,7 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         accent = scheme.primary,
         onAccent = scheme.onPrimary,
         bars = scheme.onPrimaryContainer,
+        scrim = scheme.primaryContainer.copy(alpha = 0.64f),
     )
     // Black: the colour of the camera hole, so capsule and camera read as one piece.
     IslandConfig.STYLE_BLACK -> IslandColors(
@@ -982,10 +1192,11 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         sheen = null,
         rim = null,
         content = Color.White,
-        secondary = Color(0xFFB4B4BA),
+        secondary = Color.White.copy(alpha = 0.72f),
         accent = Color.White,
         onAccent = Color.Black,
         bars = Color.White,
+        scrim = Color.Black.copy(alpha = 0.56f),
     )
     // Liquid glass: dark translucent body, light pooling at the top, a bright rim.
     else -> IslandColors(
@@ -993,10 +1204,11 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         sheen = GlassSheen,
         rim = GlassRim,
         content = Color.White,
-        secondary = Color.White.copy(alpha = 0.7f),
+        secondary = Color.White.copy(alpha = 0.72f),
         accent = Color.White,
         onAccent = Color.Black,
         bars = Color.White,
+        scrim = Color(0xFF0C0C0F).copy(alpha = 0.5f),
     )
 }
 

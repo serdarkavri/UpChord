@@ -59,7 +59,28 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.serdarkavri.upchord.data.settings.ThemeMode
+import com.serdarkavri.upchord.ui.components.LocalAppBackdrop
+import com.serdarkavri.upchord.ui.components.LocalLiquidGlassEnabled
+import com.serdarkavri.upchord.ui.components.backdrop.backdrops.LayerBackdrop
+import com.serdarkavri.upchord.ui.components.backdrop.backdrops.layerBackdrop
+import com.serdarkavri.upchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.serdarkavri.upchord.ui.components.isGlassSupported
+import com.serdarkavri.upchord.ui.components.liquidGlass
+import com.serdarkavri.upchord.ui.components.liquidGlassRim
+import com.serdarkavri.upchord.ui.theme.SystemBarIcons
+import com.serdarkavri.upchord.ui.theme.UpChordTheme
+import com.serdarkavri.upchord.ui.theme.expressiveStyleOf
+import com.serdarkavri.upchord.ui.theme.isEffectivelyDark
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -95,13 +116,27 @@ import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Black, white and the greys between: the setup screen's whole palette. */
-private val Ink = Color(0xFF0B0B0C)
+/** The system island's mock-up stays a phone's own status bar: white on dark, whatever the theme. */
 private val Paper = Color(0xFFFFFFFF)
-private val Mist = Color(0xFFF1F1F2)
+private val Ink = Color(0xFF0B0B0C)
 private val Fog = Color(0xFFD9D9DC)
-private val Slate = Color(0xFF66666B)
 private val Coal = Color(0xFF1E1E21)
+
+/**
+ * The colours of the setup screen, from the app's own Material 3 theme: the
+ * accent for what is chosen, tonal surfaces for what is not, laid over the
+ * liquid glass sheet.
+ */
+private object Setup {
+    val text: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+    val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent: Color @Composable get() = MaterialTheme.colorScheme.primary
+    val onAccent: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
+    val chosen: Color @Composable get() = MaterialTheme.colorScheme.primaryContainer
+    val onChosen: Color @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
+    val tile: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.62f)
+    val line: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+}
 
 private val SwatchColors: List<Int> = listOf(
     0xFF000000, 0xFF2C2C30, 0xFFF4F4F5, 0xFFD32F2F, 0xFFF57C00, 0xFFFFB300, 0xFF2E7D32,
@@ -126,8 +161,8 @@ class IslandSetupActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         // The preview is drawn where the island really goes: around the camera.
@@ -142,7 +177,9 @@ class IslandSetupActivity : ComponentActivity() {
         }
         val geo = readIslandGeo(this, windowManager)
         setContent {
-            IslandSetupScreen(geo = geo, resumes = resumes.intValue, onClose = { finish() })
+            SetupTheme {
+                IslandSetupScreen(geo = geo, resumes = resumes.intValue, onClose = { finish() })
+            }
         }
     }
 
@@ -150,9 +187,12 @@ class IslandSetupActivity : ComponentActivity() {
         super.onStart()
         // The preview's buttons control real playback when something is playing.
         IslandPlayer.acquire(this)
+        // The preview stands where the island would: the real one steps aside.
+        DynamicIsland.onSetupVisible(true)
     }
 
     override fun onStop() {
+        DynamicIsland.onSetupVisible(false)
         IslandPlayer.release()
         super.onStop()
     }
@@ -161,6 +201,96 @@ class IslandSetupActivity : ComponentActivity() {
         super.onResume()
         // Coming back from a system settings screen: permissions may have changed.
         resumes.intValue++
+    }
+}
+
+/**
+ * The app's theme, as the listener set it in the app: light or dark, the
+ * Material 3 Expressive colours and font, with liquid glass for the sheet.
+ */
+@Composable
+private fun SetupTheme(content: @Composable () -> Unit) {
+    val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
+    val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
+    val expressiveAccent by AppSettings.expressiveAccent.collectAsStateWithLifecycle()
+    val expressive = remember(materialExpressive, expressiveBackground, expressiveAccent) {
+        expressiveStyleOf(materialExpressive, expressiveBackground, expressiveAccent)
+    }
+    val dark = isEffectivelyDark(
+        themeDark = when (theme) {
+            ThemeMode.SYSTEM -> isSystemInDarkTheme()
+            ThemeMode.LIGHT -> false
+            ThemeMode.DARK -> true
+        },
+        style = expressive,
+    )
+    UpChordTheme(darkTheme = dark, font = appFont, expressive = expressive) {
+        SystemBarIcons(dark = !dark)
+        val backdrop = rememberLayerBackdrop()
+        CompositionLocalProvider(
+            LocalLiquidGlassEnabled provides isGlassSupported(),
+            LocalAppBackdrop provides backdrop,
+            content = content,
+        )
+    }
+}
+
+/**
+ * What the glass samples: the page colour with the theme's accents pooled in
+ * it, and the playing track's artwork blurred over them, so the sheet has
+ * colour to bend.
+ */
+@Composable
+private fun SetupBackdrop(modifier: Modifier) {
+    val live by DynamicIsland.currentTrack.collectAsState()
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .background(scheme.background)
+            .drawBehind {
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(scheme.primary.copy(alpha = 0.55f), Color.Transparent),
+                        center = Offset(size.width * 0.12f, size.height * 0.16f),
+                        radius = size.width * 0.75f,
+                    ),
+                    radius = size.width * 0.75f,
+                    center = Offset(size.width * 0.12f, size.height * 0.16f),
+                )
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(scheme.tertiary.copy(alpha = 0.45f), Color.Transparent),
+                        center = Offset(size.width * 0.92f, size.height * 0.3f),
+                        radius = size.width * 0.7f,
+                    ),
+                    radius = size.width * 0.7f,
+                    center = Offset(size.width * 0.92f, size.height * 0.3f),
+                )
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(scheme.secondary.copy(alpha = 0.35f), Color.Transparent),
+                        center = Offset(size.width * 0.4f, size.height * 0.72f),
+                        radius = size.width * 0.8f,
+                    ),
+                    radius = size.width * 0.8f,
+                    center = Offset(size.width * 0.4f, size.height * 0.72f),
+                )
+            },
+    ) {
+        if (live.hasTrack && live.artworkUrl != null) {
+            AsyncImage(
+                model = live.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.55f)
+                    .blur(48.dp)
+                    .alpha(0.55f),
+            )
+        }
     }
 }
 
@@ -193,106 +323,126 @@ private fun IslandSetupScreen(geo: IslandGeo, resumes: Int, onClose: () -> Unit)
     val stageTarget = when {
         draft.mode == IslandConfig.MODE_SYSTEM -> 230f
         metrics.layout == IslandConfig.LAYOUT_CORNER -> metrics.expandedH + 2f * CORNER_MARGIN_DP + 96f
-        else -> islandTopDp(draft, geo, metrics.compactH, metrics.layout) + metrics.expandedH + 56f
+        else -> islandTopDp(draft, geo, metrics.compactH, metrics.layout) + metrics.drop + metrics.expandedH + 56f
     }
     val stageHeight by animateDpAsState(
-        targetValue = stageTarget.coerceIn(200f, 380f).dp,
+        targetValue = stageTarget.coerceIn(200f, 400f).dp,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 300f),
         label = "stage",
     )
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black),
-    ) {
-        PreviewStage(
-            geo = geo,
-            config = draft,
-            metrics = metrics,
-            open = previewOpen,
-            onToggle = { previewOpen = !previewOpen },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(stageHeight),
-        )
-        Column(
+    val sheetShape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp)
+    Box(Modifier.fillMaxSize()) {
+        SetupBackdrop(
             Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp))
-                .background(Paper)
-                .navigationBarsPadding(),
-        ) {
-            Row(
+                .fillMaxSize()
+                .then(if (isGlassSupported()) Modifier.layerBackdrop(LocalAppBackdrop.current as LayerBackdrop) else Modifier),
+        )
+        Column(Modifier.fillMaxSize()) {
+            PreviewStage(
+                geo = geo,
+                config = draft,
+                metrics = metrics,
+                open = previewOpen,
+                onToggle = { previewOpen = !previewOpen },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(stageHeight),
+            )
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .weight(1f)
+                    .glassSheet(sheetShape)
+                    .navigationBarsPadding(),
             ) {
-                StepDots(count = steps.size, current = index)
-                Spacer(Modifier.weight(1f))
-                SmallPill(label = stringResource(R.string.island_restore_defaults_short), filled = false) {
-                    draft = AppSettings.islandDefaults()
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.island_close), tint = Ink)
-                }
-            }
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    val forward = targetState.ordinal > initialState.ordinal
-                    val enter = slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { width ->
-                        if (forward) width / 3 else -width / 3
-                    } + fadeIn()
-                    val exit = slideOutHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { width ->
-                        if (forward) -width / 3 else width / 3
-                    } + fadeOut()
-                    enter togetherWith exit
-                },
-                modifier = Modifier.weight(1f),
-                label = "step",
-            ) { current ->
-                StepPage(
-                    step = current,
-                    draft = draft,
-                    update = update,
-                    resumes = resumes,
-                    saveAsDefaults = saveAsDefaults,
-                    onSaveAsDefaults = { saveAsDefaults = it },
-                )
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (index > 0) {
-                    PillButton(
-                        label = stringResource(R.string.island_back),
-                        filled = false,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        stepIndex = index - 1
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StepDots(count = steps.size, current = index)
+                    Spacer(Modifier.weight(1f))
+                    SmallPill(label = stringResource(R.string.island_restore_defaults_short), filled = false) {
+                        draft = AppSettings.islandDefaults()
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.island_close), tint = Setup.text)
                     }
                 }
-                PillButton(
-                    label = stringResource(if (last) R.string.island_save else R.string.island_next),
-                    filled = true,
-                    modifier = Modifier.weight(1.6f),
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        val enter = slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { width ->
+                            if (forward) width / 3 else -width / 3
+                        } + fadeIn()
+                        val exit = slideOutHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { width ->
+                            if (forward) -width / 3 else width / 3
+                        } + fadeOut()
+                        enter togetherWith exit
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = "step",
+                ) { current ->
+                    StepPage(
+                        step = current,
+                        draft = draft,
+                        update = update,
+                        resumes = resumes,
+                        saveAsDefaults = saveAsDefaults,
+                        onSaveAsDefaults = { saveAsDefaults = it },
+                    )
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (last) {
-                        save()
-                    } else {
-                        stepIndex = index + 1
+                    if (index > 0) {
+                        PillButton(
+                            label = stringResource(R.string.island_back),
+                            filled = false,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            stepIndex = index - 1
+                        }
+                    }
+                    PillButton(
+                        label = stringResource(if (last) R.string.island_save else R.string.island_next),
+                        filled = true,
+                        modifier = Modifier.weight(1.6f),
+                    ) {
+                        if (last) {
+                            save()
+                        } else {
+                            stepIndex = index + 1
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * The sheet the steps sit on: liquid glass over the coloured backdrop, a solid
+ * tonal surface where the phone cannot draw glass.
+ */
+@Composable
+private fun Modifier.glassSheet(shape: RoundedCornerShape): Modifier =
+    if (isGlassSupported()) {
+        clip(shape).liquidGlass(shape, surfaceTint = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f))
+    } else {
+        clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+    }
+
+/** A translucent tonal card with a glass rim, for the rows on the sheet. */
+@Composable
+private fun Modifier.glassCard(shape: RoundedCornerShape, fill: Color): Modifier =
+    clip(shape).background(fill).liquidGlassRim(shape)
 
 @Composable
 private fun StepPage(
@@ -319,9 +469,9 @@ private fun StepPage(
             .padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        Text(title, color = Ink, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
+        Text(title, color = Setup.text, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
         Spacer(Modifier.height(6.dp))
-        Text(subtitle, color = Slate, fontSize = 15.sp, lineHeight = 21.sp)
+        Text(subtitle, color = Setup.muted, fontSize = 15.sp, lineHeight = 21.sp)
         Spacer(Modifier.height(20.dp))
         when (step) {
             Step.TYPE -> TypeStep(draft, update)
@@ -542,7 +692,7 @@ private fun PreviewStage(
     val demoControls = remember { DemoControls { demoPlaying = !demoPlaying } }
     val track = if (live.hasTrack) live else demo
     val controls: IslandControls = if (live.hasTrack) IslandPlayer else demoControls
-    Box(modifier.background(Color.Black)) {
+    Box(modifier) {
         if (config.mode == IslandConfig.MODE_SYSTEM) {
             SystemPreview(track, Modifier.fillMaxSize())
         } else {
@@ -550,7 +700,7 @@ private fun PreviewStage(
             val top = islandTopDp(config, geo, metrics.compactH, layout)
             // The same box the overlay window is while the island is open,
             // anchored the same way, so what is seen here is what appears.
-            val window = Modifier.size((metrics.expandedW + 24f).dp, (metrics.expandedH + 16f).dp)
+            val window = Modifier.size(islandWindowWidth(metrics).dp, islandWindowHeight(metrics).dp)
             val placed = when (layout) {
                 IslandConfig.LAYOUT_CAMERA -> Modifier
                     .align(Alignment.TopCenter)
@@ -607,7 +757,7 @@ private fun SystemPreview(track: MediaWidgetSnapshot, modifier: Modifier) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("12:45", color = Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("12:45", color = Setup.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier
@@ -656,7 +806,7 @@ private fun SystemPreview(track: MediaWidgetSnapshot, modifier: Modifier) {
             Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = Paper, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.island_system_preview_note), color = Color(0xFF9A9AA0), fontSize = 12.sp, lineHeight = 16.sp)
+        Text(stringResource(R.string.island_system_preview_note), color = Setup.muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
 }
 
@@ -677,18 +827,18 @@ private class DemoControls(private val onToggle: () -> Unit) : IslandControls {
 
 @Composable
 private fun StageToggle(open: Boolean, onToggle: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier
-            .height(32.dp)
-            .clip(CircleShape)
-            .background(Coal)
+            .height(34.dp)
+            .glassCard(shape, MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .clickable(onClick = onToggle)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             stringResource(if (open) R.string.island_preview_closed else R.string.island_preview_open),
-            color = Paper,
+            color = Setup.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -704,7 +854,7 @@ private fun StepDots(count: Int, current: Int) {
                 animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                 label = "dot",
             )
-            val color by animateColorAsState(if (index <= current) Ink else Fog, label = "dotColor")
+            val color by animateColorAsState(if (index <= current) Setup.accent else Setup.line, label = "dotColor")
             Box(
                 Modifier
                     .height(8.dp)
@@ -720,7 +870,7 @@ private fun StepDots(count: Int, current: Int) {
 private fun SectionLabel(text: String) {
     Text(
         text,
-        color = Slate,
+        color = Setup.accent,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.4.sp,
@@ -746,15 +896,17 @@ private fun OptionCard(
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
         label = "corner",
     )
-    val fill by animateColorAsState(if (selected) Ink else Mist, label = "fill")
-    val ink by animateColorAsState(if (selected) Paper else Ink, label = "ink")
-    val tile by animateColorAsState(if (selected) Coal else Paper, label = "tile")
+    val fill by animateColorAsState(if (selected) Setup.chosen else Setup.tile, label = "fill")
+    val ink by animateColorAsState(if (selected) Setup.onChosen else Setup.text, label = "ink")
+    val tile by animateColorAsState(
+        if (selected) Setup.accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+        label = "tile",
+    )
     Row(
         Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(RoundedCornerShape(corner))
-            .background(fill)
+            .glassCard(RoundedCornerShape(corner), fill)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -794,7 +946,7 @@ private fun CapsuleGlyph(tint: Color) {
             Modifier
                 .size(6.dp)
                 .clip(CircleShape)
-                .background(Slate),
+                .background(MaterialTheme.colorScheme.surface),
         )
     }
 }
@@ -863,14 +1015,13 @@ private fun ChoiceGrid(options: List<String>, selected: Int, columns: Int, onSel
                         animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
                         label = "chip",
                     )
-                    val fill by animateColorAsState(if (on) Ink else Mist, label = "chipFill")
-                    val ink by animateColorAsState(if (on) Paper else Ink, label = "chipInk")
+                    val fill by animateColorAsState(if (on) Setup.accent else Setup.tile, label = "chipFill")
+                    val ink by animateColorAsState(if (on) Setup.onAccent else Setup.text, label = "chipInk")
                     Box(
                         Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .clip(RoundedCornerShape(corner))
-                            .background(fill)
+                            .glassCard(RoundedCornerShape(corner), fill)
                             .clickable { onSelect(choice) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -917,7 +1068,7 @@ private fun ColorPicker(draft: IslandConfig, update: Update) {
                             mode == IslandConfig.COLOR_STYLE -> Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Ink, Slate, Paper))),
+                                    .background(Brush.linearGradient(listOf(Setup.accent, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.surface))),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = styleLabel, tint = Paper, modifier = Modifier.size(16.dp))
@@ -967,10 +1118,10 @@ private fun Swatch(
         modifier
             .aspectRatio(1f)
             .clip(CircleShape)
-            .border(3.dp, Ink.copy(alpha = ring), CircleShape)
+            .border(3.dp, Setup.accent.copy(alpha = ring), CircleShape)
             .padding(5.dp)
             .clip(CircleShape)
-            .border(1.dp, Fog, CircleShape)
+            .border(1.dp, Setup.line, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
         content = content,
@@ -989,8 +1140,8 @@ private fun ShapePicker(selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEachIndexed { kind, name ->
             val on = kind == selected
-            val fill by animateColorAsState(if (on) Ink else Mist, label = "shapeFill")
-            val mark by animateColorAsState(if (on) Paper else Ink, label = "shapeMark")
+            val fill by animateColorAsState(if (on) Setup.accent else Setup.tile, label = "shapeFill")
+            val mark by animateColorAsState(if (on) Setup.onAccent else Setup.text, label = "shapeMark")
             val corner by animateDpAsState(
                 targetValue = if (on) 14.dp else 22.dp,
                 animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
@@ -999,8 +1150,7 @@ private fun ShapePicker(selected: Int, onSelect: (Int) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(corner))
-                    .background(fill)
+                    .glassCard(RoundedCornerShape(corner), fill)
                     .clickable { onSelect(kind) }
                     .padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1032,17 +1182,17 @@ private fun SetupSlider(title: String, value: Int, range: IntRange, suffix: Stri
             .padding(vertical = 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text("$value$suffix", color = Slate, fontSize = 14.sp)
+            Text(title, color = Setup.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text("$value$suffix", color = Setup.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
             value = value.toFloat(),
             onValueChange = { onChange(it.roundToInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(
-                thumbColor = Ink,
-                activeTrackColor = Ink,
-                inactiveTrackColor = Fog,
+                thumbColor = Setup.accent,
+                activeTrackColor = Setup.accent,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
@@ -1055,27 +1205,23 @@ private fun SetupSwitch(title: String, body: String, checked: Boolean, onChange:
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Mist)
+            .glassCard(RoundedCornerShape(24.dp), Setup.tile)
             .clickable { onChange(!checked) }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Setup.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
-            Text(body, color = Slate, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(body, color = Setup.muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked,
             onCheckedChange = onChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Paper,
-                checkedTrackColor = Ink,
-                uncheckedThumbColor = Slate,
-                uncheckedTrackColor = Paper,
-                uncheckedBorderColor = Slate,
+                checkedThumbColor = Setup.onAccent,
+                checkedTrackColor = Setup.accent,
             ),
         )
     }
@@ -1086,15 +1232,14 @@ private fun PermissionRow(title: String, body: String, granted: Boolean, onGrant
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Mist)
+            .glassCard(RoundedCornerShape(24.dp), Setup.tile)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Setup.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(2.dp))
-            Text(body, color = Slate, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(body, color = Setup.muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Spacer(Modifier.width(12.dp))
         if (granted) {
@@ -1102,13 +1247,13 @@ private fun PermissionRow(title: String, body: String, granted: Boolean, onGrant
                 Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Ink),
+                    .background(Setup.accent),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Rounded.Check,
                     contentDescription = stringResource(R.string.island_permission_granted),
-                    tint = Paper,
+                    tint = Setup.onAccent,
                 )
             }
         } else {
@@ -1122,15 +1267,14 @@ private fun SmallPill(label: String, filled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .height(40.dp)
-            .clip(CircleShape)
-            .background(if (filled) Ink else Mist)
+            .glassCard(RoundedCornerShape(percent = 50), if (filled) Setup.accent else Setup.tile)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            color = if (filled) Paper else Ink,
+            color = if (filled) Setup.onAccent else Setup.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -1151,12 +1295,10 @@ private fun PillButton(label: String, filled: Boolean, modifier: Modifier = Modi
     Box(
         modifier
             .height(56.dp)
-            .clip(RoundedCornerShape(corner))
-            .background(if (filled) Ink else Paper)
-            .border(2.dp, Ink, RoundedCornerShape(corner))
+            .glassCard(RoundedCornerShape(corner), if (filled) Setup.accent else Setup.tile)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = if (filled) Paper else Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (filled) Setup.onAccent else Setup.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }

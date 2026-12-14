@@ -24,6 +24,11 @@ internal interface IslandControls {
 
     /** How long the track is, in milliseconds, or null when it is not known (or a live stream). */
     fun duration(): Long?
+
+    /** Whether shuffle is on, or null when it is not known. */
+    fun shuffleOn(): Boolean? = null
+
+    fun toggleShuffle() = Unit
 }
 
 /**
@@ -121,4 +126,11 @@ internal object IslandPlayer : IslandControls {
     override fun position(): Long? = current()?.currentPosition
 
     override fun duration(): Long? = current()?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+
+    override fun shuffleOn(): Boolean? = current()?.shuffleModeEnabled
+
+    override fun toggleShuffle() {
+        val connected = current() ?: return
+        connected.shuffleModeEnabled = !connected.shuffleModeEnabled
+    }
 }
