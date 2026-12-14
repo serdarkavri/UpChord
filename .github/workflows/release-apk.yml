@@ -19,6 +19,9 @@ jobs:
   release:
     name: Build and publish UpChord APK
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      created: ${{ steps.publish.outputs.created }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,12 +63,14 @@ jobs:
           } > keystore.properties
 
       - name: Compute the release version
+        id: version
         run: |
           # versionCode must strictly increase for every release. The run
           # number does that; 44 is the first code after the pre-rename app.
           echo "VERSION_CODE=$((44 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
           echo "VERSION_NAME=2.0.${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "TAG=v2.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "tag=v2.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
       - name: Build the signed prod APK
         run: |
@@ -84,15 +89,49 @@ jobs:
           echo "APK=UpChord-$VERSION_NAME.apk" >> "$GITHUB_ENV"
 
       - name: Publish the release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "created=false" >> "$GITHUB_OUTPUT"
           else
             gh release create "$TAG" "$APK" \
               --repo "$GITHUB_REPOSITORY" \
               --title "UpChord $VERSION_NAME" \
               --target "$GITHUB_SHA" \
               --generate-notes
+            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
+
+  telegram:
+    name: Announce the release on Telegram
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Telegram secrets
+        id: config
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing; skipping the announcement."
+          fi
+
+      - name: Send the announcement
+        if: steps.config.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: python3 tools/telegram_release.py

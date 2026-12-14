@@ -1,0 +1,51 @@
+name: Telegram announcement
+
+# Sends the Turkish announcement for an existing release on demand. The release
+# workflow does this automatically for every new tag; this entry point exists
+# for re-sending after the release notes have been edited.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (empty means the latest release)
+        required: false
+        type: string
+      dry_run:
+        description: Print the message without sending it
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    name: Send the announcement
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Telegram secrets
+        id: config
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is missing."
+          fi
+
+      - name: Send the announcement
+        if: steps.config.outputs.ready == 'true' || inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DEEPL_API_KEY: ${{ secrets.DEEPL_API_KEY }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: python3 tools/telegram_release.py
