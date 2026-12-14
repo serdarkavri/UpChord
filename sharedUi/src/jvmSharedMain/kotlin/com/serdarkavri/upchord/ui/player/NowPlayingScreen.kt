@@ -3165,7 +3165,15 @@ fun NowPlayingScreen(
                         if (!hideSongStatus) {
                             WhileShown({ !collapseAlmostDone }) {
                                 PlaybackOriginCaption(
-                                    text = playbackOriginText(song),
+                                    // Expressive+ heads the player as Material's own
+                                    // players do: "Now playing", which still leads
+                                    // back to where it is playing from.
+                                    text = if (expressivePlus) {
+                                        stringResource(Res.string.now_playing)
+                                    } else {
+                                        playbackOriginText(song)
+                                    },
+                                    emphasized = expressivePlus,
                                     onClick = openPlaybackOrigin,
                                     textAlign = TextAlign.Center,
                                     contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
@@ -4545,10 +4553,23 @@ fun NowPlayingScreen(
                     // loading, "not available", status and blank lines titleMedium's
                     // 24sp, taller again in Devanagari or Thai — so every track change
                     // (sung line → loading line) grew the deck and shrank the sleeve.
+                    val lyricCard = expressivePlus && !lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(lyricSlotHeight),
+                            .height(lyricSlotHeight)
+                            // Expressive+ sets the line on a tonal card, as Material's
+                            // players set their lyrics; the slot's height is unchanged.
+                            .then(
+                                if (lyricCard) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color.White.copy(alpha = 0.10f))
+                                        .padding(horizontal = 14.dp)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                     if (!lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview) {
@@ -4606,17 +4627,34 @@ fun NowPlayingScreen(
                         onScrubFinished = onScrubFinished,
                         playing = isPlaying,
                     ) {
-                        PlaybackQualityLabel(
-                            song = song,
-                            isLoading = isLoading,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 8.dp),
-                        )
+                        // Under Expressive+ the quality is a chip below the
+                        // transport instead, as Material's players show it.
+                        if (!expressivePlus) {
+                            PlaybackQualityLabel(
+                                song = song,
+                                isLoading = isLoading,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 8.dp),
+                            )
+                        }
                     }
 
                     val transport: @Composable () -> Unit = {
-                        TransportRow(
+                        if (expressivePlus) {
+                            TransportRow(
+                                isPlaying = isPlaying,
+                                isLoading = isLoading || audioVersionSwitching,
+                                previousEnabled = hasPrevious || pastRestartPoint,
+                                nextEnabled = hasNext,
+                                onPrevious = onPrevious,
+                                onPlayPause = onPlayPause,
+                                onNext = onNext,
+                            )
+                            ExpressiveQualityChip {
+                                PlaybackQualityLabel(song = song, isLoading = isLoading)
+                            }
+                        } else TransportRow(
                             isPlaying = isPlaying,
                             isLoading = isLoading || audioVersionSwitching,
                             previousEnabled = hasPrevious || pastRestartPoint,
