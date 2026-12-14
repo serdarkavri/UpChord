@@ -3,6 +3,7 @@ package com.serdarkavri.upchord.ui.screens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
@@ -20,6 +21,7 @@ import com.serdarkavri.upchord.sharedui.resources.Res
 import com.serdarkavri.upchord.sharedui.resources.spotify_logo
 import com.serdarkavri.upchord.data.model.ShelfItem
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.download.Downloads
 import com.serdarkavri.upchord.download.SavedCollection
 import com.serdarkavri.upchord.ui.components.PAGE_GUTTER
@@ -58,6 +60,11 @@ fun libraryLinks(): List<LibraryLink> {
             stringResource(R.string.downloads),
             stringResource(R.string.downloaded_songs),
             "local:downloads",
+        ),
+        link(
+            stringResource(R.string.saved_items),
+            stringResource(R.string.saved_subtitle),
+            SavedSongs.BROWSE_ID,
         ),
         link(
             stringResource(R.string.local_music),
@@ -127,6 +134,7 @@ fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
+    SavedSongs.BROWSE_ID -> Icons.Rounded.Bookmark
     com.serdarkavri.upchord.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.serdarkavri.upchord.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null

@@ -110,6 +110,7 @@ import com.serdarkavri.upchord.playback.BoundedContextRequests
 import com.serdarkavri.upchord.playback.DirectSourceGate
 import com.serdarkavri.upchord.playback.contextEntryKey
 import com.serdarkavri.upchord.playback.StreamChoice
+import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.serdarkavri.upchord.data.LocalGroup
 import com.serdarkavri.upchord.data.LocalGroups
@@ -3283,6 +3284,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseId == "local:downloads" ->
                 nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
+            browseId == SavedSongs.BROWSE_ID -> nonEmpty(SavedSongs.songs.value) { text(R.string.saved_empty) }
             browseId == "local:all" -> if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
             } else {

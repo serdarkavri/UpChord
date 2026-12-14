@@ -1546,4 +1546,9 @@
     <string name="high_quality_resampling_subtitle">Resample to the phone\'s output rate with UpChord\'s own filter instead of Android\'s mixer</string>
     <string name="loudness_album_gain">Use album gain</string>
     <string name="loudness_album_gain_subtitle">Keep an album\'s tracks at one level when the file carries album ReplayGain</string>
+    <string name="saved_items">Saved</string>
+    <string name="saved_subtitle">Songs and videos you saved</string>
+    <string name="saved_empty">Nothing saved yet. Use Save in a song or video\'s menu and it will show up here.</string>
+    <string name="save_item">Save</string>
+    <string name="remove_from_saved">Remove from Saved</string>
 </resources>

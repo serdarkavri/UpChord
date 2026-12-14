@@ -20,6 +20,7 @@ import com.serdarkavri.upchord.auth.AuthStore
 import com.serdarkavri.upchord.data.DebugLog
 import com.serdarkavri.upchord.data.LocalTagEdits
 import com.serdarkavri.upchord.data.crash.CrashLog
+import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.YouTubeThumbnailFallback
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
@@ -157,6 +158,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         AppSettings.init(this, authStore)
         LocalTagEdits.init(this)
         Blocklist.init(this)
+        SavedSongs.init(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
