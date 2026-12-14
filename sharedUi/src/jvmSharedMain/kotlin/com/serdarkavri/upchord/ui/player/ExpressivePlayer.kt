@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,8 +35,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -49,8 +45,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.serdarkavri.upchord.sharedui.resources.*
@@ -266,13 +260,11 @@ internal fun ExpressiveTransportRow(
     rowHeight: Dp,
 ) {
     val accent = expressivePlayerAccent()
-    // In the proportions of Material's own players: a play button a step
-    // larger than the skips beside it, not a disc twice their size.
-    val playSize = if (compact) 58.dp else 68.dp
-    val skipSize = if (compact) 44.dp else 52.dp
+    val playSize = if (compact) 64.dp else 84.dp
+    val skipSize = if (compact) 48.dp else 60.dp
     Row(
         modifier = Modifier.fillMaxWidth().height(rowHeight),
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 24.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ExpressiveButton(
@@ -328,43 +320,6 @@ internal fun ExpressiveTransportRow(
             haptic = Haptic.SkipNext,
             onClick = onNext,
         )
-    }
-}
-
-/**
- * The playing quality ("High quality", "Lossless", the nerd stats) as a tonal
- * chip under the transport, as Material's players show it. The row keeps its
- * height whether or not there is anything to say, so the label coming and
- * going never moves the controls; the chip is drawn only around something.
- */
-@Composable
-internal fun ExpressiveQualityChip(content: @Composable () -> Unit) {
-    val fill = Color.White.copy(alpha = 0.12f)
-    Box(
-        modifier = Modifier
-            .padding(top = 10.dp)
-            .heightIn(min = 28.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .drawBehind {
-                    if (size.width > 0f) drawRoundRect(fill, cornerRadius = CornerRadius(size.height / 2f))
-                }
-                .layout { measurable, constraints ->
-                    val padH = 14.dp.roundToPx()
-                    val padV = 5.dp.roundToPx()
-                    val placeable = measurable.measure(constraints.offset(-2 * padH, -2 * padV))
-                    if (placeable.width == 0 || placeable.height == 0) {
-                        layout(0, 0) {}
-                    } else {
-                        layout(placeable.width + 2 * padH, placeable.height + 2 * padV) { placeable.place(padH, padV) }
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
-        }
     }
 }
 
