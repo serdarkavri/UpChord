@@ -289,6 +289,8 @@
     <string name="connect_account_first">请先连接账号</string>
     <string name="connected_presence_off">已连接，状态显示已关闭</string>
     <string name="copy_log">复制日志</string>
+    <string name="copy_all_logs">复制全部日志</string>
+    <string name="copy_all_logs_subtitle">应用最近记录的全部内容，附设备和系统信息，用于反馈问题</string>
     <string name="couldnt_find">找不到%1$s</string>
     <string name="couldnt_open_link">无法打开该链接</string>
     <string name="create_playlist">创建播放列表</string>

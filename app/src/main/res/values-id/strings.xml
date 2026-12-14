@@ -289,6 +289,8 @@
     <string name="connect_account_first">Hubungkan akun terlebih dahulu</string>
     <string name="connected_presence_off">Terhubung, presence nonaktif</string>
     <string name="copy_log">Salin log</string>
+    <string name="copy_all_logs">Salin semua log</string>
+    <string name="copy_all_logs_subtitle">Semua yang dicatat aplikasi belakangan ini, dengan perangkat dan sistem, untuk melaporkan masalah</string>
     <string name="couldnt_find">Tidak dapat menemukan %1$s</string>
     <string name="couldnt_open_link">Tidak dapat membuka tautan itu</string>
     <string name="create_playlist">Buat playlist</string>

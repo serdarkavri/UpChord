@@ -329,6 +329,8 @@
     <string name="connect_account_first">Önce bir hesap bağlayın</string>
     <string name="connected_presence_off">Bağlandı, varlık kapalı</string>
     <string name="copy_log">Günlüğü kopyala</string>
+    <string name="copy_all_logs">Günlük kayıtlarını kopyala</string>
+    <string name="copy_all_logs_subtitle">Uygulamanın son kayıtlarının hepsi, cihaz ve sistem bilgisiyle; bir hatayı bildirmek için</string>
     <string name="couldnt_find">%1$s bulunamadı</string>
     <string name="couldnt_open_link">Bu bağlantı açılamadı</string>
     <string name="create_playlist">Çalma listesi oluştur</string>

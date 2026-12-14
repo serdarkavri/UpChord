@@ -295,6 +295,8 @@
     <string name="connect_account_first">Connectez d\'abord un compte</string>
     <string name="connected_presence_off">Connecté, présence désactivée</string>
     <string name="copy_log">Copier le journal</string>
+    <string name="copy_all_logs">Copier tous les journaux</string>
+    <string name="copy_all_logs_subtitle">Tout ce que l\'app a journalisé récemment, avec l\'appareil et le système, pour signaler un problème</string>
     <string name="couldnt_find">Impossible de trouver %1$s</string>
     <string name="couldnt_open_link">Impossible d\'ouvrir ce lien</string>
     <string name="create_playlist">Créer une playlist</string>

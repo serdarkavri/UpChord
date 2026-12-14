@@ -292,6 +292,8 @@
     <string name="connect_account_first">Najpierw połącz konto</string>
     <string name="connected_presence_off">Połączono, obecność wyłączona</string>
     <string name="copy_log">Kopiuj log</string>
+    <string name="copy_all_logs">Kopiuj wszystkie logi</string>
+    <string name="copy_all_logs_subtitle">Wszystko, co aplikacja ostatnio zapisała, z urządzeniem i systemem, do zgłoszenia błędu</string>
     <string name="couldnt_find">Nie znaleziono %1$s</string>
     <string name="couldnt_open_link">Nie udało się otworzyć tego linku</string>
     <string name="create_playlist">Utwórz playlistę</string>

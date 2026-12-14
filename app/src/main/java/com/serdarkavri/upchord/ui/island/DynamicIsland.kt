@@ -241,14 +241,20 @@ object DynamicIsland {
             // media player, and a second notification only put a different-
             // looking card beside it.
             removeOverlay()
-            IslandLiveUpdate.hide(application)
+            // OriginOS is the exception: its island showed nothing for the
+            // media session alone, and needs the Live Update to show the song.
+            if (IslandLiveUpdate.wanted) {
+                IslandLiveUpdate.show(application, input.track)
+            } else {
+                IslandLiveUpdate.hide(application)
+            }
         } else {
             IslandLiveUpdate.hide(application)
             ensureOverlay(application)
         }
     }
 
-    private fun isShowing(): Boolean = host?.isShowing() == true
+    private fun isShowing(): Boolean = host?.isShowing() == true || IslandLiveUpdate.isPosted
 
     private fun isLandscape(application: Application): Boolean =
         application.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

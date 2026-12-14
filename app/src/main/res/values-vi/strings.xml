@@ -333,6 +333,8 @@
     <string name="connect_account_first">Hãy kết nối tài khoản trước</string>
     <string name="connected_presence_off">Đã kết nối, tắt trạng thái</string>
     <string name="copy_log">Sao chép nhật ký</string>
+    <string name="copy_all_logs">Sao chép toàn bộ nhật ký</string>
+    <string name="copy_all_logs_subtitle">Mọi thứ ứng dụng ghi lại gần đây, kèm thiết bị và hệ thống, để báo lỗi</string>
     <string name="couldnt_find">Không thể tìm thấy %1$s</string>
     <string name="couldnt_open_link">Không thể mở liên kết đó</string>
     <string name="create_playlist">Tạo danh sách phát</string>

@@ -11,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -195,6 +197,7 @@ import com.serdarkavri.upchord.data.stats.Backup
 import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
+import com.serdarkavri.upchord.data.TrackLog
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -383,6 +386,7 @@ fun SettingsScreen(
     var showPerformanceWarning by remember { mutableStateOf(false) }
     var showPerformanceConfirmation by remember { mutableStateOf(false) }
     val backupScope = rememberCoroutineScope()
+    val logScope = rememberCoroutineScope()
 
     val batterySettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -1932,6 +1936,27 @@ fun SettingsScreen(
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
         if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+            val copyLogsTitle = stringResource(R.string.copy_all_logs)
+            row(copyLogsTitle, "log", "debug", "bug", "error", "report") {
+                SettingsRow(
+                    icon = SfIcons.Bug,
+                    title = copyLogsTitle,
+                    subtitle = stringResource(R.string.copy_all_logs_subtitle),
+                    onClick = {
+                        logScope.launch {
+                            val text = TrackLog.everything()
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("UpChord log", text))
+                            val count = text.lineSequence().count()
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.log_copied_line_count, count, count),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                )
+            }
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(

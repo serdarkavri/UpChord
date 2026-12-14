@@ -307,6 +307,8 @@
     <string name="connect_account_first">Primero conecta una cuenta</string>
     <string name="connected_presence_off">Conectado, presencia desactivada</string>
     <string name="copy_log">Copiar registro</string>
+    <string name="copy_all_logs">Copiar todos los registros</string>
+    <string name="copy_all_logs_subtitle">Todo lo que la app registró hace poco, con el dispositivo y el sistema, para informar de un fallo</string>
     <string name="couldnt_find">No se encontró %1$s</string>
     <string name="couldnt_open_link">No se pudo abrir ese enlace</string>
     <string name="create_playlist">Crear playlist</string>
