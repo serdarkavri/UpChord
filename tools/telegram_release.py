@@ -20,6 +20,7 @@ Environment:
 from __future__ import annotations
 
 import html
+import http.client
 import json
 import os
 import re
@@ -47,6 +48,17 @@ def log(message: str) -> None:
     print(message, file=sys.stderr)
 
 
+def retry_wait(body: str, attempt: int) -> float:
+    """Seconds to wait before another try: what the server asked for, else a backoff."""
+    try:
+        asked = json.loads(body).get("parameters", {}).get("retry_after")
+    except (ValueError, AttributeError):
+        asked = None
+    if isinstance(asked, (int, float)) and asked > 0:
+        return min(float(asked), 30.0)
+    return min(2.0 * 2 ** (attempt - 1), 20.0)
+
+
 def read_json(
     url: str,
     *,
@@ -54,16 +66,36 @@ def read_json(
     headers: dict[str, str] | None = None,
     timeout: int = 30,
     label: str | None = None,
+    attempts: int = 1,
 ) -> dict:
-    request = urllib.request.Request(url, data=data, headers=headers or {})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        body = error.read().decode("utf-8", "replace")[:500]
-        raise RuntimeError(f"{label or 'request'} failed with HTTP {error.code}: {body}") from error
-    except urllib.error.URLError as error:
-        raise RuntimeError(f"{label or 'request'} failed: {error.reason}") from error
+    """GET or POST and decode the JSON reply.
+
+    With attempts above one, a dropped connection, a timeout, HTTP 429 or a 5xx
+    is tried again after a pause. A 4xx other than 429 is the server's answer
+    about the request itself, so it is never retried.
+    """
+    name = label or "request"
+    for attempt in range(1, attempts + 1):
+        request = urllib.request.Request(url, data=data, headers=headers or {})
+        last = attempt == attempts
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", "replace")[:500]
+            if last or not (error.code == 429 or error.code >= 500):
+                raise RuntimeError(f"{name} failed with HTTP {error.code}: {body}") from error
+            wait = retry_wait(body, attempt)
+            log(f"{name} got HTTP {error.code}; trying again in {wait:.0f}s ({attempt}/{attempts})")
+        except (OSError, http.client.HTTPException) as error:
+            # URLError, resets, timeouts and TLS errors are all OSErrors.
+            reason = getattr(error, "reason", None) or error
+            if last:
+                raise RuntimeError(f"{name} failed: {reason}") from error
+            wait = retry_wait("", attempt)
+            log(f"{name} failed ({reason}); trying again in {wait:.0f}s ({attempt}/{attempts})")
+        time.sleep(wait)
+    raise RuntimeError(f"{name} failed")  # Unreachable: the last attempt raises above.
 
 
 def github_release(repo: str, tag: str) -> dict:
@@ -216,6 +248,7 @@ def telegram_send(token: str, chat_id: str, text: str) -> None:
         data=body,
         headers={"User-Agent": "upchord-telegram"},
         label="Telegram sendMessage",
+        attempts=4,
     )
     if not payload.get("ok"):
         raise RuntimeError(f"Telegram refused the message: {payload}")
@@ -270,6 +303,7 @@ def telegram_send_document(token: str, chat_id: str, path: str, caption: str) ->
         },
         timeout=300,
         label="Telegram sendDocument",
+        attempts=3,
     )
     if not payload.get("ok"):
         raise RuntimeError(f"Telegram refused the document: {payload}")

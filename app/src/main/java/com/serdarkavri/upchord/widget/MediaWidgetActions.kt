@@ -16,6 +16,7 @@ import androidx.media3.session.SessionToken
 import com.serdarkavri.upchord.playback.ACTION_TOGGLE_FAVORITE
 import com.serdarkavri.upchord.playback.ACTION_TOGGLE_SHUFFLE
 import com.serdarkavri.upchord.playback.PlaybackService
+import com.serdarkavri.upchord.ui.island.IslandPlayer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,6 +37,12 @@ class MediaWidgetActions : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action?.takeIf { it in ACTIONS } ?: return
+        // While the Dynamic Island holds a connected controller, use it: no
+        // binding and no handshake, so the press lands at once.
+        IslandPlayer.current()?.let { connected ->
+            connected.runWidgetAction(action)
+            return
+        }
         val app = context.applicationContext
 
         // Held open across the connect: a controller that arrives after the
@@ -55,7 +62,7 @@ class MediaWidgetActions : BroadcastReceiver() {
         future.addListener(
             {
                 runCatching { future.get() }.getOrNull()?.let { controller ->
-                    runCatching { controller.execute(action) }
+                    runCatching { controller.runWidgetAction(action) }
                 }
                 // Not released on the spot. The command has been sent, but the
                 // service still has a stream to resolve before it goes foreground
@@ -70,51 +77,6 @@ class MediaWidgetActions : BroadcastReceiver() {
         // PendingResult that is never finished is a broadcast the system waits out
         // and then reports as not responding.
         handler.postDelayed(::release, GIVE_UP_MS)
-    }
-
-    private fun MediaController.execute(action: String) {
-        // No live or restored queue means the buttons have nothing to control.
-        if (mediaItemCount == 0) return
-        when (action) {
-            ACTION_TOGGLE -> if (playWhenReady) {
-                pause()
-            } else {
-                // Sitting at the end of the queue, play() alone would set
-                // playWhenReady on a player with nowhere left to go.
-                if (playbackState == Player.STATE_ENDED) seekTo(0L)
-                prepareIfIdle()
-                play()
-            }
-            // Skipping does not start anything that wasn't already started —
-            // skipping while paused leaves you paused, here as everywhere else.
-            // The prepare is so the new track actually loads, and so the session
-            // reports it and the widget follows.
-            ACTION_NEXT -> {
-                seekToNextMediaItem()
-                prepareIfIdle()
-            }
-            ACTION_PREVIOUS -> {
-                seekToPreviousMediaItem()
-                prepareIfIdle()
-            }
-            // The same session commands the notification's Favorite and Shuffle
-            // send, so the service does the work — optimistic like with a
-            // YouTube write behind it, shuffle as one queue transaction — and
-            // republishes the widget state when it has.
-            ACTION_LIKE -> sendCustomCommand(
-                SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
-                Bundle.EMPTY,
-            )
-            ACTION_SHUFFLE -> sendCustomCommand(
-                SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY),
-                Bundle.EMPTY,
-            )
-        }
-    }
-
-    /** An idle player ignores transport commands until it is prepared. */
-    private fun MediaController.prepareIfIdle() {
-        if (playbackState == Player.STATE_IDLE) prepare()
     }
 
     companion object {
@@ -147,4 +109,53 @@ class MediaWidgetActions : BroadcastReceiver() {
         /** Backstop for a session that never connects. Inside the broadcast window. */
         private const val GIVE_UP_MS = 7_000L
     }
+}
+
+/**
+ * Carries out one of the widget's actions on a connected controller. Shared with
+ * the Dynamic Island, whose buttons do exactly what the widget's do.
+ */
+internal fun MediaController.runWidgetAction(action: String) {
+    // No live or restored queue means the buttons have nothing to control.
+    if (mediaItemCount == 0) return
+    when (action) {
+        MediaWidgetActions.ACTION_TOGGLE -> if (playWhenReady) {
+            pause()
+        } else {
+            // Sitting at the end of the queue, play() alone would set
+            // playWhenReady on a player with nowhere left to go.
+            if (playbackState == Player.STATE_ENDED) seekTo(0L)
+            prepareIfIdle()
+            play()
+        }
+        // Skipping does not start anything that wasn't already started —
+        // skipping while paused leaves you paused, here as everywhere else.
+        // The prepare is so the new track actually loads, and so the session
+        // reports it and the widget follows.
+        MediaWidgetActions.ACTION_NEXT -> {
+            seekToNextMediaItem()
+            prepareIfIdle()
+        }
+        MediaWidgetActions.ACTION_PREVIOUS -> {
+            seekToPreviousMediaItem()
+            prepareIfIdle()
+        }
+        // The same session commands the notification's Favorite and Shuffle
+        // send, so the service does the work — optimistic like with a
+        // YouTube write behind it, shuffle as one queue transaction — and
+        // republishes the widget state when it has.
+        MediaWidgetActions.ACTION_LIKE -> sendCustomCommand(
+            SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
+            Bundle.EMPTY,
+        )
+        MediaWidgetActions.ACTION_SHUFFLE -> sendCustomCommand(
+            SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY),
+            Bundle.EMPTY,
+        )
+    }
+}
+
+/** An idle player ignores transport commands until it is prepared. */
+private fun MediaController.prepareIfIdle() {
+    if (playbackState == Player.STATE_IDLE) prepare()
 }

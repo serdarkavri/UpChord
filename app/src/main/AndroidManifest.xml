@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The Dynamic Island floats over other apps while music plays in the background. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The system's own island: a Live Update, shown as a status bar chip on Android 16+. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
     <!-- Touch feedback. The system's own haptics switch is honoured on top of
          this, so granting it doesn't override a user who turned buzzing off. -->
@@ -630,10 +632,14 @@
             </intent-filter>
         </receiver>
 
-        <!--
-          Downloads. Not exported: it is started by the app and by its own
-          cancel action, and nothing outside has any business queueing work.
-        -->
+        <!-- Where the Dynamic Island is chosen and set up. -->
+        <activity
+            android:name=".ui.island.IslandSetupActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/island_setup_title"
+            android:theme="@style/Theme.UpChord" />
+
         <!-- Optional: draws the Dynamic Island above the status bar. See the class. -->
         <service
             android:name=".ui.island.IslandAccessibilityService"
@@ -648,6 +654,10 @@
                 android:resource="@xml/island_accessibility_service" />
         </service>
 
+        <!--
+          Downloads. Not exported: it is started by the app and by its own
+          cancel action, and nothing outside has any business queueing work.
+        -->
         <service
             android:name=".download.DownloadService"
             android:exported="false"
