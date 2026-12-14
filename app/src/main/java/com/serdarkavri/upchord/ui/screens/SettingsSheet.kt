@@ -1231,29 +1231,99 @@ fun SettingsScreen(
                 )
             }
             if (islandOn) {
-                val alignTitle = stringResource(R.string.dynamic_island_align)
-                row(alignTitle, "dynamic island", "island", "left", "center", "right", "align") {
-                    SettingsRow(icon = Icons.Rounded.PictureInPictureAlt, title = alignTitle)
+                val islandStyle by AppSettings.dynamicIslandStyle.collectAsStateWithLifecycle()
+                val islandScale by AppSettings.dynamicIslandScale.collectAsStateWithLifecycle()
+                val islandText by AppSettings.dynamicIslandTextScale.collectAsStateWithLifecycle()
+                val islandIcon by AppSettings.dynamicIslandIconScale.collectAsStateWithLifecycle()
+                val islandSpeed by AppSettings.dynamicIslandSpeed.collectAsStateWithLifecycle()
+                val styleTitle = stringResource(R.string.dynamic_island_style)
+                row(styleTitle, "dynamic island", "island", "style", "material", "expressive", "glass") {
+                    SettingsRow(icon = Icons.Rounded.PictureInPictureAlt, title = styleTitle)
                     SegmentedControl(
                         options = listOf(
+                            stringResource(R.string.dynamic_island_style_glass),
+                            stringResource(R.string.dynamic_island_style_expressive),
+                            stringResource(R.string.dynamic_island_style_expressive_plus),
+                        ),
+                        selectedIndex = islandStyle,
+                        onSelect = AppSettings::setDynamicIslandStyle,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val alignTitle = stringResource(R.string.dynamic_island_align)
+                row(alignTitle, "dynamic island", "island", "left", "center", "right", "camera", "align") {
+                    SettingsRow(icon = Icons.Rounded.PictureInPictureAlt, title = alignTitle)
+                    // Camera first, because that is the default: left, centre, right are stored as 0..2.
+                    val order = listOf(3, 0, 1, 2)
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.dynamic_island_align_camera),
                             stringResource(R.string.dynamic_island_align_start),
                             stringResource(R.string.dynamic_island_align_center),
                             stringResource(R.string.dynamic_island_align_end),
                         ),
-                        selectedIndex = islandAlign,
-                        onSelect = AppSettings::setDynamicIslandAlign,
+                        selectedIndex = order.indexOf(islandAlign).coerceAtLeast(0),
+                        onSelect = { AppSettings.setDynamicIslandAlign(order[it]) },
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
                 val offsetTitle = stringResource(R.string.dynamic_island_offset)
-                row(offsetTitle, "dynamic island", "island", "height", "position", "top") {
+                row(offsetTitle, "dynamic island", "island", "height", "position", "top", "vertical") {
                     SliderRow(
                         icon = Icons.Rounded.PictureInPictureAlt,
                         title = offsetTitle,
                         value = "$islandOffset dp",
                         sliderValue = islandOffset.toFloat(),
                         onSliderValue = { AppSettings.setDynamicIslandOffset(it.toInt()) },
-                        valueRange = 0f..160f,
+                        valueRange = -60f..160f,
+                        steps = 0,
+                    )
+                }
+                val sizeTitle = stringResource(R.string.dynamic_island_size)
+                row(sizeTitle, "dynamic island", "island", "size", "scale") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = sizeTitle,
+                        value = "$islandScale%",
+                        sliderValue = islandScale.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandScale(it.toInt()) },
+                        valueRange = 70f..160f,
+                        steps = 0,
+                    )
+                }
+                val textTitle = stringResource(R.string.dynamic_island_text_size)
+                row(textTitle, "dynamic island", "island", "font", "text", "size") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = textTitle,
+                        value = "$islandText%",
+                        sliderValue = islandText.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandTextScale(it.toInt()) },
+                        valueRange = 70f..150f,
+                        steps = 0,
+                    )
+                }
+                val iconTitle = stringResource(R.string.dynamic_island_icon_size)
+                row(iconTitle, "dynamic island", "island", "icon", "button", "size") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = iconTitle,
+                        value = "$islandIcon%",
+                        sliderValue = islandIcon.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandIconScale(it.toInt()) },
+                        valueRange = 70f..150f,
+                        steps = 0,
+                    )
+                }
+                val speedTitle = stringResource(R.string.dynamic_island_speed)
+                row(speedTitle, "dynamic island", "island", "animation", "speed") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = speedTitle,
+                        value = "$islandSpeed%",
+                        sliderValue = islandSpeed.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandSpeed(it.toInt()) },
+                        valueRange = 50f..250f,
                         steps = 0,
                     )
                 }

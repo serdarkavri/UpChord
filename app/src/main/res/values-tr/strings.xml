@@ -1542,7 +1542,16 @@
     <string name="dynamic_island_align_start">Sol</string>
     <string name="dynamic_island_align_center">Orta</string>
     <string name="dynamic_island_align_end">Sağ</string>
-    <string name="dynamic_island_offset">Ada yüksekliği</string>
+    <string name="dynamic_island_offset">Ada dikey konumu</string>
     <string name="dynamic_island_permission">Diğer uygulamaların üzerinde göstermeye izin ver</string>
     <string name="dynamic_island_permission_subtitle">Adanın görünmesi için Android bu izni ister. Ayarı açmak için dokun.</string>
+    <string name="dynamic_island_style">Ada stili</string>
+    <string name="dynamic_island_style_glass">Liquid glass</string>
+    <string name="dynamic_island_style_expressive">Material 3 Expressive</string>
+    <string name="dynamic_island_style_expressive_plus">Expressive+</string>
+    <string name="dynamic_island_align_camera">Kamera</string>
+    <string name="dynamic_island_size">Ada boyutu</string>
+    <string name="dynamic_island_text_size">Ada yazı boyutu</string>
+    <string name="dynamic_island_icon_size">Ada ikon boyutu</string>
+    <string name="dynamic_island_speed">Ada animasyon hızı</string>
 </resources>

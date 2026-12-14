@@ -1598,4 +1598,13 @@
     <string name="dynamic_island_offset">Island height</string>
     <string name="dynamic_island_permission">Allow display over other apps</string>
     <string name="dynamic_island_permission_subtitle">Android needs this permission before the island can appear. Tap to open the setting.</string>
+    <string name="dynamic_island_style">Island style</string>
+    <string name="dynamic_island_style_glass">Liquid glass</string>
+    <string name="dynamic_island_style_expressive">Material 3 Expressive</string>
+    <string name="dynamic_island_style_expressive_plus">Expressive+</string>
+    <string name="dynamic_island_align_camera">Camera</string>
+    <string name="dynamic_island_size">Island size</string>
+    <string name="dynamic_island_text_size">Island text size</string>
+    <string name="dynamic_island_icon_size">Island icon size</string>
+    <string name="dynamic_island_speed">Island animation speed</string>
 </resources>

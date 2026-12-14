@@ -383,11 +383,20 @@ object AppSettings {
     /** The Dynamic Island: a floating now-playing pill shown while the app is in the background. */
     val dynamicIsland = MutableStateFlow(false)
 
-    /** Where the Dynamic Island sits across the top of the screen: 0 start, 1 centre, 2 end. */
-    val dynamicIslandAlign = MutableStateFlow(1)
+    /** Where the Dynamic Island sits: 0 start, 1 centre, 2 end, 3 on the front camera. */
+    val dynamicIslandAlign = MutableStateFlow(3)
 
-    /** How far below the top edge the Dynamic Island floats, in dp. */
-    val dynamicIslandOffset = MutableStateFlow(12)
+    /** Vertical nudge of the Dynamic Island from its natural spot, in dp (negative is up). */
+    val dynamicIslandOffset = MutableStateFlow(0)
+
+    /** The Dynamic Island's look: 0 liquid glass, 1 Material 3 Expressive, 2 Expressive+. */
+    val dynamicIslandStyle = MutableStateFlow(0)
+
+    /** Dynamic Island sizes and speed, in percent of the default. */
+    val dynamicIslandScale = MutableStateFlow(100)
+    val dynamicIslandTextScale = MutableStateFlow(100)
+    val dynamicIslandIconScale = MutableStateFlow(100)
+    val dynamicIslandSpeed = MutableStateFlow(120)
 
     /**
      * Whether a source offering a Dolby Atmos rendition is allowed to serve it.
@@ -1176,8 +1185,13 @@ object AppSettings {
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         replayGainAlbum.value = prefs.getBoolean(KEY_REPLAYGAIN_ALBUM, false)
         dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, false)
-        dynamicIslandAlign.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 1).coerceIn(0, 2)
-        dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 12).coerceIn(0, 160)
+        dynamicIslandAlign.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 3).coerceIn(0, 3)
+        dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 0).coerceIn(-60, 160)
+        dynamicIslandStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 0).coerceIn(0, 2)
+        dynamicIslandScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_SCALE, 100).coerceIn(70, 160)
+        dynamicIslandTextScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_TEXT, 100).coerceIn(70, 150)
+        dynamicIslandIconScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ICON, 100).coerceIn(70, 150)
+        dynamicIslandSpeed.value = prefs.getInt(KEY_DYNAMIC_ISLAND_SPEED, 120).coerceIn(50, 250)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
@@ -2231,15 +2245,45 @@ object AppSettings {
     }
 
     fun setDynamicIslandAlign(value: Int) {
-        val align = value.coerceIn(0, 2)
+        val align = value.coerceIn(0, 3)
         dynamicIslandAlign.value = align
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_ALIGN, align).apply()
     }
 
     fun setDynamicIslandOffset(value: Int) {
-        val offset = value.coerceIn(0, 160)
+        val offset = value.coerceIn(-60, 160)
         dynamicIslandOffset.value = offset
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_OFFSET, offset).apply()
+    }
+
+    fun setDynamicIslandStyle(value: Int) {
+        val style = value.coerceIn(0, 2)
+        dynamicIslandStyle.value = style
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_STYLE, style).apply()
+    }
+
+    fun setDynamicIslandScale(value: Int) {
+        val scale = value.coerceIn(70, 160)
+        dynamicIslandScale.value = scale
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_SCALE, scale).apply()
+    }
+
+    fun setDynamicIslandTextScale(value: Int) {
+        val scale = value.coerceIn(70, 150)
+        dynamicIslandTextScale.value = scale
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_TEXT, scale).apply()
+    }
+
+    fun setDynamicIslandIconScale(value: Int) {
+        val scale = value.coerceIn(70, 150)
+        dynamicIslandIconScale.value = scale
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_ICON, scale).apply()
+    }
+
+    fun setDynamicIslandSpeed(value: Int) {
+        val speed = value.coerceIn(50, 250)
+        dynamicIslandSpeed.value = speed
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_SPEED, speed).apply()
     }
 
     fun setReplayGainAlbum(value: Boolean) {
@@ -2699,8 +2743,14 @@ object AppSettings {
     private const val KEY_LOUDNESS_OFF_ON_SPEAKER = "loudness_off_on_speaker"
     private const val KEY_REPLAYGAIN_ALBUM = "replaygain_album"
     private const val KEY_DYNAMIC_ISLAND = "dynamic_island"
-    private const val KEY_DYNAMIC_ISLAND_ALIGN = "dynamic_island_align"
-    private const val KEY_DYNAMIC_ISLAND_OFFSET = "dynamic_island_offset"
+    private const val KEY_DYNAMIC_ISLAND_ALIGN = "dynamic_island_position"
+    // A new key: the first version stored a different meaning (distance from the top edge).
+    private const val KEY_DYNAMIC_ISLAND_OFFSET = "dynamic_island_nudge"
+    private const val KEY_DYNAMIC_ISLAND_STYLE = "dynamic_island_style"
+    private const val KEY_DYNAMIC_ISLAND_SCALE = "dynamic_island_scale"
+    private const val KEY_DYNAMIC_ISLAND_TEXT = "dynamic_island_text"
+    private const val KEY_DYNAMIC_ISLAND_ICON = "dynamic_island_icon"
+    private const val KEY_DYNAMIC_ISLAND_SPEED = "dynamic_island_speed"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
