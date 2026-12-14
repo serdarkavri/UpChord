@@ -1022,7 +1022,11 @@ fun NowPlayingScreen(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
-    val videoMode = showsMusicVideo(song)
+    // Collected so switching a video to audio mode, or back, recomposes the player.
+    val audioOnlyVideos by VideoAudioMode.audioOnly.collectAsStateWithLifecycle()
+    // A music video put in audio mode from the player: its thumbnail is the cover.
+    val videoAudioMode = canShowMusicVideo(song) && song.videoId in audioOnlyVideos
+    val videoMode = showsMusicVideo(song) && !videoAudioMode
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
@@ -2456,11 +2460,26 @@ fun NowPlayingScreen(
                                                 fullscreen = false,
                                                 onToggleFullscreen = enterFullscreen,
                                                 onOpenQuality = { showVideoQuality = true },
+                                                onAudioMode = { VideoAudioMode.toggle(song.videoId) },
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .padding(8.dp),
                                             )
                                         }
+                                    }
+                                }
+                            } else if (videoAudioMode && !panelOpen) {
+                                // Audio mode: the sleeve is the thumbnail; the way
+                                // back to the picture sits on its corner.
+                                WhileShown({ !docking() }) {
+                                    Box(Modifier.fillMaxSize()) {
+                                        VideoModeButton(
+                                            audio = true,
+                                            onClick = { VideoAudioMode.toggle(song.videoId) },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(8.dp),
+                                        )
                                     }
                                 }
                             }
@@ -4090,9 +4109,40 @@ fun NowPlayingScreen(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
                                         onOpenQuality = { showVideoQuality = true },
+                                        onAudioMode = { VideoAudioMode.toggle(song.videoId) },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
+                                    )
+                                }
+                            }
+                        } else if (videoAudioMode) {
+                            // Audio mode: the sleeve draws the video's thumbnail as
+                            // the cover, as it does a song's; only the way back to
+                            // the picture sits on its corner.
+                            WhileShown({ !collapsePastHalf && !docking() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            val side = artSize().roundToPx()
+                                            IntOffset(
+                                                fromStart(artStart().roundToPx().toFloat(), side.toFloat()).roundToInt(),
+                                                artTop().roundToPx(),
+                                            )
+                                        }
+                                        .layout { measurable, _ ->
+                                            val side = artSize().roundToPx()
+                                            val placeable = measurable.measure(Constraints.fixed(side, side))
+                                            layout(side, side) { placeable.placeRelative(0, 0) }
+                                        }
+                                        .graphicsLayer { alpha = (1f - p() * 2f).coerceIn(0f, 1f) },
+                                ) {
+                                    VideoModeButton(
+                                        audio = true,
+                                        onClick = { VideoAudioMode.toggle(song.videoId) },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(12.dp),
                                     )
                                 }
                             }

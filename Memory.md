@@ -221,3 +221,13 @@ These facts were established before the web port and remain reference points:
   each other. It also adds lowercase `memory.md`/`agent.md`, which collide with
   `Memory.md` on case-insensitive filesystems (Android shared storage, Windows,
   macOS). Port its features onto `main` rather than merging it as is.
+
+### 2026-12-15
+- PR (player-revert-audio-mode): Material 3 Expressive oynatıcı mt.jpg'deki
+  eski haline döndü (5af47408 geri alındı: "Şimdi Çalınıyor" başlığı, kalite
+  çipi, söz kartı ve küçük düğmeler kalktı).
+- Aynı PR: Video sekmesindeki şarkılarda video kutusunun köşesinde "Ses moduna
+  geç" düğmesi (nota simgesi). Dokununca video kalkar, videonun kapağı şarkı
+  kapağı gibi görünür; kapağın köşesindeki "Videoya dön" (kamera simgesi)
+  videoya geri döndürür. Sadece o video için, uygulama açık kaldığı sürece
+  geçerli. Müzik sekmesindeki şarkılarda düğme yok.

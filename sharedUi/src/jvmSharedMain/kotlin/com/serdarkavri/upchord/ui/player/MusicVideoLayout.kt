@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import com.serdarkavri.upchord.sharedui.resources.Res
+import com.serdarkavri.upchord.sharedui.resources.video_audio_mode
+import com.serdarkavri.upchord.sharedui.resources.video_back_to_video
 import com.serdarkavri.upchord.sharedui.resources.video_quality
 import com.serdarkavri.upchord.sharedui.resources.video_quality_auto
 import com.serdarkavri.upchord.ui.haptics.Haptic
@@ -218,12 +222,15 @@ internal fun VideoCornerControls(
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Switches this video to audio mode; null where the picture is the whole point (full screen). */
+    onAudioMode: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onAudioMode != null) VideoModeButton(audio = false, onClick = onAudioMode)
         VideoQualityBox(onClick = onOpenQuality)
         Box(
             modifier = Modifier
@@ -240,6 +247,31 @@ internal fun VideoCornerControls(
                 modifier = Modifier.size(22.dp),
             )
         }
+    }
+}
+
+/**
+ * The switch between a music video's picture and its audio mode, in the same
+ * glass box as the corner buttons: a note on the picture (to audio mode), a
+ * camera on the cover (back to the video).
+ */
+@Composable
+internal fun VideoModeButton(audio: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(if (audio) Res.string.video_back_to_video else Res.string.video_audio_mode)
+    Box(
+        modifier = modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.38f))
+            .clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (audio) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
+            contentDescription = label,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
