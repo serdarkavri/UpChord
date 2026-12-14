@@ -279,6 +279,8 @@
     <string name="crash_reports">Çökme raporları</string>
     <string name="crash_reports_none">Kayıtlı çökme yok. Raporlar siz paylaşana kadar bu cihazda kalır.</string>
     <string name="crash_reports_latest">Son çökme %1$s. Raporu paylaşmak için dokunun.</string>
+    <string name="copy_app_log">Uygulama günlüğünü kopyala</string>
+    <string name="copy_app_log_subtitle">Genel uygulama ve oynatma kayıtlarını panoya kopyalar</string>
     <string name="hide_song_status">Şarkı durumunu gizle</string>
     <string name="hide_song_status_subtitle">Ana oynatıcıdaki “Şuradan çalınıyor” veya “Çalan” yazısını gizler</string>
     <string name="off">Kapalı</string>
@@ -1657,6 +1659,8 @@
     <string name="island_permission_notifications_desc">Telefonun adası oynatma bildiriminden oluşur, bu yüzden bildirimlerin açık olması gerekir.</string>
     <string name="island_permission_live">Canlı Güncellemeler</string>
     <string name="island_permission_live_desc">Sistemin çalan şarkıyı durum çubuğunda çip olarak göstermesine izin verir.</string>
+    <string name="island_live_update_toggle">Canlı Güncelleme bildirimi gönder</string>
+    <string name="island_live_update_toggle_desc">Vivo OriginOS gibi sistem adaları için gerekir; Samsung\'da Now Bar yanında ikinci kart çıkmaması için kapalı bırakın</string>
     <string name="island_permission_grant">İzin ver</string>
     <string name="island_permission_granted">İzin verildi</string>
     <string name="island_step_done_title">Hazır</string>

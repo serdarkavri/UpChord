@@ -269,3 +269,14 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   üzerinde 4 adımlı tanıtım (`InAppTourOverlay`) açılır; her adım 5 sn
   sürer ve kullanıcı beklemek istemezse 5 sn içinde (veya dilediği an)
   iptal edip normal kullanıma geçebilir.
+- Genel uygulama günlüğü kopyalama: `Ayarlar › Diğer` bölümüne "Uygulama
+  günlüğünü kopyala" (`copy_app_log`) satırı eklendi. `DebugLog` üzerine
+  gizli bilgileri temizleyen sınırlı bellek tamponu, `TrackLog.forApp`
+  üzerine de cihaz/sürüm bilgisiyle birlikte genel uygulama ve oynatma
+  kayıtlarını tek metinde toplayan dışa aktarım eklendi.
+- Sistem Dinamik Adası Canlı Güncelleme (Android 16+): `IslandLiveUpdate`
+  Canlı Güncelleme (`setRequestPromotedOngoing`) gönderimi geri getirildi
+  ve Sistem Adası altına `dynamicIslandLiveUpdate` anahtarı eklendi.
+  Samsung cihazlarda Now Bar ile çift kart çıkmaması için varsayılan kapalı,
+  Vivo OriginOS ve diğer Android 16+ cihazlarda sistem adasının çalışması
+  için varsayılan açık olarak başlar.

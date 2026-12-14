@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.media3.common.Player
 import com.serdarkavri.upchord.BuildConfig
 import com.serdarkavri.upchord.auth.AuthStore
@@ -388,6 +389,13 @@ object AppSettings {
 
     /** Which island: [IslandConfig.MODE_UPCHORD] (drawn by the app) or [IslandConfig.MODE_SYSTEM] (a Live Update). */
     val dynamicIslandMode = MutableStateFlow(IslandConfig.MODE_UPCHORD)
+
+    /**
+     * Whether System Island posts an Android 16+ Live Update notification.
+     * Defaults off on Samsung (One UI builds its Now Bar directly from the
+     * MediaSession) and on for other Android 16+ ROMs such as Vivo OriginOS.
+     */
+    val dynamicIslandLiveUpdate = MutableStateFlow(defaultDynamicIslandLiveUpdate())
 
     /** UpChord's island: around the camera, the classic capsule, or a window in the corner. */
     val dynamicIslandLayout = MutableStateFlow(IslandConfig.LAYOUT_CAMERA)
@@ -1231,6 +1239,7 @@ object AppSettings {
             if (storedAlign == 3) IslandConfig.LAYOUT_CAMERA else IslandConfig.LAYOUT_CLASSIC,
         ).coerceIn(0, 2)
         dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
+        dynamicIslandLiveUpdate.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, defaultDynamicIslandLiveUpdate())
         dynamicIslandColorMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR_MODE, IslandConfig.COLOR_STYLE).coerceIn(0, 2)
         dynamicIslandColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR, IslandConfig.DEFAULT_COLOR)
         dynamicIslandArtShape.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ART_SHAPE, IslandConfig.SHAPE_CIRCLE).coerceIn(0, 4)
@@ -2311,6 +2320,14 @@ object AppSettings {
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_MODE, mode).apply()
     }
 
+    fun setDynamicIslandLiveUpdate(value: Boolean) {
+        dynamicIslandLiveUpdate.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, value).apply()
+    }
+
+    private fun defaultDynamicIslandLiveUpdate(): Boolean =
+        !Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
     fun setDynamicIslandLayout(value: Int) {
         val layout = value.coerceIn(0, 2)
         dynamicIslandLayout.value = layout
@@ -2925,6 +2942,7 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_STYLE = "dynamic_island_look"
     private const val KEY_DYNAMIC_ISLAND_NUDGE_X = "dynamic_island_nudge_x"
     private const val KEY_DYNAMIC_ISLAND_MODE = "dynamic_island_mode"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_UPDATE = "dynamic_island_live_update"
     private const val KEY_DYNAMIC_ISLAND_LAYOUT = "dynamic_island_layout"
     private const val KEY_DYNAMIC_ISLAND_COLOR_MODE = "dynamic_island_color_mode"
     private const val KEY_DYNAMIC_ISLAND_COLOR = "dynamic_island_color"

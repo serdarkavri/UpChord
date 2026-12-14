@@ -255,7 +255,40 @@ object TrackLog {
      */
     fun recent(count: Int): List<String> {
         val held = synchronized(lines) { lines.toList().takeLast(count) }
-        return held.map { "${CLOCK.format(Date(it.at))} ${it.level} ${it.text}" }
+        val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+        return held.map { "${clock.format(Date(it.at))} ${it.level} ${it.text}" }
+    }
+
+    /**
+     * General application log for Settings › Miscellaneous › Copy app log:
+     * build/device header, general [DebugLog] activity and recent playback
+     * lines from [TrackLog], all redacted.
+     */
+    suspend fun forApp(stats: NerdStats.Snapshot?): String = withContext(Dispatchers.Default) {
+        val appLines = DebugLog.recent(APP_EXPORT_LINES)
+        val playbackLines = recent(APP_EXPORT_LINES)
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US).format(Date())
+        buildString {
+            appendLine("UpChord app log")
+            appendLine("time: $stamp")
+            appendLine("playing: ${stats.describe()}")
+            sourcesLine()?.let(::appendLine)
+            headerLines().forEach(::appendLine)
+            appendLine()
+            appendLine("--- app log (${appLines.size} lines) ---")
+            if (appLines.isEmpty()) {
+                appendLine("(empty)")
+            } else {
+                appLines.forEach(::appendLine)
+            }
+            appendLine()
+            appendLine("--- playback log (${playbackLines.size} lines) ---")
+            if (playbackLines.isEmpty()) {
+                appendLine("(empty)")
+            } else {
+                playbackLines.forEach(::appendLine)
+            }
+        }
     }
 
     /** [redactSensitive] for text that did not come through the log, such as a crash's stack trace. */
@@ -331,4 +364,5 @@ object TrackLog {
     private const val MAX_LINE_CHARS = 2_000
 
     private const val MAX_REMEMBERED = 32
+    private const val APP_EXPORT_LINES = 400
 }

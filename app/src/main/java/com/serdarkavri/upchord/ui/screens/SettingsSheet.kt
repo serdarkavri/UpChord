@@ -2,6 +2,8 @@ package com.serdarkavri.upchord.ui.screens
 
 import com.serdarkavri.upchord.ui.icons.SfIcons
 import com.serdarkavri.upchord.wear.WatchInstaller
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.annotation.StringRes
 import android.content.Intent
@@ -168,6 +170,7 @@ import com.serdarkavri.upchord.ui.performance.supportedPerformanceRefreshRates
 import com.serdarkavri.upchord.data.model.Account
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
+import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.scrobbling.LastFM
 import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.blocklist.Blocklist
@@ -175,6 +178,7 @@ import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.ui.island.DynamicIsland
+import com.serdarkavri.upchord.ui.island.IslandLiveUpdate
 import com.serdarkavri.upchord.ui.island.IslandSetupActivity
 import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
@@ -1305,6 +1309,38 @@ fun SettingsScreen(
                             )
                         }
                     }
+                } else if (IslandLiveUpdate.supported) {
+                    val islandLiveUpdate by AppSettings.dynamicIslandLiveUpdate.collectAsStateWithLifecycle()
+                    val liveToggleTitle = stringResource(R.string.island_live_update_toggle)
+                    row(liveToggleTitle, "dynamic island", "island", "live update", "originos", "vivo", "notification") {
+                        SettingsRow(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            title = liveToggleTitle,
+                            subtitle = stringResource(R.string.island_live_update_toggle_desc),
+                            trailing = {
+                                IosSwitch(
+                                    checked = islandLiveUpdate,
+                                    onCheckedChange = AppSettings::setDynamicIslandLiveUpdate,
+                                )
+                            },
+                            onClick = { AppSettings.setDynamicIslandLiveUpdate(!islandLiveUpdate) },
+                        )
+                    }
+                    if (islandLiveUpdate && !IslandLiveUpdate.allowed(context)) {
+                        val liveTitle = stringResource(R.string.island_permission_live)
+                        row(liveTitle, "dynamic island", "island", "live update", "permission", "notification") {
+                            SettingsRow(
+                                icon = Icons.Rounded.PictureInPictureAlt,
+                                title = liveTitle,
+                                subtitle = stringResource(R.string.island_permission_live_desc),
+                                onClick = {
+                                    context.startActivity(
+                                        IslandLiveUpdate.promotionSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
                 val restoreTitle = stringResource(R.string.island_restore_defaults)
                 row(restoreTitle, "dynamic island", "island", "reset", "default") {
@@ -2026,6 +2062,31 @@ fun SettingsScreen(
                     onClick = {
                         if (!CrashLog.shareLatest(context)) {
                             Toast.makeText(context, context.getString(R.string.crash_reports_none), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
+            val copyAppLogTitle = stringResource(R.string.copy_app_log)
+            row(copyAppLogTitle, "log", "debug", "copy", "günlük", "kopyala", "hata") {
+                SettingsRow(
+                    icon = SfIcons.Bug,
+                    title = copyAppLogTitle,
+                    subtitle = stringResource(R.string.copy_app_log_subtitle),
+                    onClick = {
+                        backupScope.launch {
+                            val text = TrackLog.forApp(NerdStats.current.value)
+                            val cm = context.getSystemService(ClipboardManager::class.java)
+                            cm?.setPrimaryClip(ClipData.newPlainText("UpChord app log", text))
+                            val count = text.lineSequence().count()
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(
+                                    R.plurals.log_copied_line_count,
+                                    count,
+                                    count,
+                                ),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                 )

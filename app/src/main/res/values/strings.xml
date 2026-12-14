@@ -457,6 +457,8 @@
     <string name="crash_reports">Crash reports</string>
     <string name="crash_reports_none">No crashes recorded. Reports stay on this device until you share one.</string>
     <string name="crash_reports_latest">Last crash %1$s. Tap to share the report.</string>
+    <string name="copy_app_log">Copy app log</string>
+    <string name="copy_app_log_subtitle">Copy recent application and playback logs to clipboard</string>
     <string name="hide_song_status">Hide Song Status</string>
     <string name="show_queue_history">Show queue history</string>
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>
@@ -1582,6 +1584,8 @@
     <string name="island_permission_notifications_desc">Your phone\'s island is built from the playback notification, so notifications have to be on.</string>
     <string name="island_permission_live">Live Updates</string>
     <string name="island_permission_live_desc">Lets the system show what\'s playing as a chip in the status bar.</string>
+    <string name="island_live_update_toggle">Send Live Update notification</string>
+    <string name="island_live_update_toggle_desc">Required for system islands like OriginOS on Vivo; keep off on Samsung to avoid a duplicate card beside Now Bar</string>
     <string name="island_permission_grant">Allow</string>
     <string name="island_permission_granted">Allowed</string>
     <string name="island_step_done_title">All set</string>

@@ -92,6 +92,7 @@ object DynamicIsland {
         val setupOpen: Boolean,
         val enabled: Boolean,
         val mode: Int,
+        val liveUpdate: Boolean,
     )
 
     private class Target(val context: Context, val type: Int)
@@ -148,13 +149,18 @@ object DynamicIsland {
 
         scope.launch {
             combine(
-                snapshot,
-                setupOpen,
-                AppSettings.dynamicIsland,
-                AppSettings.dynamicIslandMode,
-                environment,
-            ) { track, setup, on, mode, _ ->
-                Inputs(track, setup, on, mode)
+                combine(snapshot, setupOpen, environment) { track, setup, _ ->
+                    Triple(track, setup, Unit)
+                },
+                combine(
+                    AppSettings.dynamicIsland,
+                    AppSettings.dynamicIslandMode,
+                    AppSettings.dynamicIslandLiveUpdate,
+                ) { on, mode, liveUpdate ->
+                    Triple(on, mode, liveUpdate)
+                },
+            ) { (track, setup, _), (on, mode, liveUpdate) ->
+                Inputs(track, setup, on, mode, liveUpdate)
             }.collectLatest(::reconcile)
         }
     }
@@ -237,20 +243,19 @@ object DynamicIsland {
             IslandPlayer.refresh()
         }
         if (input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported) {
-            // As YouTube Music does it: nothing of our own on top. The phone
-            // builds its island (the status bar chip, the Now Bar) from the
-            // playback service's media session and notification, with its own
-            // media player, and a second notification only put a different-
-            // looking card beside it.
             removeOverlay()
-            IslandLiveUpdate.hide(application)
+            if (input.liveUpdate) {
+                IslandLiveUpdate.show(application, input.track)
+            } else {
+                IslandLiveUpdate.hide(application)
+            }
         } else {
             IslandLiveUpdate.hide(application)
             ensureOverlay(application)
         }
     }
 
-    private fun isShowing(): Boolean = host?.isShowing() == true
+    private fun isShowing(): Boolean = host?.isShowing() == true || IslandLiveUpdate.isPosted
 
     private fun isLandscape(application: Application): Boolean =
         application.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

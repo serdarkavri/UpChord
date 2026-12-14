@@ -641,6 +641,7 @@ private fun PermissionsStep(draft: IslandConfig, resumes: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (draft.mode == IslandConfig.MODE_SYSTEM) {
             val notificationsOn = remember(resumes, asked) { IslandLiveUpdate.notificationsEnabled(context) }
+            val liveUpdateEnabled by AppSettings.dynamicIslandLiveUpdate.collectAsState()
             PermissionRow(
                 title = stringResource(R.string.island_permission_notifications),
                 body = stringResource(R.string.island_permission_notifications_desc),
@@ -653,6 +654,22 @@ private fun PermissionsStep(draft: IslandConfig, resumes: Int) {
                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
                     )
+                }
+            }
+            SetupSwitch(
+                title = stringResource(R.string.island_live_update_toggle),
+                body = stringResource(R.string.island_live_update_toggle_desc),
+                checked = liveUpdateEnabled,
+                onChange = AppSettings::setDynamicIslandLiveUpdate,
+            )
+            if (liveUpdateEnabled) {
+                val liveOn = remember(resumes, asked) { IslandLiveUpdate.allowed(context) }
+                PermissionRow(
+                    title = stringResource(R.string.island_permission_live),
+                    body = stringResource(R.string.island_permission_live_desc),
+                    granted = liveOn,
+                ) {
+                    context.startActivity(IslandLiveUpdate.promotionSettingsIntent(context))
                 }
             }
         } else {
