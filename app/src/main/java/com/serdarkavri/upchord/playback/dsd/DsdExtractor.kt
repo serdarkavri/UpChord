@@ -351,7 +351,7 @@ class DsdExtractor : Extractor {
                 .setCodecs(if (dop) "dop" else "dsd${f.bitRate / 44_100}")
                 .setSampleRate(if (dop) f.bitRate / 16 else f.pcmRate)
                 .setChannelCount(f.channels)
-                .setPcmEncoding(if (dop) C.ENCODING_PCM_24BIT_PACKED else C.ENCODING_PCM_FLOAT)
+                .setPcmEncoding(if (dop) C.ENCODING_PCM_24BIT else C.ENCODING_PCM_FLOAT)
                 .setAverageBitrate(f.bitRate * f.channels)
                 .setMaxInputSize(if (dop) dopBytes.size else pcmBytes.size)
                 .setMetadata(Metadata(metadata))

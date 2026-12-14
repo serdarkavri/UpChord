@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.playback.extractor
 
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.ParserException
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor
@@ -78,12 +79,12 @@ class WavPackExtractor : Extractor {
                 return if (pending.size() > 0) emit(firstBlockIndex) else Extractor.RESULT_END_OF_INPUT
             }
             val header = WavPackHeader.parse(headerBytes)
-                ?: throw androidx.media3.extractor.ParserException.createForMalformedContainer(
+                ?: throw ParserException.createForMalformedContainer(
                     "Invalid WavPack block header",
                     null,
                 )
             if (header.blockBytes < WavPackHeader.SIZE + 8 || header.blockBytes > MAX_BLOCK_BYTES) {
-                throw androidx.media3.extractor.ParserException.createForMalformedContainer(
+                throw ParserException.createForMalformedContainer(
                     "Invalid WavPack block size ${header.blockBytes}",
                     null,
                 )
@@ -119,7 +120,7 @@ class WavPackExtractor : Extractor {
 
     private fun configure(header: WavPackHeader, block: ByteArray) {
         val rate = header.sampleRateHz ?: metadataRate(block)
-            ?: throw androidx.media3.extractor.ParserException.createForMalformedContainer(
+            ?: throw ParserException.createForMalformedContainer(
                 "WavPack sample rate is missing",
                 null,
             )

@@ -8036,7 +8036,6 @@ class PlaybackService : MediaLibraryService() {
             // A sink's output rate is chosen at configure time, so changing
             // this has to rebuild the players rather than wait for a skip.
             AppSettings.highQualityResampling
-                .distinctUntilChanged()
                 .drop(1)
                 .collect { requestOutputReconfiguration(rebuild = true) }
         }
@@ -8120,7 +8119,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBalance,
                 AppSettings.equalizerBands,
                 AppSettings.autoEqEnabled,
-                AppSettings.autoEqProfileText,
+                AppSettings.autoEqProfileText.map { it.orEmpty() },
             ) { }.collect { applyEqualizer() }
         }
     }

@@ -160,7 +160,7 @@ internal class BitPerfectAudioSink(
         if (format.channelCount !in 1..2 || format.sampleRate <= 0) return false
         val dop = format.containerMimeType == DopPacker.CONTAINER_MIME
         if (dop) {
-            if (format.pcmEncoding != C.ENCODING_PCM_24BIT_PACKED || format.channelCount != 2) return false
+            if (format.pcmEncoding != C.ENCODING_PCM_24BIT || format.channelCount != 2) return false
         }
         return outputs.canOpen(format.sampleRate, format.channelCount, bits, this)
     }
