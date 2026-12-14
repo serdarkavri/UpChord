@@ -372,6 +372,19 @@ internal fun IslandPill(
     val t = config.textScale / 100f
     fun sp(dp: Float): TextUnit = with(density) { dp.dp.toSp() }
 
+    // The buttons answer only once the island has settled where it is going.
+    // While it opens or closes they sweep across the card — the play button
+    // from its closed corner through the middle — and a second tap meant to
+    // close the island landed on whichever passed under the finger: tapping
+    // to close it started or stopped the music.
+    var armed by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        armed = false
+        delay(ARM_MS)
+        armed = true
+    }
+    val live = expanded && armed
+
     // Drawn from the player itself; the snapshot only when the player is not reachable.
     val livePlaying by controls.playing.collectAsState()
     val playing = livePlaying ?: track.isPlaying
@@ -425,7 +438,7 @@ internal fun IslandPill(
             Box(
                 Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.45f) },
             ) {
-                DeviceRow(colors.content, t, enabled = expanded, onClick = {
+                DeviceRow(colors.content, t, enabled = live, onClick = {
                     onInteract()
                     showOutputSwitcher(context)
                 })
@@ -434,13 +447,13 @@ internal fun IslandPill(
                 TitleRow(track, colors, t, expanded)
             }
             Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.5f) }) {
-                IslandProgress(controls, track, expanded, colors, wave, t, onInteract)
+                IslandProgress(controls, track, expanded, colors, wave, t, onInteract, interactive = live)
             }
             Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.55f) }) {
                 IslandButton(
                     icon = Icons.Rounded.Shuffle,
                     label = stringResource(R.string.shuffle),
-                    enabled = expanded,
+                    enabled = live,
                     active = true,
                     tint = if (shuffle == true) wave else colors.content.copy(alpha = 0.6f),
                     container = colors.content.copy(alpha = if (shuffle == true) 0.22f else 0.12f),
@@ -454,7 +467,7 @@ internal fun IslandPill(
                 IslandButton(
                     icon = Icons.Rounded.SkipPrevious,
                     label = stringResource(R.string.island_previous),
-                    enabled = expanded,
+                    enabled = live,
                     active = track.hasPrevious,
                     tint = colors.content,
                     container = colors.content.copy(alpha = 0.12f),
@@ -472,7 +485,7 @@ internal fun IslandPill(
                     playing = playing,
                     open = open,
                     colors = colors,
-                    enabled = expanded || metrics.playWhenClosed,
+                    enabled = live || (!expanded && armed && metrics.playWhenClosed),
                 ) {
                     onInteract()
                     // What the button shows is what it does.
@@ -483,7 +496,7 @@ internal fun IslandPill(
                 IslandButton(
                     icon = Icons.Rounded.SkipNext,
                     label = stringResource(R.string.island_next_track),
-                    enabled = expanded,
+                    enabled = live,
                     active = track.hasNext,
                     tint = colors.content,
                     container = colors.content.copy(alpha = 0.12f),
@@ -969,6 +982,7 @@ private fun IslandProgress(
     wave: Color,
     textScale: Float,
     onInteract: () -> Unit,
+    interactive: Boolean = expanded,
 ) {
     val density = LocalDensity.current
     var position by remember { mutableLongStateOf(0L) }
@@ -1008,7 +1022,7 @@ private fun IslandProgress(
                 .fillMaxWidth()
                 .weight(1f)
                 .then(
-                    if (expanded && known) {
+                    if (interactive && known) {
                         Modifier
                             .pointerInput(duration) {
                                 detectTapGestures { offset ->
@@ -1225,3 +1239,6 @@ private fun rememberArtColor(url: String?, enabled: Boolean): Color? {
     }
     return color
 }
+
+/** How long the island's buttons wait after it starts opening or closing before they answer. */
+private const val ARM_MS = 450L
