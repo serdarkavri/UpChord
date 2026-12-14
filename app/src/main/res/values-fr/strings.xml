@@ -1585,6 +1585,11 @@
     <string name="saved_empty">Nothing saved yet. Use Save in a song or video\'s menu and it will show up here.</string>
     <string name="save_item">Save</string>
     <string name="remove_from_saved">Remove from Saved</string>
+    <string name="fav_list_title">Favorites</string>
+    <string name="fav_list_subtitle">Songs and videos you hearted</string>
+    <string name="fav_list_empty">No favorites yet. Tap the heart in the player or a track\'s menu and it will show up here.</string>
+    <string name="fav_list_add">Add to favorites</string>
+    <string name="fav_list_remove">Remove from favorites</string>
     <string name="dynamic_island">Dynamic Island</string>
     <string name="dynamic_island_subtitle">A floating now-playing pill over other apps while music plays in the background</string>
     <string name="dynamic_island_align">Island position</string>

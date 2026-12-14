@@ -61,7 +61,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import com.serdarkavri.upchord.data.FavoriteSongs
 import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.LikeStatus
@@ -344,6 +347,7 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
+        FavoriteRow(song, palette)
         SaveRow(song, palette)
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {
@@ -521,6 +525,23 @@ private fun neutralMenuPalette(): ArtworkPalette {
  * signature would buy nothing over reading it where it's drawn — the same
  * arrangement the sleep timer row already uses.
  */
+/**
+ * Hearts the track into the Library's Favorites folder, or takes it out again.
+ * Offered for every track, a file on the device included: Favorites needs no
+ * account, unlike the player's star.
+ */
+@Composable
+private fun FavoriteRow(song: Song, palette: ArtworkPalette) {
+    val favorites by FavoriteSongs.ids.collectAsStateWithLifecycle()
+    val isFavorite = song.videoId in favorites
+    ActionRow(
+        icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+        label = stringResource(if (isFavorite) R.string.fav_list_remove else R.string.fav_list_add),
+        accent = palette.accent,
+        onClick = { FavoriteSongs.toggle(song) },
+    )
+}
+
 /**
  * Saves the track to the Library's Saved folder, or takes it out again. The
  * state is read here, from [SavedSongs], for the same reason [DownloadRow] reads

@@ -126,6 +126,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import com.serdarkavri.upchord.data.FavoriteSongs
 import com.serdarkavri.upchord.data.LocalGroups
 import com.serdarkavri.upchord.data.OfflinePlaylists
 import com.serdarkavri.upchord.data.matchesSearch
@@ -1114,6 +1115,27 @@ private fun ReleaseHeader(
                 horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (page.browseId == FavoriteSongs.BROWSE_ID) {
+                    // The favourites list is the one device folder meant to be
+                    // shuffled: a small round Shuffle beside Play, as an album's
+                    // page has, rather than a second wide pill.
+                    CircleIconButton(
+                        icon = UpChordIcons.Shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        onClick = onShuffle,
+                        haptic = Haptic.Resume,
+                        size = RELEASE_SIDE_BUTTON,
+                    )
+                    ActionPill(
+                        icon = UpChordIcons.Play,
+                        label = stringResource(R.string.play),
+                        onClick = onPlay,
+                        filled = true,
+                        size = RELEASE_SIDE_BUTTON,
+                        modifier = Modifier.weight(1f),
+                    )
+                    return@Row
+                }
                 if (page.browseId.startsWith("local:")) {
                     // Already on this device — a folder, a download, a local
                     // playlist — so there is no library to add it to, and a
