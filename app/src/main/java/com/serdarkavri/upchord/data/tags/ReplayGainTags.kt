@@ -11,15 +11,16 @@ import java.util.Locale
  * carries a negative value. [trackPeak] is linear full scale, where the file
  * declares one.
  *
- * Only the three containers UpChord writes tags into are read — FLAC, MP3 and
- * MP4. Every reader is bounded by the bytes it is handed and returns null
- * rather than throwing, so a corrupt or truncated tag can only mean "no
- * figure", never a failed playback.
+ * Only the containers UpChord can meet locally are read — FLAC, MP3, MP4,
+ * Ogg Vorbis and Opus. Every reader is bounded by the bytes it is handed and
+ * returns null rather than throwing, so a corrupt or truncated tag can only
+ * mean "no figure", never a failed playback.
  */
 data class ReplayGain(
     val trackGainDb: Float?,
     val trackPeak: Float?,
     val albumGainDb: Float?,
+    val albumPeak: Float? = null,
 ) {
     val hasGain: Boolean get() = trackGainDb != null || albumGainDb != null
 
@@ -39,6 +40,7 @@ object ReplayGainTags {
         val found = when {
             head.startsWith(FLAC_MAGIC) -> flac(head)
             head.startsWith(ID3_MAGIC) -> id3(head)
+            head.startsWith(OGG_MAGIC) -> ogg(head)
             head.isMp4() -> mp4(head)
             else -> null
         }
@@ -86,11 +88,14 @@ object ReplayGainTags {
         var trackGain: Float? = null
         var trackPeak: Float? = null
         var albumGain: Float? = null
+        var albumPeak: Float? = null
         var r128Track: Float? = null
         var r128Album: Float? = null
         repeat(count.coerceAtMost(MAX_COMMENTS)) {
-            val length = u32() ?: return ReplayGain(trackGain, trackPeak, albumGain)
-            if (length < 0 || pos + length > end) return ReplayGain(trackGain, trackPeak, albumGain)
+            val length = u32() ?: return ReplayGain(trackGain, trackPeak, albumGain, albumPeak)
+            if (length < 0 || pos + length > end) {
+                return ReplayGain(trackGain, trackPeak, albumGain, albumPeak)
+            }
             val entry = String(bytes, pos, length, Charsets.UTF_8)
             pos += length
             val name = entry.substringBefore('=').uppercase(Locale.ROOT)
@@ -99,13 +104,65 @@ object ReplayGainTags {
                 "REPLAYGAIN_TRACK_GAIN" -> trackGain = trackGain ?: gain(value)
                 "REPLAYGAIN_TRACK_PEAK" -> trackPeak = trackPeak ?: linear(value)
                 "REPLAYGAIN_ALBUM_GAIN" -> albumGain = albumGain ?: gain(value)
+                "REPLAYGAIN_ALBUM_PEAK" -> albumPeak = albumPeak ?: linear(value)
                 "R128_TRACK_GAIN" -> r128Track = r128Track ?: r128(value)
                 "R128_ALBUM_GAIN" -> r128Album = r128Album ?: r128(value)
             }
         }
         // ReplayGain wins over R128 where a file carries both; R128's Q7.8
         // integer is the second choice, not a second correction on top.
-        return ReplayGain(trackGain ?: r128Track, trackPeak, albumGain ?: r128Album)
+        return ReplayGain(trackGain ?: r128Track, trackPeak, albumGain ?: r128Album, albumPeak)
+    }
+
+    // ---- Ogg / Vorbis and Opus ----------------------------------------------
+
+    /**
+     * The comment packet of an Ogg Vorbis or Opus stream.
+     *
+     * The packet is the second one in the logical stream — `OpusTags` for Opus,
+     * a `0x03 "vorbis"` header for Vorbis — and it may be split across pages.
+     * Pages are therefore walked only far enough to assemble the first two
+     * packets; the audio pages are never touched.
+     */
+    private fun ogg(bytes: ByteArray): ReplayGain? {
+        var pos = 0
+        var packet = ByteArrayOutputStream()
+        var packetIndex = 0
+        var commentOffset = 0
+        while (pos + 27 <= bytes.size && bytes.matchesAt(OGG_MAGIC, pos)) {
+            val segments = bytes[pos + 26].toInt() and 0xFF
+            val table = pos + 27
+            if (table + segments > bytes.size) return null
+            var body = table + segments
+            for (segment in 0 until segments) {
+                val length = bytes[table + segment].toInt() and 0xFF
+                if (body + length > bytes.size) return null
+                packet.write(bytes, body, length)
+                body += length
+                // Anything shorter than a full segment ends the packet.
+                if (length == 255) continue
+                val assembled = packet.toByteArray()
+                packet.reset()
+                when (packetIndex) {
+                    0 -> {
+                        commentOffset = when {
+                            assembled.size >= 7 && assembled[0] == 0x01.toByte() &&
+                                assembled.matchesAt(VORBIS_MAGIC, 1) -> 7
+                            assembled.matchesAt(OPUS_TAGS_MAGIC, 0) ||
+                                assembled.matchesAt(OPUS_HEAD_MAGIC, 0) -> 8
+                            else -> return null
+                        }
+                    }
+                    1 -> {
+                        if (assembled.size <= commentOffset) return null
+                        return vorbisComment(assembled, commentOffset, assembled.size)
+                    }
+                }
+                packetIndex++
+            }
+            pos = body
+        }
+        return null
     }
 
     // ---- MP3 / ID3v2 --------------------------------------------------------
@@ -153,6 +210,7 @@ object ReplayGainTags {
             trackGainDb = values["REPLAYGAIN_TRACK_GAIN"]?.let(::gain),
             trackPeak = values["REPLAYGAIN_TRACK_PEAK"]?.let(::linear),
             albumGainDb = values["REPLAYGAIN_ALBUM_GAIN"]?.let(::gain),
+            albumPeak = values["REPLAYGAIN_ALBUM_PEAK"]?.let(::linear),
         )
     }
 
@@ -196,6 +254,7 @@ object ReplayGainTags {
             trackGainDb = values["REPLAYGAIN_TRACK_GAIN"]?.let(::gain),
             trackPeak = values["REPLAYGAIN_TRACK_PEAK"]?.let(::linear),
             albumGainDb = values["REPLAYGAIN_ALBUM_GAIN"]?.let(::gain),
+            albumPeak = values["REPLAYGAIN_ALBUM_PEAK"]?.let(::linear),
         )
     }
 
@@ -269,6 +328,11 @@ object ReplayGainTags {
         return prefix.indices.all { this[it] == prefix[it] }
     }
 
+    private fun ByteArray.matchesAt(prefix: ByteArray, offset: Int): Boolean {
+        if (offset < 0 || offset + prefix.size > size) return false
+        return prefix.indices.all { this[offset + it] == prefix[it] }
+    }
+
     private fun ByteArray.isMp4(): Boolean =
         size > 12 && this[4] == 'f'.code.toByte() && this[5] == 't'.code.toByte() &&
             this[6] == 'y'.code.toByte() && this[7] == 'p'.code.toByte()
@@ -337,10 +401,15 @@ object ReplayGainTags {
     private val NUMBER = Regex("""[-+]?\d+(?:[.,]\d+)?""")
     private val FLAC_MAGIC = "fLaC".toByteArray(Charsets.US_ASCII)
     private val ID3_MAGIC = "ID3".toByteArray(Charsets.US_ASCII)
+    private val OGG_MAGIC = "OggS".toByteArray(Charsets.US_ASCII)
+    private val VORBIS_MAGIC = "vorbis".toByteArray(Charsets.US_ASCII)
+    private val OPUS_HEAD_MAGIC = "OpusHead".toByteArray(Charsets.US_ASCII)
+    private val OPUS_TAGS_MAGIC = "OpusTags".toByteArray(Charsets.US_ASCII)
     private val DATA_ATOM = "data".toByteArray(Charsets.ISO_8859_1)
     private val MP4_KEYS = listOf(
         "REPLAYGAIN_TRACK_GAIN",
         "REPLAYGAIN_TRACK_PEAK",
         "REPLAYGAIN_ALBUM_GAIN",
+        "REPLAYGAIN_ALBUM_PEAK",
     )
 }
