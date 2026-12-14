@@ -1615,5 +1615,5 @@
     <string name="dsd_output">Native DSD (DoP)</string>
     <string name="dsd_output_subtitle">Sends raw DSD to the DAC as DoP instead of converting it to PCM. Falls back to PCM unless the output can carry 24-bit at the DSD rate.</string>
     <string name="high_quality_resampling">High-quality resampling</string>
-    <string name="high_quality_resampling_subtitle">Resample to the phone's output rate with UpChord's own filter instead of Android's mixer</string>
+    <string name="high_quality_resampling_subtitle">Resample to the phone\'s output rate with UpChord\'s own filter instead of Android\'s mixer</string>
 </resources>
