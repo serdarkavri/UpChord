@@ -59,6 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.LikeStatus
 import com.serdarkavri.upchord.data.model.ROW_ART_PX
@@ -340,6 +344,7 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
+        SaveRow(song, palette)
         DownloadRow(song, palette, isOffline, onDownload)
         onRemoveFromCache?.let {
             ActionRow(
@@ -516,6 +521,24 @@ private fun neutralMenuPalette(): ArtworkPalette {
  * signature would buy nothing over reading it where it's drawn — the same
  * arrangement the sleep timer row already uses.
  */
+/**
+ * Saves the track to the Library's Saved folder, or takes it out again. The
+ * state is read here, from [SavedSongs], for the same reason [DownloadRow] reads
+ * its own: it changes while the menu is open.
+ */
+@Composable
+private fun SaveRow(song: Song, palette: ArtworkPalette) {
+    if (song.localUri != null) return // A file on the device is already in Local Music.
+    val saved by SavedSongs.ids.collectAsStateWithLifecycle()
+    val isSaved = song.videoId in saved
+    ActionRow(
+        icon = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+        label = stringResource(if (isSaved) R.string.remove_from_saved else R.string.save_item),
+        accent = palette.accent,
+        onClick = { SavedSongs.toggle(song) },
+    )
+}
+
 @Composable
 private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean, onDownload: () -> Unit) {
     val context = LocalContext.current

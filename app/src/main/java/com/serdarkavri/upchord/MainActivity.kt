@@ -191,6 +191,7 @@ import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
 import com.serdarkavri.upchord.ui.screens.libraryDeviceItems
 import com.serdarkavri.upchord.ui.screens.SPOTIFY_BROWSE_ID
 import com.serdarkavri.upchord.ui.screens.libraryLinks
+import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.serdarkavri.upchord.ui.screens.SignatureApiEditor
 import com.serdarkavri.upchord.ui.screens.SettingsScreen
@@ -1120,7 +1121,7 @@ private fun UpChordApp(
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
+            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || folder == SavedSongs.BROWSE_ID || Downloads.recordIdOf(open) != null ||
                 com.serdarkavri.upchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)

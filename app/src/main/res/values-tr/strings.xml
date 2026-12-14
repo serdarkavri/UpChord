@@ -1531,4 +1531,9 @@
     <string name="replay_year_summary_minutes">Dinlenen dakika</string>
     <string name="replay_year_mute">Hikâyenin sesini kapat</string>
     <string name="replay_year_unmute">Hikâyenin sesini aç</string>
+    <string name="saved_items">Kaydedilenler</string>
+    <string name="saved_subtitle">Kaydettiğin müzikler ve videolar</string>
+    <string name="saved_empty">Henüz kaydedilen yok. Bir müziğin veya videonun menüsünden Kaydet\'e dokun, burada listelensin.</string>
+    <string name="save_item">Kaydet</string>
+    <string name="remove_from_saved">Kaydedilenlerden kaldır</string>
 </resources>
