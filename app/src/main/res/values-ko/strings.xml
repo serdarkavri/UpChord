@@ -1498,6 +1498,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">아일랜드 테마</string>
+    <string name="island_theme_general">일반</string>
+    <string name="island_theme_plain">심플</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">아일랜드 창</string>
+    <string name="island_window_rounded">살짝 둥글게</string>
+    <string name="island_window_squircle">스퀘어클</string>
+    <string name="island_window_oval">타원</string>
+    <string name="island_window_capsule">캡슐</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

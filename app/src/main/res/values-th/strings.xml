@@ -1628,6 +1628,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">ธีมไอแลนด์</string>
+    <string name="island_theme_general">ทั่วไป</string>
+    <string name="island_theme_plain">เรียบง่าย</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">หน้าต่างไอแลนด์</string>
+    <string name="island_window_rounded">มนเล็กน้อย</string>
+    <string name="island_window_squircle">สควอร์เคิล</string>
+    <string name="island_window_oval">วงรี</string>
+    <string name="island_window_capsule">แคปซูล</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

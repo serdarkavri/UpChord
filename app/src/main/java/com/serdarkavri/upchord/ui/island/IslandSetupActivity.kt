@@ -550,25 +550,43 @@ private fun LayoutStep(draft: IslandConfig, update: Update) {
 
 @Composable
 private fun LookStep(draft: IslandConfig, update: Update) {
-    // Black first: it is the default, because it matches the camera.
+    // General first: it is the default, black like the camera.
     val styleOrder = listOf(
         IslandConfig.STYLE_BLACK,
-        IslandConfig.STYLE_GLASS,
+        IslandConfig.STYLE_PLAIN,
         IslandConfig.STYLE_EXPRESSIVE,
-        IslandConfig.STYLE_EXPRESSIVE_PLUS,
+        IslandConfig.STYLE_GLASS,
+    )
+    val windowOrder = listOf(
+        IslandConfig.WINDOW_ROUNDED,
+        IslandConfig.WINDOW_SQUIRCLE,
+        IslandConfig.WINDOW_OVAL,
+        IslandConfig.WINDOW_CAPSULE,
     )
     Column {
-        SectionLabel(stringResource(R.string.dynamic_island_style))
+        SectionLabel(stringResource(R.string.island_theme))
         ChoiceGrid(
             options = listOf(
-                stringResource(R.string.dynamic_island_style_black),
-                stringResource(R.string.dynamic_island_style_glass),
+                stringResource(R.string.island_theme_general),
+                stringResource(R.string.island_theme_plain),
                 stringResource(R.string.dynamic_island_style_expressive),
-                stringResource(R.string.dynamic_island_style_expressive_plus),
+                stringResource(R.string.island_theme_liquid),
             ),
-            selected = styleOrder.indexOf(draft.style).coerceAtLeast(0),
+            selected = styleOrder.indexOf(IslandConfig.normalizeStyle(draft.style)).coerceAtLeast(0),
             columns = 2,
         ) { choice -> update { it.copy(style = styleOrder[choice]) } }
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.island_window))
+        ChoiceGrid(
+            options = listOf(
+                stringResource(R.string.island_window_rounded),
+                stringResource(R.string.island_window_squircle),
+                stringResource(R.string.island_window_oval),
+                stringResource(R.string.island_window_capsule),
+            ),
+            selected = windowOrder.indexOf(draft.window).coerceAtLeast(0),
+            columns = 2,
+        ) { choice -> update { it.copy(window = windowOrder[choice]) } }
         Spacer(Modifier.height(18.dp))
         SectionLabel(stringResource(R.string.island_color))
         ColorPicker(draft, update)
@@ -579,8 +597,11 @@ private fun LookStep(draft: IslandConfig, update: Update) {
         SetupSlider(stringResource(R.string.dynamic_island_capsule), draft.capsule, 0..100, "%") { value ->
             update { it.copy(capsule = value) }
         }
-        SetupSlider(stringResource(R.string.dynamic_island_radius), draft.radius, 8..44, " dp") { value ->
-            update { it.copy(radius = value) }
+        // The radius is the rounded window's own; the other windows set their corners themselves.
+        if (draft.window == IslandConfig.WINDOW_ROUNDED) {
+            SetupSlider(stringResource(R.string.dynamic_island_radius), draft.radius, 8..44, " dp") { value ->
+                update { it.copy(radius = value) }
+            }
         }
     }
 }
