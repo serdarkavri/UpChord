@@ -237,7 +237,7 @@ class ApeExtractor : Extractor {
                 (timeUs * sampleRate / 1_000_000L / blocksPerFrame).toInt()
                     .coerceIn(0, positions.lastIndex.coerceAtLeast(0))
             }
-            val point = SeekMap.SeekPoint(positions.getOrElse(frame) { 0L }, timeUsOf(frame))
+            val point = SeekPoint(positions.getOrElse(frame) { 0L }, timeUsOf(frame))
             return SeekMap.SeekPoints(point)
         }
     }
