@@ -20,6 +20,7 @@ import com.serdarkavri.upchord.playback.AutoMixVisualState
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Everything the player takes from the application it is drawn in.
@@ -210,8 +211,26 @@ internal fun videoQualityLabel(height: Int): String = when {
 
 /** Whether [song]'s picture can be shown here — a music video, on a platform that plays one. */
 internal fun showsMusicVideo(song: Song): Boolean =
+    canShowMusicVideo(song) && song.videoId !in VideoAudioMode.audioOnly.value
+
+/** Whether [song] is a music video the player can show, whichever mode it is in. */
+internal fun canShowMusicVideo(song: Song): Boolean =
     song.isVideo && PlayerPlatform.host.musicVideoSupported &&
         PlayerPlatform.host.showsMusicVideoPicture(song)
+
+/**
+ * Music videos switched to audio mode from the player: the picture is put
+ * away and the video's thumbnail stands in as the cover, as a song's does.
+ * Per video, by its id, and only for this session: switching one video does
+ * not touch any other, and a song from the music tab never has the button.
+ */
+internal object VideoAudioMode {
+    val audioOnly = MutableStateFlow<Set<String>>(emptySet())
+
+    fun toggle(videoId: String) {
+        audioOnly.update { ids -> if (videoId in ids) ids - videoId else ids + videoId }
+    }
+}
 
 /** @see PlayerHost.MusicVideo */
 @Composable

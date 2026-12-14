@@ -1022,7 +1022,11 @@ fun NowPlayingScreen(
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
     // A music video plays its own picture where the sleeve is — see
     // [MusicVideoSurface] — and takes the place of any animated cover.
-    val videoMode = showsMusicVideo(song)
+    // Collected so switching a video to audio mode, or back, recomposes the player.
+    val audioOnlyVideos by VideoAudioMode.audioOnly.collectAsStateWithLifecycle()
+    // A music video put in audio mode from the player: its thumbnail is the cover.
+    val videoAudioMode = canShowMusicVideo(song) && song.videoId in audioOnlyVideos
+    val videoMode = showsMusicVideo(song) && !videoAudioMode
     // Square video thumbnails: the picture takes the sleeve's own slot, cropped
     // to it, in place of the full-width box at the video's shape.
     val squareVideo = videoMode && VideoThumbnails.square
@@ -2456,11 +2460,26 @@ fun NowPlayingScreen(
                                                 fullscreen = false,
                                                 onToggleFullscreen = enterFullscreen,
                                                 onOpenQuality = { showVideoQuality = true },
+                                                onAudioMode = { VideoAudioMode.toggle(song.videoId) },
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
                                                     .padding(8.dp),
                                             )
                                         }
+                                    }
+                                }
+                            } else if (videoAudioMode && !panelOpen) {
+                                // Audio mode: the sleeve is the thumbnail; the way
+                                // back to the picture sits on its corner.
+                                WhileShown({ !docking() }) {
+                                    Box(Modifier.fillMaxSize()) {
+                                        VideoModeButton(
+                                            audio = true,
+                                            onClick = { VideoAudioMode.toggle(song.videoId) },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(8.dp),
+                                        )
                                     }
                                 }
                             }
@@ -3165,15 +3184,7 @@ fun NowPlayingScreen(
                         if (!hideSongStatus) {
                             WhileShown({ !collapseAlmostDone }) {
                                 PlaybackOriginCaption(
-                                    // Expressive+ heads the player as Material's own
-                                    // players do: "Now playing", which still leads
-                                    // back to where it is playing from.
-                                    text = if (expressivePlus) {
-                                        stringResource(Res.string.now_playing)
-                                    } else {
-                                        playbackOriginText(song)
-                                    },
-                                    emphasized = expressivePlus,
+                                    text = playbackOriginText(song),
                                     onClick = openPlaybackOrigin,
                                     textAlign = TextAlign.Center,
                                     contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
@@ -4098,9 +4109,40 @@ fun NowPlayingScreen(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
                                         onOpenQuality = { showVideoQuality = true },
+                                        onAudioMode = { VideoAudioMode.toggle(song.videoId) },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
+                                    )
+                                }
+                            }
+                        } else if (videoAudioMode) {
+                            // Audio mode: the sleeve draws the video's thumbnail as
+                            // the cover, as it does a song's; only the way back to
+                            // the picture sits on its corner.
+                            WhileShown({ !collapsePastHalf && !docking() }) {
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            val side = artSize().roundToPx()
+                                            IntOffset(
+                                                fromStart(artStart().roundToPx().toFloat(), side.toFloat()).roundToInt(),
+                                                artTop().roundToPx(),
+                                            )
+                                        }
+                                        .layout { measurable, _ ->
+                                            val side = artSize().roundToPx()
+                                            val placeable = measurable.measure(Constraints.fixed(side, side))
+                                            layout(side, side) { placeable.placeRelative(0, 0) }
+                                        }
+                                        .graphicsLayer { alpha = (1f - p() * 2f).coerceIn(0f, 1f) },
+                                ) {
+                                    VideoModeButton(
+                                        audio = true,
+                                        onClick = { VideoAudioMode.toggle(song.videoId) },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(12.dp),
                                     )
                                 }
                             }
@@ -4553,23 +4595,10 @@ fun NowPlayingScreen(
                     // loading, "not available", status and blank lines titleMedium's
                     // 24sp, taller again in Devanagari or Thai — so every track change
                     // (sung line → loading line) grew the deck and shrank the sleeve.
-                    val lyricCard = expressivePlus && !lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(lyricSlotHeight)
-                            // Expressive+ sets the line on a tonal card, as Material's
-                            // players set their lyrics; the slot's height is unchanged.
-                            .then(
-                                if (lyricCard) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.10f))
-                                        .padding(horizontal = 14.dp)
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .height(lyricSlotHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                     if (!lyricsOpen && syncedLyricsEnabled && !hideLyricsPreview) {
@@ -4627,34 +4656,17 @@ fun NowPlayingScreen(
                         onScrubFinished = onScrubFinished,
                         playing = isPlaying,
                     ) {
-                        // Under Expressive+ the quality is a chip below the
-                        // transport instead, as Material's players show it.
-                        if (!expressivePlus) {
-                            PlaybackQualityLabel(
-                                song = song,
-                                isLoading = isLoading,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 8.dp),
-                            )
-                        }
+                        PlaybackQualityLabel(
+                            song = song,
+                            isLoading = isLoading,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 8.dp),
+                        )
                     }
 
                     val transport: @Composable () -> Unit = {
-                        if (expressivePlus) {
-                            TransportRow(
-                                isPlaying = isPlaying,
-                                isLoading = isLoading || audioVersionSwitching,
-                                previousEnabled = hasPrevious || pastRestartPoint,
-                                nextEnabled = hasNext,
-                                onPrevious = onPrevious,
-                                onPlayPause = onPlayPause,
-                                onNext = onNext,
-                            )
-                            ExpressiveQualityChip {
-                                PlaybackQualityLabel(song = song, isLoading = isLoading)
-                            }
-                        } else TransportRow(
+                        TransportRow(
                             isPlaying = isPlaying,
                             isLoading = isLoading || audioVersionSwitching,
                             previousEnabled = hasPrevious || pastRestartPoint,

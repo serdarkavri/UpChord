@@ -197,4 +197,6 @@
     <string name="add_to_queue">הוסף לתור</string>
     <string name="mixes_yours">המיקסים שלך</string>
     <string name="mixes_none">עדיין אין מיקסים. המשיכו להאזין ו-YouTube Music ייצור עבורכם מיקסים.</string>
+    <string name="video_audio_mode">מעבר לשמע</string>
+    <string name="video_back_to_video">חזרה לסרטון</string>
 </resources>

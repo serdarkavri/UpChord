@@ -277,4 +277,6 @@
     <string name="queue_download">다운로드</string>
     <string name="queue_selection_remove">제거</string>
     <string name="queue_add_all_to_playlist">모두 재생목록에 추가</string>
+    <string name="video_audio_mode">오디오로 전환</string>
+    <string name="video_back_to_video">동영상으로 돌아가기</string>
 </resources>

@@ -197,4 +197,6 @@
     <string name="queue_add_all_to_playlist">सभी को प्लेलिस्ट में जोड़ें</string>
     <string name="mixes_yours">आपके मिक्स</string>
     <string name="mixes_none">अभी कोई मिक्स नहीं है। सुनते रहें, YouTube Music आपके लिए मिक्स बनाएगा।</string>
+    <string name="video_audio_mode">ऑडियो पर जाएँ</string>
+    <string name="video_back_to_video">वीडियो पर लौटें</string>
 </resources>

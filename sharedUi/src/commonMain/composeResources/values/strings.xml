@@ -279,4 +279,6 @@
     <string name="queue_download">Download</string>
     <string name="queue_selection_remove">Remove</string>
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
+    <string name="video_audio_mode">Switch to audio</string>
+    <string name="video_back_to_video">Back to video</string>
 </resources>
