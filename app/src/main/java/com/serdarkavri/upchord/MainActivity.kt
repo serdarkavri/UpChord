@@ -371,6 +371,7 @@ import com.serdarkavri.upchord.ui.screens.LibraryScreen
 import com.serdarkavri.upchord.ui.screens.MoodGenrePlaylistsScreen
 import com.serdarkavri.upchord.ui.screens.SearchScreen
 import com.serdarkavri.upchord.data.settings.SongSort
+import com.serdarkavri.upchord.ui.onboarding.InAppTourOverlay
 import com.serdarkavri.upchord.ui.onboarding.OnboardingScreen
 import com.serdarkavri.upchord.ui.replay.ReplayScreen
 import com.serdarkavri.upchord.ui.replay.cards
@@ -886,6 +887,7 @@ private fun UpChordApp(
     val onboardingShown = remember { MutableTransitionState(!onboardingComplete) }
     onboardingShown.targetState = !onboardingComplete
     val onboardingVisible = onboardingShown.currentState || onboardingShown.targetState
+    var showInAppTour by rememberSaveable { mutableStateOf(false) }
 
     // ---- Navigation ----
     // One back stack for every page: the routes pushed over the tabs, and the
@@ -5645,8 +5647,20 @@ private fun UpChordApp(
             OnboardingScreen(
                 signedIn = signedIn,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                onFinish = AppSettings::setOnboardingComplete,
+                onFinish = {
+                    AppSettings.setOnboardingComplete()
+                    showInAppTour = true
+                },
             )
+        }
+
+        // ---- In-app walkthrough tour (shown right after setup, cancellable in 5s) ----
+        AnimatedVisibility(
+            visible = showInAppTour && onboardingComplete,
+            enter = fadeIn(tween(260)),
+            exit = fadeOut(tween(220)),
+        ) {
+            InAppTourOverlay(onDismiss = { showInAppTour = false })
         }
 
         // ---- Google sign-in (full screen WebView) ----

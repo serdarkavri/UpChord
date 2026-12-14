@@ -262,3 +262,10 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   sıçrama yapması giderildi). Oval pencere iç boşluğu (`padX`) köşe eğrisine
   uyumlu hale getirildi ve açık kart içeriğinin açılma/kapanma ortasında
   kesilmeden belirmesi için solma eşiği geciktirildi.
+- İlk kurulum ve uygulama içi tanıtım: Kurulum ekranındaki "Girişi atla"
+  düğmesi kaldırıldı, Google ile giriş zorunlu oldu. Girişten sonra temel
+  ayarların (tema, Material Expressive, Dinamik Ada, SponsorBlock, sessizliği
+  atla) seçildiği kurulum adımı eklendi. Kurulum bitince canlı uygulama
+  üzerinde 4 adımlı tanıtım (`InAppTourOverlay`) açılır; her adım 5 sn
+  sürer ve kullanıcı beklemek istemezse 5 sn içinde (veya dilediği an)
+  iptal edip normal kullanıma geçebilir.
