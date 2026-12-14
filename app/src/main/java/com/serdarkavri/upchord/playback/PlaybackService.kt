@@ -1413,6 +1413,8 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
 
+        replayGain.start()
+
         if (com.serdarkavri.upchord.data.innertube.Innertube.cookie == null) {
             com.serdarkavri.upchord.data.innertube.Innertube.cookie = com.serdarkavri.upchord.auth.AuthStore(this).cookie
         }

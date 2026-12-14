@@ -25,16 +25,27 @@ class ReplayGainResolver(private val context: Context) {
         Thread(runnable, "upchord-replaygain").apply { isDaemon = true }
     }
 
-    private val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    private val prefs by lazy {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
 
     /** mediaId -> both normalization gains in millibels, already clamped. */
     private val gains = ConcurrentHashMap<String, CachedGain>()
 
     private val absent = ConcurrentHashMap.newKeySet<String>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    private val started = java.util.concurrent.atomic.AtomicBoolean()
 
-    init {
-        load()
+    /**
+     * Loads the persisted figures. Called from `PlaybackService.onCreate`,
+     * because a service's fields are constructed before Android attaches its
+     * context and touching preferences here would see a null base context.
+     */
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        // The cache is an optimisation; a damaged preferences file must not
+        // keep the playback service from starting.
+        runCatching { load() }
     }
 
     /** Null when the file has not been read yet, or carries no usable figure. */
@@ -103,7 +114,7 @@ class ReplayGainResolver(private val context: Context) {
         val text = gains.entries.joinToString("\n") { entry ->
             "${entry.key}\t${entry.value.trackMb ?: ""}\t${entry.value.albumMb ?: ""}"
         }
-        prefs.edit().putString(KEY_ENTRIES, text).apply()
+        runCatching { prefs.edit().putString(KEY_ENTRIES, text).apply() }
     }
 
     private data class CachedGain(val trackMb: Int?, val albumMb: Int?)
