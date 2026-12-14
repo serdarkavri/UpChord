@@ -1966,6 +1966,14 @@ class PlaybackService : MediaLibraryService() {
             .setId(SESSION_ID)
             .setSessionActivity(sessionActivity())
             .setSessionExtras(transportSlotReservations())
+            // A message's notification sound takes audio focus for a moment,
+            // and Media3 by default turns the button to Play for that moment
+            // while playback is still set to play. The phone's media player
+            // (notification, Now Bar, its island) then drew Play over a
+            // session that answered a tap as Pause, and the other way round:
+            // Pause started the music and Play stopped it. The button follows
+            // what playback is set to, as the app's own controls do.
+            .setShowPlayButtonIfPlaybackIsSuppressed(false)
             .build()
         refreshCustomLayouts()
 
