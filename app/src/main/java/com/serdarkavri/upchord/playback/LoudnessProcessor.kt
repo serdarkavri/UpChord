@@ -169,9 +169,7 @@ class LoudnessProcessor {
         // The reconstruction needs its neighbours still dry, so every peak is
         // taken before a single sample is scaled.
         if (limiterPeaks.size < frames) limiterPeaks = FloatArray(frames)
-        for (frame in 0 until frames) {
-            limiterPeaks[frame] = limiter.peakFor(samples, frames, channels, frame)
-        }
+        limiter.peaksForBlock(samples, frames, channels, limiterPeaks)
 
         var gain = currentGain
         var trim = currentTrim

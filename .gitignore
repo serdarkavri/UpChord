@@ -59,3 +59,7 @@ keystore.properties
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+
+# Rust DSP build outputs (compiled in CI via native/upchord_dsp/build-android.sh)
+native/upchord_dsp/target/
+app/src/main/jniLibs/*/libupchord_dsp.so

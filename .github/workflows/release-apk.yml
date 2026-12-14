@@ -72,6 +72,11 @@ jobs:
           echo "TAG=v2.0.${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "tag=v2.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Build Rust DSP native library
+        run: |
+          cargo test --manifest-path native/upchord_dsp/Cargo.toml
+          bash native/upchord_dsp/build-android.sh
+
       - name: Build the signed prod APK
         run: |
           chmod +x gradlew

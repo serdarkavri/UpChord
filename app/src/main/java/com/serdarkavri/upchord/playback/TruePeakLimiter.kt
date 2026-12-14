@@ -1,5 +1,7 @@
 package com.serdarkavri.upchord.playback
 
+import com.serdarkavri.upchord.playback.audio.RustDsp
+
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -69,6 +71,19 @@ class TruePeakLimiter {
             }
         }
         return peak
+    }
+
+    /**
+     * Reconstructs the true peak for every frame in [samples] and writes the
+     * result into [outPeaks]. Uses the native Rust kernel on Android when
+     * loaded, falling back to [peakFor] on JVM tests.
+     */
+    fun peaksForBlock(samples: FloatArray, frameCount: Int, channels: Int, outPeaks: FloatArray) {
+        if (frameCount <= 0 || channels <= 0) return
+        if (RustDsp.truePeakBlock(samples, frameCount, channels, outPeaks)) return
+        for (frame in 0 until frameCount) {
+            outPeaks[frame] = peakFor(samples, frameCount, channels, frame)
+        }
     }
 
     /** The limiter's gain for an already-reconstructed peak. */

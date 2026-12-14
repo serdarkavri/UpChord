@@ -280,3 +280,10 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   Samsung cihazlarda Now Bar ile çift kart çıkmaması için varsayılan kapalı,
   Vivo OriginOS ve diğer Android 16+ cihazlarda sistem adasının çalışması
   için varsayılan açık olarak başlar.
+- Rust ses DSP çekirdeği (`native/upchord_dsp`): `TruePeakLimiter`'ın 4x
+  aşırı örneklemeli 16-tap windowed-sinc gerçek tepe (true-peak) hesabı
+  Android telefonlar için Rust JNI (`libupchord_dsp.so`) ile hızlandırıldı.
+  `RustDsp` köprüsü JVM testlerinde otomatik Kotlin yedeğine düşer;
+  `release-apk.yml` derleme öncesinde Rust testlerini çalıştırıp
+  `arm64-v8a`, `armeabi-v7a` ve `x86_64` için 16 KB sayfa hizalı `.so`
+  üretir.
