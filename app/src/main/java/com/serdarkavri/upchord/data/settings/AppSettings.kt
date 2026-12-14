@@ -380,6 +380,15 @@ object AppSettings {
     /** Local files use album gain instead of track gain where both are tagged. */
     val replayGainAlbum = MutableStateFlow(false)
 
+    /** The Dynamic Island: a floating now-playing pill shown while the app is in the background. */
+    val dynamicIsland = MutableStateFlow(false)
+
+    /** Where the Dynamic Island sits across the top of the screen: 0 start, 1 centre, 2 end. */
+    val dynamicIslandAlign = MutableStateFlow(1)
+
+    /** How far below the top edge the Dynamic Island floats, in dp. */
+    val dynamicIslandOffset = MutableStateFlow(12)
+
     /**
      * Whether a source offering a Dolby Atmos rendition is allowed to serve it.
      *
@@ -1166,6 +1175,9 @@ object AppSettings {
         loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         replayGainAlbum.value = prefs.getBoolean(KEY_REPLAYGAIN_ALBUM, false)
+        dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, false)
+        dynamicIslandAlign.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 1).coerceIn(0, 2)
+        dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 12).coerceIn(0, 160)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
         directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
@@ -2213,6 +2225,23 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
     }
 
+    fun setDynamicIsland(value: Boolean) {
+        dynamicIsland.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND, value).apply()
+    }
+
+    fun setDynamicIslandAlign(value: Int) {
+        val align = value.coerceIn(0, 2)
+        dynamicIslandAlign.value = align
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_ALIGN, align).apply()
+    }
+
+    fun setDynamicIslandOffset(value: Int) {
+        val offset = value.coerceIn(0, 160)
+        dynamicIslandOffset.value = offset
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_OFFSET, offset).apply()
+    }
+
     fun setReplayGainAlbum(value: Boolean) {
         replayGainAlbum.value = value
         prefs.edit().putBoolean(KEY_REPLAYGAIN_ALBUM, value).apply()
@@ -2669,6 +2698,9 @@ object AppSettings {
     private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"
     private const val KEY_LOUDNESS_OFF_ON_SPEAKER = "loudness_off_on_speaker"
     private const val KEY_REPLAYGAIN_ALBUM = "replaygain_album"
+    private const val KEY_DYNAMIC_ISLAND = "dynamic_island"
+    private const val KEY_DYNAMIC_ISLAND_ALIGN = "dynamic_island_align"
+    private const val KEY_DYNAMIC_ISLAND_OFFSET = "dynamic_island_offset"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
