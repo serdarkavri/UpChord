@@ -1293,7 +1293,7 @@
     <string name="onboarding_back">Geri</string>
     <string name="onboarding_sign_in_required_note">Devam etmek için Google ile giriş yapmanız gerekir.</string>
     <string name="onboarding_settings_title">Ayarlarınızı seçin</string>
-    <string name="onboarding_settings_body">Temel tercihlerinizi şimdi belirleyin; dilediğiniz zaman Ayarlar'dan değiştirebilirsiniz.</string>
+    <string name="onboarding_settings_body">Temel tercihlerinizi şimdi belirleyin; dilediğiniz zaman Ayarlar\'dan değiştirebilirsiniz.</string>
     <string name="onboarding_theme_system">Sistem</string>
     <string name="onboarding_theme_dark">Koyu</string>
     <string name="onboarding_theme_light">Açık</string>
@@ -1315,7 +1315,7 @@
     <string name="onboarding_tour_library_title">Kitaplık ve Çevrimdışı</string>
     <string name="onboarding_tour_library_body">Beğendiğin şarkılar, çalma listelerin ve indirmelerin internet olmadan da yanında.</string>
     <string name="onboarding_tour_settings_title">Dinamik Ada ve Ayarlar</string>
-    <string name="onboarding_tour_settings_body">Tema, eklentiler, ses kalitesi ve Dinamik Ada görünümünü istediğin zaman Ayarlar'dan özelleştirebilirsin.</string>
+    <string name="onboarding_tour_settings_body">Tema, eklentiler, ses kalitesi ve Dinamik Ada görünümünü istediğin zaman Ayarlar\'dan özelleştirebilirsin.</string>
     <string name="wear_os_section">Wear OS için UpChord</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Saatleriniz</string>
