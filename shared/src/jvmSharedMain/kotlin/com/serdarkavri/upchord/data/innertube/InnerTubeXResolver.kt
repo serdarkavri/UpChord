@@ -11,6 +11,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -258,6 +260,17 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
+    ): Extracted? = withContext(TrackLog.about(videoId)) {
+        extractAudio(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
+    }
+
+    private suspend fun extractAudio(
+        videoId: String,
+        maxKbps: Int,
+        skipClients: Set<String>,
+        requireM4a: Boolean,
+        uploaded: Boolean,
+        premium: Boolean,
     ): Extracted? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
@@ -457,21 +470,52 @@ object InnerTubeXResolver {
         maxHeight: Int,
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
+        visionOsFirst: Boolean = true,
+    ): VideoStream? = withContext(TrackLog.about(videoId)) {
+        resolveVideo(videoId, maxHeight, skipClients, ageRestricted, visionOsFirst)
+    }
+
+    private suspend fun resolveVideo(
+        videoId: String,
+        maxHeight: Int,
+        skipClients: Set<String>,
+        ageRestricted: Boolean,
+        visionOsFirst: Boolean,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        val stream = extractor.extract(
-            videoId = videoId,
-            hints = ContentHints(
-                isAgeRestricted = true.takeIf { ageRestricted },
-                wantVideo = true,
-                maxVideoHeight = maxHeight,
-            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
-            excludedClients = excludedFor(videoId) + skipClients,
-            audioQuality = AudioQuality.LOW,
-            clientPlaybackNonce = generateClientPlaybackNonce(),
-        ) ?: return null
+        val excludedClients = excludedFor(videoId) + skipClients
+        fun hints(overrideId: String?) = ContentHints(
+            isAgeRestricted = true.takeIf { ageRestricted },
+            wantVideo = true,
+            playbackClientOverrideId = overrideId,
+            maxVideoHeight = maxHeight,
+        ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+        // visionOS first, when the listener leaves it on: it is the client the
+        // audio already plays through without a token, and asking the others
+        // first cost a walk of the token-bound ones (and their watch-page and
+        // embedded retries) before every picture. Not for an age-gated video,
+        // which it cannot serve.
+        val first = if (visionOsFirst && !ageRestricted) videoFallback(videoId, excludedClients, ::hints) else null
+        var failure: StreamResolveException? = null
+        val automatic = first ?: try {
+            extractor.extract(
+                videoId = videoId,
+                hints = hints(null),
+                excludedClients = excludedClients,
+                audioQuality = AudioQuality.LOW,
+                clientPlaybackNonce = generateClientPlaybackNonce(),
+            )
+        } catch (e: StreamResolveException) {
+            if (ageRestricted || e.reason in FINAL_VIDEO_REASONS) throw e
+            failure = e
+            null
+        }
+        val stream = automatic?.takeIf { it.videoUrl != null }
+            ?: (if (visionOsFirst && !ageRestricted) null else videoFallback(videoId, excludedClients, ::hints))
+            ?: failure?.let { throw it }
+            ?: return null
         // A live broadcast's video-only URL is a window that ends in seconds,
         // like its audio one; no picture beats a frozen one.
         val url = stream.videoUrl?.takeUnless(StreamResolver::isLiveUrl) ?: return null
@@ -497,6 +541,42 @@ object InnerTubeXResolver {
                 .sortedDescending(),
             profileId = stream.profileId,
         )
+    }
+
+    /**
+     * The picture from the visionOS clients, asked for by name.
+     *
+     * InnerTubeX leaves them out of an automatic video ask (it has only verified
+     * them for audio), which leaves WEB_REMIX and TVHTML5_SIMPLY: both need a
+     * PoToken, and when the minted one is short both are refused. visionOS is
+     * the client the audio already plays through without a token, and it hands
+     * back the video formats of the same response, so a named ask finds the
+     * picture the automatic one could not.
+     */
+    private suspend fun videoFallback(
+        videoId: String,
+        excludedClients: Set<String>,
+        hints: (String?) -> ContentHints,
+    ): com.metrolist.innertubex.extraction.ExtractedStream? {
+        for (client in VIDEO_FALLBACK_CLIENTS) {
+            if (excludedClients.any { it == client || it.startsWith(client + "__") }) continue
+            val stream = try {
+                extractor.extract(
+                    videoId = videoId,
+                    hints = hints(client),
+                    excludedClients = excludedClients,
+                    audioQuality = AudioQuality.LOW,
+                    clientPlaybackNonce = generateClientPlaybackNonce(),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TrackLog.d(TAG, "video: $client gave no picture: ${e.message}", about = videoId)
+                null
+            }
+            if (stream?.videoUrl != null) return stream
+        }
+        return null
     }
 
     /**
@@ -552,6 +632,15 @@ object InnerTubeXResolver {
         entries.entries.removeAll { it.value <= now }
         return entries.keys.toSet()
     }
+
+    /** Named clients asked for a picture when the automatic ask found none, in order. */
+    private val VIDEO_FALLBACK_CLIENTS = listOf("VISIONOS_0_1", "VISIONOS")
+
+    /** Verdicts no other client would change: the network is down, or the age gate (asked again as such). */
+    private val FINAL_VIDEO_REASONS = setOf(
+        StreamResolveException.Reason.NETWORK,
+        StreamResolveException.Reason.AGE_RESTRICTED,
+    )
 
     private const val PLAYER_CONFIG_URL =
         "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"

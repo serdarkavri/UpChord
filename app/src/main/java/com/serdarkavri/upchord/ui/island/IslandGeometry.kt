@@ -14,10 +14,19 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** A capsule around the camera is never thinner than this, whatever the hole measures. */
-private const val MIN_COMPACT_DP = 28f
+private const val MIN_COMPACT_DP = 32f
 
 /** Room above and below the camera hole inside the resting capsule. */
-private const val HOLE_MARGIN_DP = 4f
+private const val HOLE_MARGIN_DP = 6f
+
+/**
+ * Width over height of the closed capsule: the proportions of a dynamic island,
+ * a pill about three and a half times as wide as it is tall, whatever its size.
+ */
+internal const val CAPSULE_RATIO = 3.5f
+
+/** Gap between the open island and the status bar above it. */
+internal const val BELOW_STATUS_DP = 6f
 
 /** How far below the top edge the classic capsule sits. */
 private const val CLASSIC_TOP_DP = 8f
@@ -39,6 +48,8 @@ internal data class IslandGeo(
     val holeCenterYDp: Float,
     val screenWidthDp: Float,
     val navBarDp: Float,
+    /** The status bar's height; the open island sits just under it. */
+    val statusBarDp: Float = 0f,
 ) {
     val hasHole: Boolean get() = holeHeightDp > 0f
 }
@@ -53,6 +64,7 @@ internal fun effectiveLayout(config: IslandConfig, geo: IslandGeo): Int =
  * the hole's centre, which would push it off the top of the screen.
  */
 internal fun cameraCompactDp(geo: IslandGeo, scale: Float): Float {
+    if (!geo.hasHole) return MIN_COMPACT_DP * scale
     val natural = max(geo.holeHeightDp + 2f * HOLE_MARGIN_DP, MIN_COMPACT_DP) * scale
     return min(natural, 2f * geo.holeCenterYDp).coerceAtLeast(geo.holeHeightDp)
 }
@@ -63,6 +75,18 @@ internal fun islandTopDp(config: IslandConfig, geo: IslandGeo, compactH: Float, 
     IslandConfig.LAYOUT_CLASSIC -> max(0f, CLASSIC_TOP_DP + config.offsetY)
     else -> 0f
 }
+
+/**
+ * How far the open island moves down from where the closed one sits, so that,
+ * open, it hangs just below the status bar instead of covering it. The corner
+ * window grows up from the bottom and never moves.
+ */
+internal fun openDropDp(config: IslandConfig, geo: IslandGeo, compactH: Float, layout: Int): Float =
+    if (layout == IslandConfig.LAYOUT_CORNER) {
+        0f
+    } else {
+        max(0f, geo.statusBarDp + BELOW_STATUS_DP - islandTopDp(config, geo, compactH, layout))
+    }
 
 /** The corner of its window the island grows from. */
 internal fun anchorOf(layout: Int, align: Int): Alignment = when (layout) {
@@ -81,6 +105,7 @@ internal fun readIslandGeo(context: Context, windowManager: WindowManager): Isla
     val width: Int
     val height: Int
     var navBar = 0
+    var statusBar = 0
     if (Build.VERSION.SDK_INT >= 30) {
         val metrics = windowManager.currentWindowMetrics
         width = metrics.bounds.width()
@@ -88,12 +113,16 @@ internal fun readIslandGeo(context: Context, windowManager: WindowManager): Isla
         navBar = runCatching {
             metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
         }.getOrDefault(0)
+        statusBar = runCatching {
+            metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+        }.getOrDefault(0)
     } else {
         width = context.resources.displayMetrics.widthPixels
         height = context.resources.displayMetrics.heightPixels
     }
+    if (statusBar <= 0) statusBar = statusBarFromResources(context)
     val hole = topCutout(context, windowManager, width, height)
-        ?: return IslandGeo(0f, 0f, width / 2f / density, 0f, width / density, navBar / density)
+        ?: return IslandGeo(0f, 0f, width / 2f / density, 0f, width / density, navBar / density, statusBar / density)
     // Some phones report the cut-out as a box running from the top edge down to
     // the camera; the camera itself is the circle at the bottom of that box.
     val diameter = min(hole.width(), hole.height()).toFloat()
@@ -104,7 +133,15 @@ internal fun readIslandGeo(context: Context, windowManager: WindowManager): Isla
         holeCenterYDp = (hole.bottom - diameter / 2f) / density,
         screenWidthDp = width / density,
         navBarDp = navBar / density,
+        statusBarDp = statusBar / density,
     )
+}
+
+/** The status bar's height as the system theme declares it, for when the insets do not say. */
+@android.annotation.SuppressLint("DiscouragedApi", "InternalInsetResource")
+private fun statusBarFromResources(context: Context): Int {
+    val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+    return if (id > 0) context.resources.getDimensionPixelSize(id) else 0
 }
 
 /** The camera hole in the top edge, when the phone has one. */

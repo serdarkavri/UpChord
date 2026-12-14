@@ -4,6 +4,7 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.serdarkavri.upchord.data.TrackLog
+import com.serdarkavri.upchord.data.TtlCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -55,7 +56,19 @@ class PoTokenGenerator(
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenMinter? = null
 
-    suspend fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? {
+    /**
+     * Minted tokens, by session and video. One extraction asks for the same
+     * video's tokens once per BotGuard client it tries, and a track re-resolved
+     * after a refusal or for its picture asks again seconds later; each ask
+     * was a fresh mint in the page. Kept for a while, and shared by asks that
+     * overlap, a video costs one mint per session.
+     */
+    private val minted = TtlCache<PoTokenResult?>(ttlMs = TOKEN_TTL_MS)
+
+    suspend fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? =
+        minted.get("$sessionId|$videoId", keep = { it != null }) { mintWebClientPoToken(videoId, sessionId) }
+
+    private suspend fun mintWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? {
         val supported = available()
         TrackLog.d(TAG, "WebView state: supported=$supported, badImpl=$webViewBadImpl")
         if (!supported || webViewBadImpl) {
@@ -77,12 +90,16 @@ class PoTokenGenerator(
             webViewBadImpl = true
             null
         } catch (e: Exception) {
-            TrackLog.e(TAG, "PO token generation failed type=${e::class.simpleName ?: "unknown"}")
-            throw e
+            // Handed up, a page that died mid-mint failed the whole extraction
+            // with it; without a token the clients that need none still play.
+            TrackLog.w(TAG, "PO token generation failed type=${e::class.simpleName ?: "unknown"}: ${e.message}")
+            clearGenerator()
+            null
         }
     }
 
     suspend fun close() {
+        minted.clear()
         clearGenerator()
     }
 
@@ -101,6 +118,9 @@ class PoTokenGenerator(
 
     private companion object {
         const val POTOKEN_TIMEOUT_MS = 8_000L
+
+        /** Well inside BotGuard's integrity token lifetime, which is hours. */
+        const val TOKEN_TTL_MS = 20 * 60 * 1000L
     }
 
     private suspend fun getWebClientPoToken(videoId: String, sessionId: String, forceRecreate: Boolean): PoTokenResult {

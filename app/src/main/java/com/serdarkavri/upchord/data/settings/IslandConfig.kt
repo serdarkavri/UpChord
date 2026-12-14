@@ -26,7 +26,7 @@ data class IslandConfig(
     val iconScale: Int = 100,
     val speed: Int = 120,
     val capsule: Int = 100,
-    val radius: Int = 28,
+    val radius: Int = 32,
     val autoExpand: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()

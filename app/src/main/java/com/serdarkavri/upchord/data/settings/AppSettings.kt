@@ -642,6 +642,13 @@ object AppSettings {
     /** Music videos come off the Home feed, along with any shelf left with nothing else on it. */
     val hideHomeVideos = MutableStateFlow(false)
 
+    /**
+     * Music videos' pictures are asked of the visionOS client first, the one
+     * the audio already plays through without a PoToken, before the
+     * token-bound clients. Off, the visionOS client is only the last resort.
+     */
+    val videoViaVisionOs = MutableStateFlow(true)
+
     /** Home's Top Picks for You shelf. */
     val hideTopPicks = MutableStateFlow(false)
 
@@ -1281,6 +1288,7 @@ object AppSettings {
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
+        videoViaVisionOs.value = prefs.getBoolean(KEY_VIDEO_VIA_VISIONOS, true)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
@@ -1909,6 +1917,11 @@ object AppSettings {
     fun setHideRecents(value: Boolean) {
         hideRecents.value = value
         prefs.edit().putBoolean(KEY_HIDE_RECENTS, value).apply()
+    }
+
+    fun setVideoViaVisionOs(value: Boolean) {
+        videoViaVisionOs.value = value
+        prefs.edit().putBoolean(KEY_VIDEO_VIA_VISIONOS, value).apply()
     }
 
     fun setHideHomeVideos(value: Boolean) {
@@ -2966,6 +2979,7 @@ object AppSettings {
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
+    private const val KEY_VIDEO_VIA_VISIONOS = "video_via_visionos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
     private const val KEY_HIDE_HOME_MOODS = "hide_home_moods"
     private const val KEY_SQUARE_VIDEO_THUMBNAILS = "square_video_thumbnails"

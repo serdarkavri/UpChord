@@ -5,9 +5,13 @@ import android.content.Context
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.serdarkavri.upchord.playback.PlaybackService
 import com.serdarkavri.upchord.widget.MediaWidgetActions
 import com.serdarkavri.upchord.widget.runWidgetAction
@@ -15,6 +19,20 @@ import com.serdarkavri.upchord.widget.runWidgetAction
 /** What the island's buttons and progress bar act on. */
 internal interface IslandControls {
     fun toggle()
+
+    /** Starts playback; the button showing Play calls this, never [toggle]. */
+    fun play() = toggle()
+
+    /** Pauses playback; the button showing Pause calls this, never [toggle]. */
+    fun pause() = toggle()
+
+    /**
+     * Whether playback is set to play, straight from the player, or null when
+     * not known. What the play button draws: the widget snapshot it used to
+     * draw lags the player, and a button drawn from a stale state toggled the
+     * other way to the one it showed.
+     */
+    val playing: StateFlow<Boolean?> get() = UNKNOWN
     fun next()
     fun previous()
     fun seekTo(positionMs: Long)
@@ -24,6 +42,11 @@ internal interface IslandControls {
 
     /** How long the track is, in milliseconds, or null when it is not known (or a live stream). */
     fun duration(): Long?
+
+    /** Whether shuffle is on, or null when it is not known. */
+    fun shuffleOn(): Boolean? = null
+
+    fun toggleShuffle() = Unit
 }
 
 /**
@@ -36,6 +59,8 @@ internal interface IslandControls {
  * keep anything in, but it is what made skipping from the island stutter: every
  * press paid for a connection. Held here, a press is a method call.
  */
+private val UNKNOWN: StateFlow<Boolean?> = MutableStateFlow(null)
+
 internal object IslandPlayer : IslandControls {
     private const val TAG = "IslandPlayer"
 
@@ -43,6 +68,15 @@ internal object IslandPlayer : IslandControls {
     private var controller: MediaController? = null
     private var holders = 0
     private var appContext: Context? = null
+    private val playWhenReady = MutableStateFlow<Boolean?>(null)
+
+    override val playing: StateFlow<Boolean?> = playWhenReady.asStateFlow()
+
+    private val listener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            this@IslandPlayer.playWhenReady.value = playWhenReady
+        }
+    }
 
     /** Starts the connection if this is the first holder. Pair every call with [release]. */
     fun acquire(context: Context) {
@@ -62,9 +96,11 @@ internal object IslandPlayer : IslandControls {
         val app = appContext ?: return
         val pending = future ?: return
         if (holders == 0 || !pending.isDone || controller?.isConnected == true) return
+        controller?.removeListener(listener)
         MediaController.releaseFuture(pending)
         future = null
         controller = null
+        playWhenReady.value = null
         connect(app)
     }
 
@@ -79,6 +115,10 @@ internal object IslandPlayer : IslandControls {
                 controller = runCatching { pending.get() }
                     .onFailure { Log.w(TAG, "Could not connect to playback", it) }
                     .getOrNull()
+                    ?.also { connected ->
+                        connected.addListener(listener)
+                        playWhenReady.value = connected.playWhenReady
+                    }
             },
             ContextCompat.getMainExecutor(app),
         )
@@ -89,9 +129,11 @@ internal object IslandPlayer : IslandControls {
         if (holders == 0) return
         holders--
         if (holders > 0) return
+        controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
         future = null
         controller = null
+        playWhenReady.value = null
     }
 
     /** The connected controller, when there is one. */
@@ -110,6 +152,19 @@ internal object IslandPlayer : IslandControls {
 
     override fun toggle() = send(MediaWidgetActions.ACTION_TOGGLE)
 
+    override fun play() {
+        val connected = current() ?: return toggle()
+        if (connected.mediaItemCount == 0) return
+        if (connected.playbackState == Player.STATE_ENDED) connected.seekTo(0L)
+        if (connected.playbackState == Player.STATE_IDLE) connected.prepare()
+        connected.play()
+    }
+
+    override fun pause() {
+        val connected = current() ?: return toggle()
+        connected.pause()
+    }
+
     override fun next() = send(MediaWidgetActions.ACTION_NEXT)
 
     override fun previous() = send(MediaWidgetActions.ACTION_PREVIOUS)
@@ -121,4 +176,11 @@ internal object IslandPlayer : IslandControls {
     override fun position(): Long? = current()?.currentPosition
 
     override fun duration(): Long? = current()?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+
+    override fun shuffleOn(): Boolean? = current()?.shuffleModeEnabled
+
+    override fun toggleShuffle() {
+        val connected = current() ?: return
+        connected.shuffleModeEnabled = !connected.shuffleModeEnabled
+    }
 }

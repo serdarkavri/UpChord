@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.data.jiosaavn
 
 import android.util.Base64
 import com.serdarkavri.upchord.data.TrackLog
+import com.serdarkavri.upchord.data.TtlCache
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -182,7 +183,22 @@ object JioSaavnService {
         return selectBestSaavnStream(decryptedUrl, supports320)
     }
 
-    suspend fun searchSongs(query: String): List<RawSongItem> = runCatching {
+    /**
+     * Searches and stream lookups kept for a while. The resolver warms the
+     * same song again within the minute (a queue rebuilt, a track re-picked),
+     * and each was a search and a details call of its own; asks that overlap
+     * share one call. Nothing empty or failed is kept.
+     */
+    private val searches = TtlCache<List<RawSongItem>>(ttlMs = 15 * 60 * 1000L)
+    private val streams = TtlCache<SaavnStream?>(ttlMs = 10 * 60 * 1000L)
+
+    suspend fun searchSongs(query: String): List<RawSongItem> =
+        searches.get(query.trim().lowercase(), keep = { it.isNotEmpty() }) { fetchSongs(query) }
+
+    suspend fun getStreamUrl(saavnSongId: String): SaavnStream? =
+        streams.get(saavnSongId, keep = { it != null }) { fetchStreamUrl(saavnSongId) }
+
+    private suspend fun fetchSongs(query: String): List<RawSongItem> = runCatching {
         val response = client.get("") {
             parameter("__call", "search.getResults")
             parameter("_format", "json")
@@ -206,7 +222,7 @@ object JioSaavnService {
         emptyList()
     }
 
-    suspend fun getStreamUrl(saavnSongId: String): SaavnStream? {
+    private suspend fun fetchStreamUrl(saavnSongId: String): SaavnStream? {
         val result = runCatching {
             val response = client.get("") {
                 parameter("__call", "song.getDetails")

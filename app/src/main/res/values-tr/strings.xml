@@ -997,6 +997,8 @@
     <string name="hide_recents">Hide Recents</string>
     <string name="hide_home_videos">Hide videos from Home</string>
     <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
+    <string name="video_via_visionos">Videoları visionOS ile yükle</string>
+    <string name="video_via_visionos_subtitle">Videolar, müziğin zaten çaldığı visionOS istemcisinden PO-token olmadan gelir. Kapatınca önce diğer istemciler denenir</string>
     <string name="hide_top_picks">Hide Top Picks for You</string>
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
@@ -1578,7 +1580,7 @@
     <string name="island_preview_closed">Kapalı göster</string>
     <string name="island_demo_title">Şarkı adı</string>
     <string name="island_demo_artist">Sanatçı</string>
-    <string name="island_system_preview_note">Yaklaşık görünüm: sistem adasının nasıl görüneceğine telefonun karar verir. Galaxy telefonlarda durum çubuğunda ve Now Bar\'da görünür.</string>
+    <string name="island_system_preview_note">Yaklaşık görünüm: telefon, çalanı YouTube Music\'te olduğu gibi kendi medya oynatıcısıyla gösterir. Galaxy telefonlarda durum çubuğunda ve Now Bar\'da görünür.</string>
     <string name="island_previous">Önceki</string>
     <string name="island_play">Oynat</string>
     <string name="island_pause">Duraklat</string>
@@ -1590,7 +1592,7 @@
     <string name="island_type_upchord">UpChord adası</string>
     <string name="island_type_upchord_desc">UpChord çizer: kameranın çevresinde, kapsül olarak ya da köşe penceresi olarak. Tamamen özelleştirilebilir.</string>
     <string name="island_type_system">Sistem adası</string>
-    <string name="island_type_system_desc">Telefonunun kendi Canlı Güncelleme çipi, durum çubuğunda. Telefonun nasıl çiziyorsa öyle görünür.</string>
+    <string name="island_type_system_desc">Telefonunun kendi medya oynatıcısı; durum çubuğunda ve Now Bar\'da, YouTube Music\'te olduğu gibi. Telefonun nasıl çiziyorsa öyle görünür.</string>
     <string name="island_type_system_unsupported">Android 16 veya üstü gerekir.</string>
     <string name="island_step_layout_title">Nerede dursun?</string>
     <string name="island_step_layout_subtitle">Başka uygulamaları kullanırken adanın duracağı yer.</string>
@@ -1618,7 +1620,7 @@
     <string name="island_permission_overlay">Diğer uygulamaların üzerinde göster</string>
     <string name="island_permission_overlay_desc">UpChord\'un, sen başka uygulamaları kullanırken adasını çizmesine izin verir.</string>
     <string name="island_permission_notifications">Bildirimler</string>
-    <string name="island_permission_notifications_desc">Sistem adası bir bildirimdir, bu yüzden bildirimlerin açık olması gerekir.</string>
+    <string name="island_permission_notifications_desc">Telefonun adası oynatma bildiriminden oluşur, bu yüzden bildirimlerin açık olması gerekir.</string>
     <string name="island_permission_live">Canlı Güncellemeler</string>
     <string name="island_permission_live_desc">Sistemin çalan şarkıyı durum çubuğunda çip olarak göstermesine izin verir.</string>
     <string name="island_permission_grant">İzin ver</string>

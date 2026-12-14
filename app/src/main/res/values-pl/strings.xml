@@ -1069,6 +1069,8 @@
     <string name="hide_recents">Hide Recents</string>
     <string name="hide_home_videos">Hide videos from Home</string>
     <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
+    <string name="video_via_visionos">Wczytuj filmy przez visionOS</string>
+    <string name="video_via_visionos_subtitle">Filmy pochodzą z klienta visionOS, przez który gra już muzyka, bez tokenu PO. Wyłącz, aby najpierw próbować innych klientów</string>
     <string name="hide_top_picks">Hide Top Picks for You</string>
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>

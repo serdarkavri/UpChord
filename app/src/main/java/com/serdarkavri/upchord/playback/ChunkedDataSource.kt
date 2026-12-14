@@ -83,7 +83,9 @@ class ChunkedDataSource(
             try {
                 return upstream.open(dataSpec)
             } catch (e: Exception) {
-                if (e !is InterruptedIOException) {
+                if (isCancellation(e)) {
+                    TrackLog.d(TAG, "open cancelled: ${e.message}")
+                } else {
                     // `host` is null exactly when the URL was too broken to
                     // parse, which is the case most in need of naming — so fall
                     // back to the string itself rather than logging "null".
@@ -120,7 +122,9 @@ class ChunkedDataSource(
             // a range is refused, and it isn't recoverable from anywhere else by
             // the time this surfaces as a playback error. A cancelled read-ahead
             // arrives here too and means nothing — see [AudioCache.prefetchQueue].
-            if (e !is InterruptedIOException) {
+            if (isCancellation(e)) {
+                TrackLog.d(TAG, "range $position-${position + length - 1} cancelled")
+            } else {
                 TrackLog.w(
                     TAG,
                     "range $position-${position + length - 1} refused for " +
@@ -209,3 +213,17 @@ class ChunkedDataSource(
             ChunkedDataSource(upstream.createDataSource(), chunkBytes)
     }
 }
+
+/**
+ * A read stopped from this side (a skip, a stop, a read-ahead let go) rather
+ * than refused by the server. Media3 wraps the interrupt in its own
+ * HttpDataSourceException, which is how one used to slip through as a
+ * "refused" warning and get reported against the client that minted the URL.
+ */
+internal fun isCancellation(error: Throwable): Boolean =
+    generateSequence(error) { it.cause?.takeIf { cause -> cause !== it } }
+        .take(8)
+        .any {
+            (it is InterruptedIOException && it !is java.net.SocketTimeoutException) ||
+                it is kotlinx.coroutines.CancellationException
+        }

@@ -181,11 +181,18 @@ internal fun PlaybackOriginCaption(
     /** Inside the touch target, so it widens what a finger can hit. */
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** The player's heading rather than a caption: larger and bold, as Expressive+ shows it. */
+    emphasized: Boolean = false,
 ) {
     val chrome = LocalPlayerChrome.current
+    val base = if (emphasized) {
+        MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+    } else {
+        MaterialTheme.typography.labelSmall
+    }
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall.copy(
+        style = base.copy(
             shadow = Shadow(
                 color = Color.Black.copy(alpha = 0.55f),
                 offset = Offset(0f, 1f),
