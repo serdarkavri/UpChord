@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.serdarkavri.upchord.BuildConfig
+import com.serdarkavri.upchord.PhoneSkin
 import com.serdarkavri.upchord.data.MonotonicClock
 import com.serdarkavri.upchord.data.TrackLog
 import android.webkit.CookieManager
@@ -43,6 +44,7 @@ object AndroidStreamHooks {
             listOf(
                 "build: ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})",
                 "device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+                "system: ${PhoneSkin.describe()} (API ${Build.VERSION.SDK_INT})",
             )
         }
         StreamResolver.maxKbps = { AppSettings.effectiveAudioQuality.maxKbps }

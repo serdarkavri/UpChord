@@ -289,6 +289,8 @@
     <string name="connect_account_first">先にアカウントを連携してください</string>
     <string name="connected_presence_off">接続済み、プレゼンスはオフ</string>
     <string name="copy_log">ログをコピー</string>
+    <string name="copy_all_logs">すべてのログをコピー</string>
+    <string name="copy_all_logs_subtitle">アプリが最近記録した内容すべてを、端末とシステムの情報付きで。不具合の報告用</string>
     <string name="couldnt_find">%1$sが見つかりませんでした</string>
     <string name="couldnt_open_link">リンクを開けませんでした</string>
     <string name="create_playlist">プレイリストを作成</string>

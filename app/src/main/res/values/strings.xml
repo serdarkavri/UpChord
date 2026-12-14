@@ -519,6 +519,8 @@
     <string name="connect_account_first">Connect an account first</string>
     <string name="connected_presence_off">Connected, presence off</string>
     <string name="copy_log">Copy log</string>
+    <string name="copy_all_logs">Copy all logs</string>
+    <string name="copy_all_logs_subtitle">Everything the app logged recently, with the device and system, for reporting a fault</string>
     <string name="couldnt_find">Couldn\'t find %1$s</string>
     <string name="couldnt_open_link">Couldn\'t open that link</string>
     <string name="create_playlist">Create playlist</string>

@@ -461,6 +461,8 @@
     <string name="connect_account_first">먼저 계정을 연결하세요</string>
     <string name="connected_presence_off">연결됨, 활동 공유 꺼짐</string>
     <string name="copy_log">로그 복사</string>
+    <string name="copy_all_logs">모든 로그 복사</string>
+    <string name="copy_all_logs_subtitle">앱이 최근 기록한 모든 내용을 기기 및 시스템 정보와 함께 복사합니다. 오류 신고용</string>
     <string name="couldnt_find">%1$s 찾을 수 없음</string>
     <string name="couldnt_open_link">링크를 열 수 없음</string>
     <string name="create_playlist">재생목록 생성</string>

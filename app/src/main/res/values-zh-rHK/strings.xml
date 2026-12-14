@@ -289,6 +289,8 @@
     <string name="connect_account_first">請先連線賬號</string>
     <string name="connected_presence_off">已連線，狀態顯示已關閉</string>
     <string name="copy_log">複製日誌</string>
+    <string name="copy_all_logs">複製全部記錄</string>
+    <string name="copy_all_logs_subtitle">應用程式最近記錄的全部內容，附裝置與系統資訊，用於回報問題</string>
     <string name="couldnt_find">找不到%1$s</string>
     <string name="couldnt_open_link">無法開啟該連結</string>
     <string name="create_playlist">建立播放列表</string>

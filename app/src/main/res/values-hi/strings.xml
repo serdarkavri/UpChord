@@ -294,6 +294,8 @@
     <string name="connect_account_first">पहले कोई खाता कनेक्ट करें</string>
     <string name="connected_presence_off">कनेक्टेड, प्रेज़ेंस बंद</string>
     <string name="copy_log">लॉग कॉपी करें</string>
+    <string name="copy_all_logs">सभी लॉग कॉपी करें</string>
+    <string name="copy_all_logs_subtitle">ऐप ने हाल में जो भी लॉग किया, डिवाइस और सिस्टम के साथ, गड़बड़ी बताने के लिए</string>
     <string name="couldnt_find">%1$s नहीं मिला</string>
     <string name="couldnt_open_link">वह लिंक नहीं खोला जा सका</string>
     <string name="create_playlist">प्लेलिस्ट बनाएं</string>

@@ -255,3 +255,10 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   kapağı gibi görünür; kapağın köşesindeki "Videoya dön" (kamera simgesi)
   videoya geri döndürür. Sadece o video için, uygulama açık kaldığı sürece
   geçerli. Müzik sekmesindeki şarkılarda düğme yok.
+- PR #39: Ayarlar > Diğer > "Günlük kayıtlarını kopyala": uygulamanın
+  tuttuğu tüm kayıtlar, sürüm, cihaz ve sistem (OriginOS / One UI / HyperOS
+  sürümü) başlığıyla panoya kopyalanır.
+- PR #39: OriginOS (vivo/iQOO, Android 16+) için sistem adası modunda Android
+  16 Canlı Güncelleme bildirimi geri geldi. Kurulumdaki "Canlı Güncellemeler"
+  izin satırı sadece bu telefonlarda görünür. Samsung ve diğer telefonlar
+  medya oturumuyla devam eder.

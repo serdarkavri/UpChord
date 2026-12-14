@@ -249,6 +249,30 @@ object TrackLog {
     }
 
     /**
+     * Every line held, whatever track it is about, under the build and device
+     * header. What Settings > Other copies: for a fault that belongs to no one
+     * track — the island, a notification, a phone's own skin — where the
+     * question is what the app did, not what one song did. A line filed
+     * against a track carries its id, so one track's story can still be
+     * picked out of it.
+     */
+    suspend fun everything(): String = withContext(Dispatchers.Default) {
+        val held = synchronized(lines) { lines.toList() }
+        buildString {
+            appendLine("UpChord log — everything held")
+            appendLine(
+                "window: ${held.firstOrNull()?.let { CLOCK.format(Date(it.at)) } ?: "empty"} → " +
+                    "${CLOCK.format(Date())} (${held.size} lines)",
+            )
+            headerLines().forEach(::appendLine)
+            held.forEach { line ->
+                val about = line.track?.let { " [$it]" }.orEmpty()
+                appendLine("${CLOCK.format(Date(line.at))} ${line.level}$about ${line.text}")
+            }
+        }
+    }
+
+    /**
      * The newest [count] lines held, oldest first, formatted as an export
      * shows them, whatever track they are about. For a crash report, where the
      * question is what the app was doing last rather than what one track did.
