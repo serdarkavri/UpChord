@@ -175,7 +175,6 @@ import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.ui.island.DynamicIsland
-import com.serdarkavri.upchord.ui.island.IslandLiveUpdate
 import com.serdarkavri.upchord.ui.island.IslandSetupActivity
 import com.serdarkavri.upchord.download.DownloadFormat
 import com.serdarkavri.upchord.data.settings.OutputPcmMode
@@ -330,6 +329,7 @@ fun SettingsScreen(
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
+    val videoViaVisionOs by AppSettings.videoViaVisionOs.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
     val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
@@ -1152,6 +1152,21 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideHomeVideos(!hideHomeVideos) },
                 )
             }
+            val videoViaVisionOsTitle = stringResource(R.string.video_via_visionos)
+            row(videoViaVisionOsTitle, "video", "music video", "visionos", "potoken", "picture") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = videoViaVisionOsTitle,
+                    subtitle = stringResource(R.string.video_via_visionos_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = videoViaVisionOs,
+                            onCheckedChange = AppSettings::setVideoViaVisionOs,
+                        )
+                    },
+                    onClick = { AppSettings.setVideoViaVisionOs(!videoViaVisionOs) },
+                )
+            }
             val hideTopPicksTitle = stringResource(R.string.hide_top_picks)
             row(hideTopPicksTitle, "top picks", "recommendations", "feed", "home") {
                 SettingsRow(
@@ -1289,20 +1304,6 @@ fun SettingsScreen(
                                 },
                             )
                         }
-                    }
-                } else if (!IslandLiveUpdate.allowed(context)) {
-                    val liveTitle = stringResource(R.string.island_permission_live)
-                    row(liveTitle, "dynamic island", "island", "live update", "permission", "notification") {
-                        SettingsRow(
-                            icon = Icons.Rounded.PictureInPictureAlt,
-                            title = liveTitle,
-                            subtitle = stringResource(R.string.island_permission_live_desc),
-                            onClick = {
-                                context.startActivity(
-                                    IslandLiveUpdate.promotionSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            },
-                        )
                     }
                 }
                 val restoreTitle = stringResource(R.string.island_restore_defaults)

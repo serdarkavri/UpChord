@@ -301,6 +301,8 @@
     <string name="hide_recents">Hide Recents</string>
     <string name="hide_home_videos">Hide videos from Home</string>
     <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
+    <string name="video_via_visionos">Load videos via visionOS</string>
+    <string name="video_via_visionos_subtitle">Videos come from the visionOS client the music already plays through, without a PO token. Turn off to try the other clients first</string>
     <string name="hide_top_picks">Hide Top Picks for You</string>
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="square_video_thumbnails">Square video thumbnails</string>
@@ -1503,7 +1505,7 @@
     <string name="island_preview_closed">Show closed</string>
     <string name="island_demo_title">Song title</string>
     <string name="island_demo_artist">Artist</string>
-    <string name="island_system_preview_note">A rough idea: your phone decides how the system island looks. On Galaxy phones it shows in the status bar and the Now Bar.</string>
+    <string name="island_system_preview_note">A rough idea: your phone shows what\'s playing with its own media player, as it does for YouTube Music. On Galaxy phones it is in the status bar and the Now Bar.</string>
     <string name="island_previous">Previous</string>
     <string name="island_play">Play</string>
     <string name="island_pause">Pause</string>
@@ -1515,7 +1517,7 @@
     <string name="island_type_upchord">UpChord island</string>
     <string name="island_type_upchord_desc">Drawn by UpChord: around the camera, as a capsule or as a corner window. Fully customizable.</string>
     <string name="island_type_system">System island</string>
-    <string name="island_type_system_desc">Your phone\'s own Live Update chip in the status bar. It looks the way your phone draws it.</string>
+    <string name="island_type_system_desc">Your phone\'s own media player, in the status bar and the Now Bar, as YouTube Music shows. It looks the way your phone draws it.</string>
     <string name="island_type_system_unsupported">Needs Android 16 or later.</string>
     <string name="island_step_layout_title">Where does it go?</string>
     <string name="island_step_layout_subtitle">Where the island sits while you use other apps.</string>
@@ -1543,7 +1545,7 @@
     <string name="island_permission_overlay">Display over other apps</string>
     <string name="island_permission_overlay_desc">Lets UpChord draw its island while you use other apps.</string>
     <string name="island_permission_notifications">Notifications</string>
-    <string name="island_permission_notifications_desc">The system island is a notification, so notifications have to be on.</string>
+    <string name="island_permission_notifications_desc">Your phone\'s island is built from the playback notification, so notifications have to be on.</string>
     <string name="island_permission_live">Live Updates</string>
     <string name="island_permission_live_desc">Lets the system show what\'s playing as a chip in the status bar.</string>
     <string name="island_permission_grant">Allow</string>

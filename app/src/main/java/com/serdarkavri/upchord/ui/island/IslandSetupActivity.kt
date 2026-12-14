@@ -634,14 +634,6 @@ private fun PermissionsStep(draft: IslandConfig, resumes: Int) {
                     )
                 }
             }
-            val liveOn = remember(resumes, asked) { IslandLiveUpdate.allowed(context) }
-            PermissionRow(
-                title = stringResource(R.string.island_permission_live),
-                body = stringResource(R.string.island_permission_live_desc),
-                granted = liveOn,
-            ) {
-                context.startActivity(IslandLiveUpdate.promotionSettingsIntent(context))
-            }
         } else {
             val overlayOn = remember(resumes) { Settings.canDrawOverlays(context) }
             PermissionRow(

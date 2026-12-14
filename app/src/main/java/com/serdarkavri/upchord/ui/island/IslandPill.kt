@@ -372,6 +372,9 @@ internal fun IslandPill(
     val t = config.textScale / 100f
     fun sp(dp: Float): TextUnit = with(density) { dp.dp.toSp() }
 
+    // Drawn from the player itself; the snapshot only when the player is not reachable.
+    val livePlaying by controls.playing.collectAsState()
+    val playing = livePlaying ?: track.isPlaying
     var shuffle by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(expanded) {
         while (expanded) {
@@ -408,7 +411,7 @@ internal fun IslandPill(
                     url = track.artworkUrl,
                     shapeKind = config.artShape,
                     spinning = config.style == IslandConfig.STYLE_EXPRESSIVE_PLUS &&
-                        track.isPlaying &&
+                        playing &&
                         config.artShape >= IslandConfig.SHAPE_COOKIE,
                 )
             }
@@ -417,7 +420,7 @@ internal fun IslandPill(
                     if (metrics.bars == null) 0f else 1f - fade(f, 0f, 0.4f)
                 },
             ) {
-                EqualizerBars(track.isPlaying, colors.bars)
+                EqualizerBars(playing, colors.bars)
             }
             Box(
                 Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.45f) },
@@ -466,13 +469,14 @@ internal fun IslandPill(
                 },
             ) {
                 PlayButton(
-                    playing = track.isPlaying,
+                    playing = playing,
                     open = open,
                     colors = colors,
                     enabled = expanded || metrics.playWhenClosed,
                 ) {
                     onInteract()
-                    controls.toggle()
+                    // What the button shows is what it does.
+                    if (playing) controls.pause() else controls.play()
                 }
             }
             Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.55f) }) {

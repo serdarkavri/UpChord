@@ -40,6 +40,7 @@ import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.ChunkedDataSource
 import com.serdarkavri.upchord.playback.MusicOnlyPlayback
+import com.serdarkavri.upchord.playback.RefusalFailsFast
 import com.serdarkavri.upchord.playback.toSong
 import com.serdarkavri.upchord.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
@@ -424,7 +425,14 @@ object MusicVideoEngine {
         val skip = refused[videoId].orEmpty().toSet()
         if (videoId !in ageGated) {
             val plain = try {
-                withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
+                withContext(Dispatchers.IO) {
+                    InnerTubeXResolver.extractVideo(
+                        videoId,
+                        cap,
+                        skip,
+                        visionOsFirst = AppSettings.videoViaVisionOs.value,
+                    )
+                }
             } catch (e: StreamResolveException) {
                 if (e.reason !in ESCALATED_REASONS) throw e
                 null
@@ -476,6 +484,7 @@ object MusicVideoEngine {
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
             val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
+                .setLoadErrorHandlingPolicy(RefusalFailsFast)
                 .createMediaSource(MediaItem.fromUri(stream.url))
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)

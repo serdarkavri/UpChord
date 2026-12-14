@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -259,6 +260,17 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
+    ): Extracted? = withContext(TrackLog.about(videoId)) {
+        extractAudio(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
+    }
+
+    private suspend fun extractAudio(
+        videoId: String,
+        maxKbps: Int,
+        skipClients: Set<String>,
+        requireM4a: Boolean,
+        uploaded: Boolean,
+        premium: Boolean,
     ): Extracted? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
@@ -458,6 +470,17 @@ object InnerTubeXResolver {
         maxHeight: Int,
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
+        visionOsFirst: Boolean = true,
+    ): VideoStream? = withContext(TrackLog.about(videoId)) {
+        resolveVideo(videoId, maxHeight, skipClients, ageRestricted, visionOsFirst)
+    }
+
+    private suspend fun resolveVideo(
+        videoId: String,
+        maxHeight: Int,
+        skipClients: Set<String>,
+        ageRestricted: Boolean,
+        visionOsFirst: Boolean,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
@@ -469,8 +492,14 @@ object InnerTubeXResolver {
             playbackClientOverrideId = overrideId,
             maxVideoHeight = maxHeight,
         ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
+        // visionOS first, when the listener leaves it on: it is the client the
+        // audio already plays through without a token, and asking the others
+        // first cost a walk of the token-bound ones (and their watch-page and
+        // embedded retries) before every picture. Not for an age-gated video,
+        // which it cannot serve.
+        val first = if (visionOsFirst && !ageRestricted) videoFallback(videoId, excludedClients, ::hints) else null
         var failure: StreamResolveException? = null
-        val automatic = try {
+        val automatic = first ?: try {
             extractor.extract(
                 videoId = videoId,
                 hints = hints(null),
@@ -484,7 +513,7 @@ object InnerTubeXResolver {
             null
         }
         val stream = automatic?.takeIf { it.videoUrl != null }
-            ?: videoFallback(videoId, excludedClients, ::hints)
+            ?: (if (visionOsFirst && !ageRestricted) null else videoFallback(videoId, excludedClients, ::hints))
             ?: failure?.let { throw it }
             ?: return null
         // A live broadcast's video-only URL is a window that ends in seconds,

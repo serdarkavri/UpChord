@@ -235,15 +235,20 @@ object DynamicIsland {
             IslandPlayer.refresh()
         }
         if (input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported) {
+            // As YouTube Music does it: nothing of our own on top. The phone
+            // builds its island (the status bar chip, the Now Bar) from the
+            // playback service's media session and notification, with its own
+            // media player, and a second notification only put a different-
+            // looking card beside it.
             removeOverlay()
-            IslandLiveUpdate.show(application, input.track)
+            IslandLiveUpdate.hide(application)
         } else {
             IslandLiveUpdate.hide(application)
             ensureOverlay(application)
         }
     }
 
-    private fun isShowing(): Boolean = host?.isShowing() == true || IslandLiveUpdate.isPosted
+    private fun isShowing(): Boolean = host?.isShowing() == true
 
     private fun isLandscape(application: Application): Boolean =
         application.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
