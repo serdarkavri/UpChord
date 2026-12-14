@@ -55,6 +55,34 @@ class ReplayGainTagsTest {
     }
 
     @Test
+    fun `opus tags read both track and album gain`() {
+        val file = ogg(
+            opus = true,
+            "REPLAYGAIN_TRACK_GAIN=-4.00 dB",
+            "REPLAYGAIN_ALBUM_GAIN=-2.00 dB",
+        )
+
+        val gain = ReplayGainTags.parse(file)
+
+        assertEquals(-4f, gain?.trackGainDb!!, 0.001f)
+        assertEquals(-2f, gain.albumGainDb!!, 0.001f)
+    }
+
+    @Test
+    fun `vorbis tags are read from the second packet`() {
+        val file = ogg(
+            opus = false,
+            "REPLAYGAIN_TRACK_GAIN=-5.50 dB",
+            "REPLAYGAIN_ALBUM_GAIN=-1.25 dB",
+        )
+
+        val gain = ReplayGainTags.parse(file)
+
+        assertEquals(-5.5f, gain?.trackGainDb!!, 0.001f)
+        assertEquals(-1.25f, gain.albumGainDb!!, 0.001f)
+    }
+
+    @Test
     fun `a file without replaygain has no figure`() {
         assertNull(ReplayGainTags.parse(flac("ARTIST=Someone")))
         assertNull(ReplayGainTags.parse(ByteArray(0)))
@@ -77,6 +105,56 @@ class ReplayGainTagsTest {
     }
 
     // ---- Fixtures -----------------------------------------------------------
+
+    private fun ogg(opus: Boolean, vararg comments: String): ByteArray {
+        val head = if (opus) {
+            "OpusHead".toByteArray()
+        } else {
+            byteArrayOf(1) + "vorbis".toByteArray()
+        }
+        val prefix = if (opus) {
+            "OpusTags".toByteArray()
+        } else {
+            byteArrayOf(3) + "vorbis".toByteArray()
+        }
+        val tags = prefix + vorbisPayload(*comments)
+        return oggPage(head, sequence = 0) + oggPage(tags, sequence = 1)
+    }
+
+    private fun vorbisPayload(vararg comments: String): ByteArray {
+        val vendor = "test".toByteArray()
+        val body = ByteArrayOutputStream()
+        body.write(le32(vendor.size))
+        body.write(vendor)
+        body.write(le32(comments.size))
+        for (comment in comments) {
+            val bytes = comment.toByteArray()
+            body.write(le32(bytes.size))
+            body.write(bytes)
+        }
+        return body.toByteArray()
+    }
+
+    private fun oggPage(packet: ByteArray, sequence: Int): ByteArray {
+        val segments = packet.size / 255 + 1
+        val out = ByteArrayOutputStream()
+        out.write("OggS".toByteArray())
+        out.write(0)
+        out.write(0)
+        out.write(ByteArray(8))
+        out.write(le32(1))
+        out.write(le32(sequence))
+        out.write(ByteArray(4))
+        out.write(segments)
+        var remaining = packet.size
+        while (remaining >= 255) {
+            out.write(255)
+            remaining -= 255
+        }
+        out.write(remaining)
+        out.write(packet)
+        return out.toByteArray()
+    }
 
     private fun flac(vararg comments: String): ByteArray {
         val vendor = "test".toByteArray()

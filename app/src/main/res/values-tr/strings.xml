@@ -835,6 +835,8 @@
     <string name="loudness_normalization">Ses yüksekliği normalleştirme</string>
     <string name="loudness_normalization_subtitle">Her parçayı aynı ses yüksekliğine getirir</string>
     <string name="loudness_off_on_speaker">Telefon hoparlöründe kapat</string>
+    <string name="loudness_album_gain">Albüm kazancını kullan</string>
+    <string name="loudness_album_gain_subtitle">Dosyada albüm ReplayGain varsa albümün parçalarını tek seviyede tut</string>
     <string name="loudness_target">Hedef ses yüksekliği</string>
     <string name="loudness_target_subtitle">Daha düşük kulaklığa, daha yüksek araba veya telefon hoparlörüne uygundur</string>
     <string name="loudness_target_value">%1$s LUFS</string>

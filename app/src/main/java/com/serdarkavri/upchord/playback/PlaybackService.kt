@@ -8093,6 +8093,11 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            AppSettings.replayGainAlbum.collect {
+                setupLoudness(player?.currentMediaItem?.mediaId)
+            }
+        }
+        scope.launch {
             // Same route the player's output caption reads, so "on speaker"
             // means the same thing here as there.
             combine(
@@ -8215,7 +8220,8 @@ class PlaybackService : MediaLibraryService() {
         StreamResolver.loudnessDbFor(id)?.let { loudnessDb ->
             return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
         }
-        return replayGain.cachedMb(id)?.coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
+        return replayGain.cachedMb(id, AppSettings.replayGainAlbum.value)
+            ?.coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
     }
 
     /**
