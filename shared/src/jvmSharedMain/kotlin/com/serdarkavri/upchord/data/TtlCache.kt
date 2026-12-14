@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 class TtlCache<V>(
     private val ttlMs: Long,
     private val maxEntries: Int = 64,
-    private val now: () -> Long = MonotonicClock::nowMs,
+    private val now: () -> Long = { MonotonicClock.nowMs() },
 ) {
     private class Entry<V>(val value: V, val at: Long)
 
