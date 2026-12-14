@@ -1622,6 +1622,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">灵动岛主题</string>
+    <string name="island_theme_general">通用</string>
+    <string name="island_theme_plain">简约</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">灵动岛窗口</string>
+    <string name="island_window_rounded">轻微圆角</string>
+    <string name="island_window_squircle">超椭圆</string>
+    <string name="island_window_oval">椭圆</string>
+    <string name="island_window_capsule">胶囊</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

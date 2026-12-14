@@ -1661,6 +1661,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">ערכת נושא לאי</string>
+    <string name="island_theme_general">כללי</string>
+    <string name="island_theme_plain">פשוט</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">חלון האי</string>
+    <string name="island_window_rounded">מעוגל קלות</string>
+    <string name="island_window_squircle">Squircle</string>
+    <string name="island_window_oval">אליפסה</string>
+    <string name="island_window_capsule">קפסולה</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

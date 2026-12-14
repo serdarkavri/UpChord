@@ -408,7 +408,7 @@ object AppSettings {
     /** Horizontal nudge of the Dynamic Island from its natural spot, in dp (negative is left). */
     val dynamicIslandOffsetX = MutableStateFlow(0)
 
-    /** The Dynamic Island's look: 0 liquid glass, 1 Material 3 Expressive, 2 Expressive+, 3 black. */
+    /** The Dynamic Island's theme: 0 Liquid, 1 Expressive, 3 General, 4 Plain (2, the old Expressive+, reads as 1). */
     val dynamicIslandStyle = MutableStateFlow(3)
 
     /** How round the resting capsule is, in percent: 100 is a full capsule, 0 a rounded rectangle. */
@@ -416,6 +416,9 @@ object AppSettings {
 
     /** Corner radius of the opened Dynamic Island, in dp. */
     val dynamicIslandRadius = MutableStateFlow(28)
+
+    /** The opened Dynamic Island's outline — see the WINDOW_ shapes in [IslandConfig]. */
+    val dynamicIslandWindow = MutableStateFlow(IslandConfig.WINDOW_OVAL)
 
     /** Whether the Dynamic Island opens by itself for a moment when the song changes. */
     val dynamicIslandAutoExpand = MutableStateFlow(false)
@@ -1234,7 +1237,9 @@ object AppSettings {
         dynamicIslandSetupDone.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_SETUP_DONE, false)
         dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 0).coerceIn(-60, 160)
         dynamicIslandOffsetX.value = prefs.getInt(KEY_DYNAMIC_ISLAND_NUDGE_X, 0).coerceIn(-120, 120)
-        dynamicIslandStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 3).coerceIn(0, 3)
+        dynamicIslandStyle.value = IslandConfig.normalizeStyle(prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 3))
+        dynamicIslandWindow.value = prefs.getInt(KEY_DYNAMIC_ISLAND_WINDOW, IslandConfig.WINDOW_OVAL)
+            .coerceIn(IslandConfig.WINDOW_ROUNDED, IslandConfig.WINDOW_CAPSULE)
         dynamicIslandCapsule.value = prefs.getInt(KEY_DYNAMIC_ISLAND_CAPSULE, 100).coerceIn(0, 100)
         dynamicIslandRadius.value = prefs.getInt(KEY_DYNAMIC_ISLAND_RADIUS, 28).coerceIn(8, 44)
         dynamicIslandAutoExpand.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_AUTO_EXPAND, false)
@@ -2352,6 +2357,7 @@ object AppSettings {
         capsule = dynamicIslandCapsule.value,
         radius = dynamicIslandRadius.value,
         autoExpand = dynamicIslandAutoExpand.value,
+        window = dynamicIslandWindow.value,
     )
 
     /** Writes every island setting at once, as the setup screen saves them. */
@@ -2372,6 +2378,13 @@ object AppSettings {
         setDynamicIslandCapsule(config.capsule)
         setDynamicIslandRadius(config.radius)
         setDynamicIslandAutoExpand(config.autoExpand)
+        setDynamicIslandWindow(config.window)
+    }
+
+    fun setDynamicIslandWindow(value: Int) {
+        val window = value.coerceIn(IslandConfig.WINDOW_ROUNDED, IslandConfig.WINDOW_CAPSULE)
+        dynamicIslandWindow.value = window
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_WINDOW, window).apply()
     }
 
     /** The island settings the listener saved as their own defaults, or the app's when there are none. */
@@ -2418,7 +2431,7 @@ object AppSettings {
     }
 
     fun setDynamicIslandStyle(value: Int) {
-        val style = value.coerceIn(0, 3)
+        val style = IslandConfig.normalizeStyle(value)
         dynamicIslandStyle.value = style
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_STYLE, style).apply()
     }
@@ -2921,6 +2934,7 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_CAPSULE = "dynamic_island_capsule"
     private const val KEY_DYNAMIC_ISLAND_RADIUS = "dynamic_island_radius"
     private const val KEY_DYNAMIC_ISLAND_AUTO_EXPAND = "dynamic_island_auto_expand"
+    private const val KEY_DYNAMIC_ISLAND_WINDOW = "dynamic_island_window"
     private const val KEY_DYNAMIC_ISLAND_SCALE = "dynamic_island_scale"
     private const val KEY_DYNAMIC_ISLAND_TEXT = "dynamic_island_text"
     private const val KEY_DYNAMIC_ISLAND_ICON = "dynamic_island_icon"
