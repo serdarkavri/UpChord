@@ -1550,4 +1550,13 @@
     <string name="saved_empty">Nothing saved yet. Use Save in a song or video\'s menu and it will show up here.</string>
     <string name="save_item">Save</string>
     <string name="remove_from_saved">Remove from Saved</string>
+    <string name="dynamic_island">Dynamic Island</string>
+    <string name="dynamic_island_subtitle">A floating now-playing pill over other apps while music plays in the background</string>
+    <string name="dynamic_island_align">Island position</string>
+    <string name="dynamic_island_align_start">Left</string>
+    <string name="dynamic_island_align_center">Center</string>
+    <string name="dynamic_island_align_end">Right</string>
+    <string name="dynamic_island_offset">Island height</string>
+    <string name="dynamic_island_permission">Allow display over other apps</string>
+    <string name="dynamic_island_permission_subtitle">Android needs this permission before the island can appear. Tap to open the setting.</string>
 </resources>

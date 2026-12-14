@@ -1536,4 +1536,13 @@
     <string name="saved_empty">Henüz kaydedilen yok. Bir müziğin veya videonun menüsünden Kaydet\'e dokun, burada listelensin.</string>
     <string name="save_item">Kaydet</string>
     <string name="remove_from_saved">Kaydedilenlerden kaldır</string>
+    <string name="dynamic_island">Dinamik Ada</string>
+    <string name="dynamic_island_subtitle">Müzik arka planda çalarken diğer uygulamaların üzerinde yüzen çalan şarkı kapsülü</string>
+    <string name="dynamic_island_align">Ada konumu</string>
+    <string name="dynamic_island_align_start">Sol</string>
+    <string name="dynamic_island_align_center">Orta</string>
+    <string name="dynamic_island_align_end">Sağ</string>
+    <string name="dynamic_island_offset">Ada yüksekliği</string>
+    <string name="dynamic_island_permission">Diğer uygulamaların üzerinde göstermeye izin ver</string>
+    <string name="dynamic_island_permission_subtitle">Adanın görünmesi için Android bu izni ister. Ayarı açmak için dokun.</string>
 </resources>

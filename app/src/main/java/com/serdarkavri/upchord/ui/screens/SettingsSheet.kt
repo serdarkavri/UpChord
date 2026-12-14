@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -1202,6 +1203,78 @@ fun SettingsScreen(
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
+            }
+            val islandTitle = stringResource(R.string.dynamic_island)
+            val islandOn by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
+            val islandAlign by AppSettings.dynamicIslandAlign.collectAsStateWithLifecycle()
+            val islandOffset by AppSettings.dynamicIslandOffset.collectAsStateWithLifecycle()
+            val setIsland: (Boolean) -> Unit = { on ->
+                AppSettings.setDynamicIsland(on)
+                if (on && !Settings.canDrawOverlays(context)) {
+                    // The island draws over other apps, which Android only
+                    // allows once it is switched on for the app.
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+            row(islandTitle, "dynamic island", "island", "overlay", "floating", "liquid glass", "background") {
+                SettingsRow(
+                    icon = Icons.Rounded.PictureInPictureAlt,
+                    title = islandTitle,
+                    subtitle = stringResource(R.string.dynamic_island_subtitle),
+                    trailing = { IosSwitch(checked = islandOn, onCheckedChange = setIsland) },
+                    onClick = { setIsland(!islandOn) },
+                )
+            }
+            if (islandOn) {
+                val alignTitle = stringResource(R.string.dynamic_island_align)
+                row(alignTitle, "dynamic island", "island", "left", "center", "right", "align") {
+                    SettingsRow(icon = Icons.Rounded.PictureInPictureAlt, title = alignTitle)
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.dynamic_island_align_start),
+                            stringResource(R.string.dynamic_island_align_center),
+                            stringResource(R.string.dynamic_island_align_end),
+                        ),
+                        selectedIndex = islandAlign,
+                        onSelect = AppSettings::setDynamicIslandAlign,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val offsetTitle = stringResource(R.string.dynamic_island_offset)
+                row(offsetTitle, "dynamic island", "island", "height", "position", "top") {
+                    SliderRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = offsetTitle,
+                        value = "$islandOffset dp",
+                        sliderValue = islandOffset.toFloat(),
+                        onSliderValue = { AppSettings.setDynamicIslandOffset(it.toInt()) },
+                        valueRange = 0f..160f,
+                        steps = 0,
+                    )
+                }
+                if (!Settings.canDrawOverlays(context)) {
+                    val permissionTitle = stringResource(R.string.dynamic_island_permission)
+                    row(permissionTitle, "dynamic island", "permission", "overlay") {
+                        SettingsRow(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            title = permissionTitle,
+                            subtitle = stringResource(R.string.dynamic_island_permission_subtitle),
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:${context.packageName}"),
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            },
+                        )
+                    }
+                }
             }
             val expressiveTitle = stringResource(R.string.material_expressive)
             row(expressiveTitle, "material", "expressive", "material you", "colour", "color", "theme") {

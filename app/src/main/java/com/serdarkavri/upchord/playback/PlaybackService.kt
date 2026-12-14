@@ -163,6 +163,7 @@ import com.serdarkavri.upchord.ui.player.discardBlockedAutoMixAmbient
 import com.serdarkavri.upchord.ui.player.prefetchAutoMixArtwork
 import com.serdarkavri.upchord.widget.MediaWidget
 import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
+import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.wear.WearBridge
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -6822,6 +6823,7 @@ class PlaybackService : MediaLibraryService() {
             // Clearing the queue is a real state: do not leave the launcher
             // and the watch showing the last track's controls forever.
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
+            DynamicIsland.publish(MediaWidgetSnapshot.EMPTY)
             return
         }
         // LikeState only knows ratings this process has seen: a fresh service
@@ -6850,6 +6852,7 @@ class PlaybackService : MediaLibraryService() {
         )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)
+        DynamicIsland.publish(snapshot)
         // The watch app follows the widget — same moments, same snapshot.
         WearBridge.publish(this, snapshot, reported, playing)
     }
