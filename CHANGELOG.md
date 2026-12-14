@@ -69,7 +69,7 @@ each published APK.
 - **WavPack and Monkey's Audio (APE) files play.** New Media3 extractors hand
   FFmpeg whole WavPack blocks and APE frames, and the FFmpeg decoder set gains
   both codecs. APE 3.98 and later is supported; seeking is offered from each
-  container's own frame table. Requires the rebuilt `libffmpegJNI.so`.
+  container's own frame table.
 - **DSD can reach a DAC as DoP.** With bit-perfect output on, "Native DSD (DoP)"
   packs the raw 1-bit stream into 24-bit DoP frames at one sixteenth the DSD
   rate instead of decimating it to PCM. If the output cannot carry it exactly,
