@@ -879,6 +879,13 @@ fun NowPlayingScreen(
     accountName: String?,
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
+    /**
+     * The device's own Favorites heart. Unlike the star it needs no account, so
+     * it is there for every track; it is left out while [onToggleFavorite] is null.
+     */
+    favorite: Boolean = false,
+    favoriteLabel: String = "",
+    onToggleFavorite: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -2485,6 +2492,9 @@ fun NowPlayingScreen(
                                     likeStatus = likeStatus,
                                     showRevertCue = showRevertCue,
                                     onToggleLike = onToggleLike,
+                                    favorite = favorite,
+                                    favoriteLabel = favoriteLabel,
+                                    onToggleFavorite = onToggleFavorite,
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
@@ -4219,6 +4229,16 @@ fun NowPlayingScreen(
                                 hazeState = playerHaze,
                                 overlayOpen = { overlayOpen.value },
                             ) {
+                                if (onToggleFavorite != null) {
+                                    CircleGlyph(
+                                        icon = if (favorite) UpChordIcons.HeartFilled else UpChordIcons.Heart,
+                                        contentDescription = favoriteLabel,
+                                        onClick = onToggleFavorite,
+                                        active = favorite,
+                                        haptic = if (favorite) Haptic.ToggleOff else Haptic.ToggleOn,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 if (signedIn || song.localUri != null) {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(

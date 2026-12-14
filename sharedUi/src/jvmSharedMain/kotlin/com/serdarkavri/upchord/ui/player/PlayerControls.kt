@@ -15,6 +15,10 @@ import com.serdarkavri.upchord.sharedui.resources.*
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
@@ -1123,14 +1127,26 @@ internal fun GlassDiscPair(
 }
 
 /**
- * A disc at each end of a row as tall as one: both glyphs, or the ⋯ alone
- * (a row no wider than it is tall) for a guest, who gets no star.
+ * One disc per glyph of a row of discs: each as wide as the row is tall, with
+ * [DISC_GAP] between them. The count is read off the row's own width, so a guest's
+ * lone ⋯, the star and ⋯, and the heart, star and ⋯ are all the same shape.
  */
-private val DiscPairShape = GenericShape { size, _ ->
-    val d = size.height
-    addOval(Rect(0f, 0f, d, d))
-    if (size.width >= d * 1.5f) addOval(Rect(size.width - d, 0f, size.width, d))
+private val DiscPairShape: Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val d = size.height
+        val gap = with(density) { DISC_GAP.toPx() }
+        val count = ((size.width + gap) / (d + gap)).roundToInt().coerceAtLeast(1)
+        val path = Path()
+        for (index in 0 until count) {
+            val left = index * (d + gap)
+            path.addOval(Rect(left, 0f, left + d, d))
+        }
+        return Outline.Generic(path)
+    }
 }
+
+/** The space [NowPlayingScreen] leaves between the discs of its glyph row. */
+private val DISC_GAP = 8.dp
 
 /**
  * Glass's edge: a hairline rim, brighter along the top where the light would

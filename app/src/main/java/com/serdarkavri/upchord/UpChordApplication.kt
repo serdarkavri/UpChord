@@ -20,6 +20,7 @@ import com.serdarkavri.upchord.auth.AuthStore
 import com.serdarkavri.upchord.data.DebugLog
 import com.serdarkavri.upchord.data.LocalTagEdits
 import com.serdarkavri.upchord.data.crash.CrashLog
+import com.serdarkavri.upchord.data.FavoriteSongs
 import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.data.blocklist.Blocklist
@@ -160,6 +161,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         LocalTagEdits.init(this)
         Blocklist.init(this)
         SavedSongs.init(this)
+        FavoriteSongs.init(this)
         DynamicIsland.init(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.

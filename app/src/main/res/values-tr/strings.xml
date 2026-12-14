@@ -1536,6 +1536,11 @@
     <string name="saved_empty">Henüz kaydedilen yok. Bir müziğin veya videonun menüsünden Kaydet\'e dokun, burada listelensin.</string>
     <string name="save_item">Kaydet</string>
     <string name="remove_from_saved">Kaydedilenlerden kaldır</string>
+    <string name="fav_list_title">Favoriler</string>
+    <string name="fav_list_subtitle">Kalp koyduğun müzikler ve videolar</string>
+    <string name="fav_list_empty">Henüz favori yok. Oynatıcıdaki veya bir parçanın menüsündeki kalbe dokun, burada listelensin.</string>
+    <string name="fav_list_add">Favorilere ekle</string>
+    <string name="fav_list_remove">Favorilerden kaldır</string>
     <string name="dynamic_island">Dinamik Ada</string>
     <string name="dynamic_island_subtitle">Müzik arka planda çalarken diğer uygulamaların üzerinde yüzen çalan şarkı kapsülü</string>
     <string name="dynamic_island_align">Ada konumu</string>

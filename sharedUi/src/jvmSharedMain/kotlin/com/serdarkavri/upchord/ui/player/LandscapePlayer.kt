@@ -464,6 +464,10 @@ internal fun LandscapeCredits(
     /** Null browse id for anyone but the lead credit — see [NowPlayingScreen]. */
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The device's own Favorites heart — see [NowPlayingScreen]. */
+    favorite: Boolean = false,
+    favoriteLabel: String = "",
+    onToggleFavorite: (() -> Unit)? = null,
     /** Blurred behind the star and ⋯ — see [GlassDiscPair]. */
     hazeState: HazeState? = null,
     overlayOpen: () -> Boolean = { false },
@@ -511,6 +515,16 @@ internal fun LandscapeCredits(
         // guest — but a local file or a finished download is liked on the
         // device, which needs none.
         GlassDiscPair(hazeState = hazeState, overlayOpen = overlayOpen) {
+            if (onToggleFavorite != null) {
+                CircleGlyph(
+                    icon = if (favorite) UpChordIcons.HeartFilled else UpChordIcons.Heart,
+                    contentDescription = favoriteLabel,
+                    onClick = onToggleFavorite,
+                    active = favorite,
+                    haptic = if (favorite) Haptic.ToggleOff else Haptic.ToggleOn,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             if (signedIn || song.localUri != null) {
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(

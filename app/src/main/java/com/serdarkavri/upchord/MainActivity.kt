@@ -191,6 +191,7 @@ import com.serdarkavri.upchord.ui.screens.LibraryReplayEntry
 import com.serdarkavri.upchord.ui.screens.libraryDeviceItems
 import com.serdarkavri.upchord.ui.screens.SPOTIFY_BROWSE_ID
 import com.serdarkavri.upchord.ui.screens.libraryLinks
+import com.serdarkavri.upchord.data.FavoriteSongs
 import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.serdarkavri.upchord.ui.screens.SignatureApiEditor
@@ -1059,6 +1060,7 @@ private fun UpChordApp(
             else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
         }
     }
+    val favoriteIds by FavoriteSongs.ids.collectAsStateWithLifecycle()
     val toggleLikeOf: (Song) -> Unit = { song ->
         if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
     }
@@ -1121,10 +1123,24 @@ private fun UpChordApp(
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || folder == SavedSongs.BROWSE_ID || Downloads.recordIdOf(open) != null ||
+            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
                 com.serdarkavri.upchord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
+        }
+    }
+    // The Saved and Favorites pages are the stores' own, and follow them: a heart
+    // taken back from the player or a track menu leaves no stale row. Apart from
+    // the effect above so a heart never re-lists the Downloads folder.
+    val savedSongList by SavedSongs.songs.collectAsStateWithLifecycle()
+    val favoriteSongList by FavoriteSongs.songs.collectAsStateWithLifecycle()
+    LaunchedEffect(savedSongList, favoriteSongList, topDetail?.browseId) {
+        val openPage = topDetail ?: return@LaunchedEffect
+        val folder = LocalGroups.folderOf(openPage.browseId) ?: openPage.browseId
+        if (openPage.songs !is UiState.Loading &&
+            (folder == SavedSongs.BROWSE_ID || folder == FavoriteSongs.BROWSE_ID)
+        ) {
+            viewModel.reloadLocalDetail(openPage.browseId)
         }
     }
     // An offline playlist's page is the store's, and follows it: a track
@@ -2695,6 +2711,13 @@ private fun UpChordApp(
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
+            // The Favorites heart is the device's own list, so unlike the star it
+            // is there for a guest and for a file on the device alike.
+            favorite = song.videoId in favoriteIds,
+            favoriteLabel = stringResource(
+                if (song.videoId in favoriteIds) R.string.fav_list_remove else R.string.fav_list_add,
+            ),
+            onToggleFavorite = { FavoriteSongs.toggle(song) },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.

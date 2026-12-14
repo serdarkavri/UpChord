@@ -110,6 +110,7 @@ import com.serdarkavri.upchord.playback.BoundedContextRequests
 import com.serdarkavri.upchord.playback.DirectSourceGate
 import com.serdarkavri.upchord.playback.contextEntryKey
 import com.serdarkavri.upchord.playback.StreamChoice
+import com.serdarkavri.upchord.data.FavoriteSongs
 import com.serdarkavri.upchord.data.SavedSongs
 import com.serdarkavri.upchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.serdarkavri.upchord.data.LocalGroup
@@ -3285,6 +3286,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
             browseId == SavedSongs.BROWSE_ID -> nonEmpty(SavedSongs.songs.value) { text(R.string.saved_empty) }
+            browseId == FavoriteSongs.BROWSE_ID -> favoritesState()
             browseId == "local:all" -> if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
             } else {
@@ -3321,6 +3323,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val bare = browseId.removePrefix("VL")
         val id = Downloads.collections.value.keys.firstOrNull { it.removePrefix("VL") == bare } ?: return emptyList()
         return Downloads.getCollectionSongs(getApplication(), id)
+    }
+
+    /**
+     * The Favorites folder, newest heart first. A favourite that is a file on
+     * the device is listed only while the file is still there; a catalogue track
+     * has nothing on the device to go missing.
+     */
+    private suspend fun favoritesState(): UiState<List<Song>> {
+        val all = FavoriteSongs.songs.value
+        val local = all.filter { it.localUri != null }
+        val present = if (local.isEmpty()) {
+            emptySet()
+        } else {
+            LocalMediaRepository.present(getApplication(), local).mapTo(HashSet()) { it.videoId }
+        }
+        val shown = all.filter { it.localUri == null || it.videoId in present }
+        return if (shown.isEmpty()) UiState.Error(text(R.string.fav_list_empty)) else UiState.Success(shown)
     }
 
     /**
