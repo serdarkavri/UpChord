@@ -153,16 +153,11 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         return JNI_FALSE;
     };
 
-    let mut env_out = match unsafe { env.unsafe_clone() } {
-        Ok(e) => e,
-        Err(_) => return JNI_FALSE,
-    };
-
     let samples_guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) } {
         Ok(g) => g,
         Err(_) => return JNI_FALSE,
     };
-    let out_guard = match unsafe { env_out.get_array_elements(&out_peaks, ReleaseMode::CopyBack) } {
+    let out_guard = match unsafe { env.get_array_elements(&out_peaks, ReleaseMode::CopyBack) } {
         Ok(g) => g,
         Err(_) => return JNI_FALSE,
     };
