@@ -45,7 +45,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val TAG = "DynamicIsland"
@@ -310,10 +312,14 @@ private class IslandHost(
     private val savedState = SavedStateRegistryController.create(this)
     private val windowManager: WindowManager = windowContext.getSystemService(WindowManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val density = appContext.resources.displayMetrics.density
-    private val geo = MutableStateFlow(readIslandGeo(appContext, windowManager))
+    private val geo = MutableStateFlow(readIslandGeo(windowContext, windowManager))
     private var view: ComposeView? = null
     private var attachedAt = 0L
+    private var windowExpanded = false
+    // Explicit pixel dimensions instead of WRAP_CONTENT: Android's ViewRootImpl caps
+    // WRAP_CONTENT overlay windows at config_prefDialogWidth (320 dp) because ComposeView
+    // never sets MEASURED_STATE_TOO_SMALL, which sliced the left and right edges off the
+    // expanded island and caused a sideways jump while the window resized.
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -363,14 +369,18 @@ private class IslandHost(
             setContent {
                 val track by DynamicIsland.shownTrack.collectAsState()
                 val screen by geo.collectAsState()
-                OverlayIsland(track, screen)
+                OverlayIsland(
+                    track = track,
+                    geo = screen,
+                    onWindowExpandedChange = ::setWindowExpanded,
+                )
             }
         }
         registry.currentState = Lifecycle.State.RESUMED
         windowManager.addView(compose, params)
         view = compose
         attachedAt = SystemClock.elapsedRealtime()
-        // Placement can change while the island is up: the setup screen saves.
+        // Placement and window size can change while the island is up: the setup screen saves.
         scope.launch {
             combine(
                 listOf<Flow<Any>>(
@@ -379,6 +389,11 @@ private class IslandHost(
                     AppSettings.dynamicIslandOffset,
                     AppSettings.dynamicIslandOffsetX,
                     AppSettings.dynamicIslandScale,
+                    AppSettings.dynamicIslandTextScale,
+                    AppSettings.dynamicIslandIconScale,
+                    AppSettings.dynamicIslandWindow,
+                    AppSettings.dynamicIslandRadius,
+                    AppSettings.dynamicIslandCapsule,
                 ),
             ) { values -> values.toList() }
                 .distinctUntilChanged()
@@ -388,7 +403,13 @@ private class IslandHost(
 
     /** The screen changed shape (rotation, a fold, a density change): read it again. */
     fun refresh() {
-        geo.value = readIslandGeo(appContext, windowManager)
+        geo.value = readIslandGeo(windowContext, windowManager)
+        relayout()
+    }
+
+    private fun setWindowExpanded(big: Boolean) {
+        if (windowExpanded == big) return
+        windowExpanded = big
         relayout()
     }
 
@@ -404,20 +425,48 @@ private class IslandHost(
         view?.let { runCatching { windowManager.updateViewLayout(it, params) } }
     }
 
-    private fun px(dp: Float): Int = (dp * density).roundToInt()
+    private fun density(): Float = windowContext.resources.displayMetrics.density
+
+    private fun px(dp: Float): Int = (dp * density()).roundToInt()
+
+    private fun pxCeil(dp: Float): Int = ceil(dp * density()).toInt().coerceAtLeast(1)
 
     /** Puts the window where the island belongs; the island grows from the window's anchored edge. */
     private fun applyPlacement() {
         val config = AppSettings.islandConfig()
         val screen = geo.value
-        val layout = effectiveLayout(config, screen)
+        val metrics = islandMetrics(config, screen)
+        val layout = metrics.layout
+        val winWidthDp = if (windowExpanded) {
+            if (screen.screenWidthDp > 0f) {
+                min(screen.screenWidthDp, islandWindowWidth(metrics))
+            } else {
+                islandWindowWidth(metrics)
+            }
+        } else {
+            metrics.compactW + COMPACT_WINDOW_PAD_DP
+        }
+        val winHeightDp = if (windowExpanded) {
+            islandWindowHeight(metrics)
+        } else {
+            metrics.compactH + COMPACT_WINDOW_PAD_DP
+        }
+        params.width = pxCeil(winWidthDp)
+        params.height = pxCeil(winHeightDp)
         when (layout) {
             IslandConfig.LAYOUT_CAMERA -> {
                 // Centred on the hole itself, so the camera sits in the middle of the capsule.
-                val compactH = cameraCompactDp(screen, config.scale / 100f)
+                // While open, clamp horizontal offset so the expanded card never clips off-screen.
+                val rawX = screen.holeCenterXDp - screen.screenWidthDp / 2f + config.offsetX
+                val clampedX = if (windowExpanded && screen.screenWidthDp > 0f) {
+                    val maxOffset = max(0f, (screen.screenWidthDp - metrics.expandedW) / 2f)
+                    rawX.coerceIn(-maxOffset, maxOffset)
+                } else {
+                    rawX
+                }
                 params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                params.x = px(screen.holeCenterXDp - screen.screenWidthDp / 2f + config.offsetX)
-                params.y = px(islandTopDp(config, screen, compactH, layout))
+                params.x = px(clampedX)
+                params.y = px(islandTopDp(config, screen, metrics.compactH, layout))
             }
             IslandConfig.LAYOUT_CORNER -> {
                 // From the bottom-right corner, above the navigation bar. A positive
@@ -434,7 +483,16 @@ private class IslandHost(
                 }
                 params.gravity = Gravity.TOP or horizontal
                 params.x = when (horizontal) {
-                    Gravity.CENTER_HORIZONTAL -> px(config.offsetX.toFloat())
+                    Gravity.CENTER_HORIZONTAL -> {
+                        val rawX = config.offsetX.toFloat()
+                        val clampedX = if (windowExpanded && screen.screenWidthDp > 0f) {
+                            val maxOffset = max(0f, (screen.screenWidthDp - metrics.expandedW) / 2f)
+                            rawX.coerceIn(-maxOffset, maxOffset)
+                        } else {
+                            rawX
+                        }
+                        px(clampedX)
+                    }
                     // From the left edge a positive nudge moves right; from the right edge it moves left.
                     Gravity.START -> px(SIDE_MARGIN_DP + config.offsetX)
                     else -> px(SIDE_MARGIN_DP - config.offsetX)
@@ -446,5 +504,7 @@ private class IslandHost(
 
     private companion object {
         const val ATTACH_GRACE_MS = 1_500L
+        /** Extra room around the resting capsule so its glass rim and anti-aliasing never clip. */
+        const val COMPACT_WINDOW_PAD_DP = 4f
     }
 }

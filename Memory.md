@@ -255,3 +255,10 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   kapağı gibi görünür; kapağın köşesindeki "Videoya dön" (kamera simgesi)
   videoya geri döndürür. Sadece o video için, uygulama açık kaldığı sürece
   geçerli. Müzik sekmesindeki şarkılarda düğme yok.
+- Dinamik Ada pencere kesilmesi ve hizalama düzeltmesi: `IslandHost` pencere
+  boyutları `WRAP_CONTENT` yerine açık piksel boyutlarıyla güncelleniyor
+  (Android `ViewRootImpl`'in `WRAP_CONTENT` pencereleri `320 dp` ile
+  sınırlayıp açık kartın sol/sağ kenarlarını kesmesi ve açılırken yatay
+  sıçrama yapması giderildi). Oval pencere iç boşluğu (`padX`) köşe eğrisine
+  uyumlu hale getirildi ve açık kart içeriğinin açılma/kapanma ortasında
+  kesilmeden belirmesi için solma eşiği geciktirildi.

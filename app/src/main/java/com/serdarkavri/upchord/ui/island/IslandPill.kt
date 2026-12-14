@@ -259,7 +259,7 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
     // The capsule's round ends reach further in, so its content sits further in.
     val padX = when (config.window) {
         IslandConfig.WINDOW_CAPSULE -> 44f * s
-        IslandConfig.WINDOW_OVAL -> 26f * s
+        IslandConfig.WINDOW_OVAL -> 32f * s
         else -> 24f * s
     }
     val innerW = expandedW - 2f * padX
@@ -510,17 +510,17 @@ internal fun IslandPill(
                 EqualizerBars(playing, colors.bars)
             }
             Box(
-                Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.45f) },
+                Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.62f, 0.96f) },
             ) {
                 DeviceRow(colors.content, t, enabled = live, onClick = {
                     onInteract()
                     showOutputSwitcher(context)
                 })
             }
-            Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.45f) }) {
+            Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.62f, 0.96f) }) {
                 TitleRow(track, colors, t, expanded)
             }
-            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.5f) }) {
+            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.65f, 0.98f) }) {
                 IslandProgress(
                     controls,
                     track,
@@ -534,7 +534,7 @@ internal fun IslandPill(
                     flat = plain,
                 )
             }
-            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.55f) }) {
+            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.68f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.Shuffle,
                     label = stringResource(R.string.shuffle),
@@ -548,7 +548,7 @@ internal fun IslandPill(
                     shuffle = shuffle?.not()
                 }
             }
-            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.55f) }) {
+            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.68f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipPrevious,
                     label = stringResource(R.string.island_previous),
@@ -563,7 +563,7 @@ internal fun IslandPill(
             }
             Box(
                 Modifier.layoutId(Part.PLAY).morph(open, metrics.play) { f ->
-                    if (metrics.playWhenClosed) 1f else fade(f, 0.5f)
+                    if (metrics.playWhenClosed) 1f else fade(f, 0.65f, 0.98f)
                 },
             ) {
                 PlayButton(
@@ -577,7 +577,7 @@ internal fun IslandPill(
                     if (playing) controls.pause() else controls.play()
                 }
             }
-            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.55f) }) {
+            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.68f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipNext,
                     label = stringResource(R.string.island_next_track),
@@ -667,7 +667,11 @@ internal fun IslandPill(
  * made the first versions flicker.
  */
 @Composable
-internal fun OverlayIsland(track: MediaWidgetSnapshot, geo: IslandGeo) {
+internal fun OverlayIsland(
+    track: MediaWidgetSnapshot,
+    geo: IslandGeo,
+    onWindowExpandedChange: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val config = rememberIslandConfig()
     val metrics = remember(config, geo) { islandMetrics(config, geo) }
@@ -676,6 +680,9 @@ internal fun OverlayIsland(track: MediaWidgetSnapshot, geo: IslandGeo) {
     var touches by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val k = config.speed / 100f
+    LaunchedEffect(windowBig) {
+        onWindowExpandedChange(windowBig)
+    }
     fun open() {
         if (expanded) return
         scope.launch {
@@ -700,7 +707,7 @@ internal fun OverlayIsland(track: MediaWidgetSnapshot, geo: IslandGeo) {
         }
     }
     Box(
-        modifier = if (windowBig) Modifier.size(islandWindowWidth(metrics).dp, islandWindowHeight(metrics).dp) else Modifier,
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = anchorOf(metrics.layout, config.align),
     ) {
         IslandPill(
