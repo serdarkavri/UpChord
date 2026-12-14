@@ -1622,6 +1622,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">Tema pulau</string>
+    <string name="island_theme_general">Umum</string>
+    <string name="island_theme_plain">Polos</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">Jendela pulau</string>
+    <string name="island_window_rounded">Sedikit membulat</string>
+    <string name="island_window_squircle">Squircle</string>
+    <string name="island_window_oval">Oval</string>
+    <string name="island_window_capsule">Kapsul</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

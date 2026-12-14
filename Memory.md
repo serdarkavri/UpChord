@@ -222,6 +222,30 @@ These facts were established before the web port and remain reference points:
   `Memory.md` on case-insensitive filesystems (Android shared storage, Windows,
   macOS). Port its features onto `main` rather than merging it as is.
 
+## Değişiklik günlüğü
+
+Her değişiklik buraya, aynı PR içinde yazılır (kullanıcının isteği, 2026-12-14).
+Kullanıcının haberi olmadan değişiklik yapılmaz.
+
+### 2026-12-14
+- PR #33: Dinamik Ada v4 (birleşti).
+- PR #34: Dinamik Ada v5. Kapanınca orantılı kapsül, açılınca medya kartı.
+  Kurulum ekranı uygulama temasında ve cam görünümlü. Videolar visionOS ile
+  geliyor (Ayarlar > "Videoları visionOS ile yükle", varsayılan açık).
+  Reddedilen video bağlantısı tekrar denenmiyor. PO-token 20 dk önbellekte.
+  JioSaavn önbelleği eklendi. Sistem adası YouTube Music gibi medya oturumunu
+  kullanıyor. Ada oynat/duraklat düğmesi gerçek oynatıcı durumunu gösteriyor.
+  Expressive+ oynatıcıda "Şimdi Çalınıyor" başlığı, kalite çipi, söz kartı ve
+  küçültülmüş düğmeler (commit 5af47408). Kullanıcı bu oynatıcı değişikliğini
+  geri istedi.
+- PR #35: Mesaj bildirimi sesi çalarken Duraklat/Başlat artık ters çalışmıyor
+  (`setShowPlayButtonIfPlaybackIsSuppressed(false)`).
+- PR #36: Ada açılıp kapanırken yapılan dokunuş artık müziği başlatıp
+  durdurmuyor (düğmeler 450 ms sonra etkin).
+- PR #37: Ada penceresi şekilleri (Hafif yuvarlak, Yumuşak köşe, Oval
+  varsayılan, Kapsül). Ada temaları (Genel, Sade, Expressive, Liquid).
+  errorpill.mp4 hataları: düz kenarlar, açılırken kayan ve kesilen içerik,
+  taşan yaylanma, gerilen kapak arka planı, zayıf karartma.
 ### 2026-12-15
 - PR (player-revert-audio-mode): Material 3 Expressive oynatıcı mt.jpg'deki
   eski haline döndü (5af47408 geri alındı: "Şimdi Çalınıyor" başlığı, kalite

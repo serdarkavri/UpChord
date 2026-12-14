@@ -1628,6 +1628,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">Tema de la isla</string>
+    <string name="island_theme_general">General</string>
+    <string name="island_theme_plain">Sencillo</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">Ventana de la isla</string>
+    <string name="island_window_rounded">Ligeramente redondeada</string>
+    <string name="island_window_squircle">Squircle</string>
+    <string name="island_window_oval">Ovalada</string>
+    <string name="island_window_capsule">Cápsula</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

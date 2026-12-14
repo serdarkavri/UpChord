@@ -28,6 +28,8 @@ data class IslandConfig(
     val capsule: Int = 100,
     val radius: Int = 32,
     val autoExpand: Boolean = false,
+    /** The open island's outline: one of the WINDOW_ shapes. */
+    val window: Int = WINDOW_OVAL,
 ) {
     fun toJson(): String = JSONObject()
         .put("mode", mode)
@@ -46,6 +48,7 @@ data class IslandConfig(
         .put("capsule", capsule)
         .put("radius", radius)
         .put("autoExpand", autoExpand)
+        .put("window", window)
         .toString()
 
     companion object {
@@ -64,10 +67,39 @@ data class IslandConfig(
         /** A small playback window in the bottom-right corner. */
         const val LAYOUT_CORNER = 2
 
+        /** Liquid: a translucent glass body with a bright rim. */
         const val STYLE_GLASS = 0
+
+        /** Expressive: Material 3 Expressive's tonal containers, the wallpaper's accent. */
         const val STYLE_EXPRESSIVE = 1
+
+        /** Retired Expressive+, read as [STYLE_EXPRESSIVE], which took its look. */
         const val STYLE_EXPRESSIVE_PLUS = 2
+
+        /** General: black like the camera, the artwork behind the open card. */
         const val STYLE_BLACK = 3
+
+        /** Plain: black and flat, no artwork behind the card, no wave. */
+        const val STYLE_PLAIN = 4
+
+        /** A stored style as one of the four offered; the retired Expressive+ becomes Expressive. */
+        fun normalizeStyle(style: Int): Int = when (style) {
+            STYLE_EXPRESSIVE_PLUS -> STYLE_EXPRESSIVE
+            in STYLE_GLASS..STYLE_PLAIN -> style
+            else -> STYLE_BLACK
+        }
+
+        /** Rounded corners at the chosen radius, straight sides. */
+        const val WINDOW_ROUNDED = 0
+
+        /** Continuous (squircle) corners that flow into the sides. */
+        const val WINDOW_SQUIRCLE = 1
+
+        /** Soft corners and sides that bow gently outwards. */
+        const val WINDOW_OVAL = 2
+
+        /** Fully round ends, like the closed capsule. */
+        const val WINDOW_CAPSULE = 3
 
         /** Painted with the style's own colours. */
         const val COLOR_STYLE = 0
@@ -98,7 +130,7 @@ data class IslandConfig(
                 align = json.optInt("align", base.align),
                 offsetY = json.optInt("offsetY", base.offsetY),
                 offsetX = json.optInt("offsetX", base.offsetX),
-                style = json.optInt("style", base.style),
+                style = normalizeStyle(json.optInt("style", base.style)),
                 colorMode = json.optInt("colorMode", base.colorMode),
                 color = json.optInt("color", base.color),
                 artShape = json.optInt("artShape", base.artShape),
@@ -109,6 +141,7 @@ data class IslandConfig(
                 capsule = json.optInt("capsule", base.capsule),
                 radius = json.optInt("radius", base.radius),
                 autoExpand = json.optBoolean("autoExpand", base.autoExpand),
+                window = json.optInt("window", base.window).coerceIn(WINDOW_ROUNDED, WINDOW_CAPSULE),
             )
         }.getOrNull()
     }

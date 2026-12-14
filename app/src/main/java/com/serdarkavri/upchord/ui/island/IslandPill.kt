@@ -157,6 +157,11 @@ internal class IslandMetrics(
     val drop: Float,
     val compactRadius: Float,
     val expandedRadius: Float,
+    /**
+     * The open outline's corner exponent: 2 is a circular corner, higher a
+     * continuous (squircle) one that flows into the sides.
+     */
+    val expandedSmooth: Float,
     val backdrop: Pair<Slot, Slot>,
     val art: Slot,
     val bars: Slot?,
@@ -251,7 +256,12 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
             min(screenW - 2f * OPEN_SIDE_MARGIN_DP, 420f * s)
         },
     )
-    val padX = 24f * s
+    // The capsule's round ends reach further in, so its content sits further in.
+    val padX = when (config.window) {
+        IslandConfig.WINDOW_CAPSULE -> 44f * s
+        IslandConfig.WINDOW_OVAL -> 26f * s
+        else -> 24f * s
+    }
     val innerW = expandedW - 2f * padX
     // Where it plays, with the output button at the end.
     val deviceH = max(24f * i, 13f * t * LINE)
@@ -278,7 +288,19 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
         expandedH = expandedH,
         drop = openDropDp(config, geo, compactH, layout),
         compactRadius = compactH / 2f * (config.capsule / 100f),
-        expandedRadius = config.radius.toFloat(),
+        expandedRadius = when (config.window) {
+            IslandConfig.WINDOW_ROUNDED -> config.radius.toFloat()
+            IslandConfig.WINDOW_SQUIRCLE -> 46f * s
+            // Corners that take up most of each side, so the sides read as a curve.
+            IslandConfig.WINDOW_OVAL -> expandedH * 0.45f
+            // Clamped to half the height as it is drawn: round ends.
+            else -> OPEN_CAPSULE_RADIUS
+        },
+        expandedSmooth = when (config.window) {
+            IslandConfig.WINDOW_SQUIRCLE -> 4f
+            IslandConfig.WINDOW_OVAL -> 2.6f
+            else -> 2f
+        },
         backdrop = artClosed to Slot(0f, 0f, expandedW, expandedH),
         art = artClosed,
         bars = barsClosed,
@@ -320,15 +342,52 @@ private fun Modifier.morph(
     if (rise) translationY = (1f - shown) * 8.dp.toPx()
 }
 
-/** The island's outline: a rounded rectangle whose corners follow the opening. */
+/**
+ * The island's outline: the closed capsule, opening into the chosen window
+ * shape. Corner size and corner exponent both follow the opening, so a
+ * squircle or oval window grows out of the capsule without a jump.
+ */
 private class MorphShape(private val open: State<Float>, private val metrics: IslandMetrics) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val f = open.value.coerceIn(0f, 1f)
         val radius = mix(metrics.compactRadius, metrics.expandedRadius, f) * density.density
         val r = radius.coerceIn(0f, min(size.width, size.height) / 2f)
-        return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
+        val n = mix(2f, metrics.expandedSmooth, f)
+        if (n <= 2.01f) return Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
+        return Outline.Generic(smoothRect(size.width, size.height, r, n))
     }
 }
+
+/**
+ * A rectangle whose corners are superellipse quarters of radius [r] and
+ * exponent [n]: n = 2 is a circular corner, larger values the continuous
+ * corner that eases into the straight side instead of meeting it at a seam.
+ */
+internal fun smoothRect(w: Float, h: Float, r: Float, n: Float): Path {
+    val path = Path()
+    val e = 2f / n
+    fun corner(cx: Float, cy: Float, startDeg: Float, first: Boolean) {
+        for (i in 0..CORNER_STEPS) {
+            val a = Math.toRadians((startDeg + 90f * i / CORNER_STEPS).toDouble())
+            val c = cos(a).toFloat()
+            val sn = sin(a).toFloat()
+            val x = cx + r * sign(c) * abs(c).pow(e)
+            val y = cy + r * sign(sn) * abs(sn).pow(e)
+            if (first && i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+    }
+    corner(r, r, 180f, first = true)
+    corner(w - r, r, 270f, first = false)
+    corner(w - r, h - r, 0f, first = false)
+    corner(r, h - r, 90f, first = false)
+    path.close()
+    return path
+}
+
+private const val CORNER_STEPS = 14
+
+/** Larger than any island is tall: drawn, it is clamped to half the height, which makes round ends. */
+private const val OPEN_CAPSULE_RADIUS = 10_000f
 
 /**
  * The island, closed or open.
@@ -355,10 +414,12 @@ internal fun IslandPill(
     val k = config.speed / 100f
     // Style sets how lively the spring is; the speed setting sets how stiff.
     val damping = when (config.style) {
-        IslandConfig.STYLE_EXPRESSIVE_PLUS -> 0.62f
-        IslandConfig.STYLE_EXPRESSIVE -> 0.72f
+        IslandConfig.STYLE_EXPRESSIVE -> 0.62f
+        IslandConfig.STYLE_GLASS -> 0.72f
+        IslandConfig.STYLE_PLAIN -> 0.95f
         else -> 0.82f
     }
+    val plain = config.style == IslandConfig.STYLE_PLAIN
     val open = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
         animationSpec = spring(dampingRatio = damping, stiffness = 520f * k),
@@ -367,7 +428,8 @@ internal fun IslandPill(
     // The artwork's colour paints the wave whatever the island's own colours are.
     val artColor = rememberArtColor(track.artworkUrl, enabled = true)
     val colors = islandColors(config, artColor.takeIf { config.colorMode == IslandConfig.COLOR_ALBUM }, context)
-    val wave = artColor?.let(::vivid) ?: colors.accent
+    // Plain has no colour of its own: its line is the text's.
+    val wave = if (config.style == IslandConfig.STYLE_PLAIN) colors.content else artColor?.let(::vivid) ?: colors.accent
     val shape = remember(metrics) { MorphShape(open, metrics) }
     val t = config.textScale / 100f
     fun sp(dp: Float): TextUnit = with(density) { dp.dp.toSp() }
@@ -398,6 +460,15 @@ internal fun IslandPill(
 
     Layout(
         modifier = Modifier
+            // The spring's overshoot, as a slight swell of the whole card from
+            // its top centre, inside the room the window leaves for it.
+            .graphicsLayer {
+                val over = open.value - 1f
+                val swell = 1f + (over * OVERSHOOT_SCALE).coerceIn(0f, MAX_SWELL)
+                scaleX = swell
+                scaleY = swell
+                transformOrigin = TransformOrigin(0.5f, 0f)
+            }
             // Open, the island hangs below the status bar: it moves down as it grows.
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
@@ -416,14 +487,17 @@ internal fun IslandPill(
             // The rim last, so it is drawn over the artwork too.
             .then(colors.rim?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier),
         content = {
-            Box(Modifier.layoutId(Part.BACKDROP).morph(open, metrics.backdrop) { f -> fade(f, 0.05f, 0.55f) }) {
-                IslandBackdrop(track.artworkUrl, colors.scrim)
+            // Laid out at the card's own size on every frame and only faded:
+            // scaled from the artwork's slot it stretched, and left a strip of
+            // bare card beside it while the outline caught up.
+            Box(Modifier.layoutId(Part.BACKDROP).graphicsLayer { alpha = fade(open.value, 0.1f, 0.6f) }) {
+                if (!plain) IslandBackdrop(track.artworkUrl, colors.scrim)
             }
             Box(Modifier.layoutId(Part.ART).morph(open, metrics.art to metrics.art) { f -> 1f - fade(f, 0.05f, 0.45f) }) {
                 IslandArt(
                     url = track.artworkUrl,
                     shapeKind = config.artShape,
-                    spinning = config.style == IslandConfig.STYLE_EXPRESSIVE_PLUS &&
+                    spinning = config.style == IslandConfig.STYLE_EXPRESSIVE &&
                         playing &&
                         config.artShape >= IslandConfig.SHAPE_COOKIE,
                 )
@@ -447,7 +521,18 @@ internal fun IslandPill(
                 TitleRow(track, colors, t, expanded)
             }
             Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.5f) }) {
-                IslandProgress(controls, track, expanded, colors, wave, t, onInteract, interactive = live)
+                IslandProgress(
+                    controls,
+                    track,
+                    expanded,
+                    colors,
+                    wave,
+                    t,
+                    onInteract,
+                    interactive = live,
+                    playing = playing,
+                    flat = plain,
+                )
             }
             Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.55f) }) {
                 IslandButton(
@@ -531,21 +616,42 @@ internal fun IslandPill(
         },
     ) { measurables, _ ->
         // Read here, in layout, so a frame of the spring only moves things.
-        val f = open.value
-        val width = mix(metrics.compactW, metrics.expandedW, f).coerceAtLeast(metrics.compactW * 0.5f).dp.roundToPx()
-        val height = mix(metrics.compactH, metrics.expandedH, f).coerceAtLeast(metrics.compactH * 0.5f).dp.roundToPx()
+        // The size stops at its ends; the spring's overshoot is the whole
+        // card's scale (see above). Past them, parts laid out for the open
+        // card were pushed out past its edge and clipped.
+        val f = open.value.coerceIn(0f, 1f)
+        val widthDp = mix(metrics.compactW, metrics.expandedW, f)
+        val width = widthDp.dp.roundToPx()
+        val height = mix(metrics.compactH, metrics.expandedH, f).dp.roundToPx()
+        // Both sets of positions are kept centred in the card as it grows:
+        // the card grows from its middle, and parts held to its left edge
+        // slid sideways under the outline and were cut off on the right.
+        val closedShift = (widthDp - metrics.compactW) / 2f
+        val openShift = (widthDp - metrics.expandedW) / 2f
         val placed = measurables.map { measurable ->
-            val slots = metrics.slots(measurable.layoutId as Part)
+            val part = measurable.layoutId as Part
+            val slots = metrics.slots(part)
             val to = slots.second
-            val placeable = measurable.measure(
-                Constraints.fixed(to.w.dp.roundToPx().coerceAtLeast(0), to.h.dp.roundToPx().coerceAtLeast(0)),
-            )
-            placeable to slots
+            val placeable = if (part == Part.BACKDROP) {
+                measurable.measure(Constraints.fixed(width, height))
+            } else {
+                measurable.measure(
+                    Constraints.fixed(to.w.dp.roundToPx().coerceAtLeast(0), to.h.dp.roundToPx().coerceAtLeast(0)),
+                )
+            }
+            Triple(placeable, slots, part)
         }
         layout(width, height) {
-            placed.forEach { (placeable, slots) ->
-                val (from, to) = slots
-                placeable.place(mix(from.x, to.x, f).dp.roundToPx(), mix(from.y, to.y, f).dp.roundToPx())
+            placed.forEach { (placeable, slots, part) ->
+                if (part == Part.BACKDROP) {
+                    placeable.place(0, 0)
+                } else {
+                    val (from, to) = slots
+                    placeable.place(
+                        mix(from.x + closedShift, to.x + openShift, f).dp.roundToPx(),
+                        mix(from.y, to.y, f).dp.roundToPx(),
+                    )
+                }
             }
         }
     }
@@ -641,6 +747,7 @@ internal fun rememberIslandConfig(): IslandConfig {
     val capsule by AppSettings.dynamicIslandCapsule.collectAsState()
     val radius by AppSettings.dynamicIslandRadius.collectAsState()
     val autoExpand by AppSettings.dynamicIslandAutoExpand.collectAsState()
+    val window by AppSettings.dynamicIslandWindow.collectAsState()
     return IslandConfig(
         mode = mode,
         layout = layout,
@@ -658,6 +765,7 @@ internal fun rememberIslandConfig(): IslandConfig {
         capsule = capsule,
         radius = radius,
         autoExpand = autoExpand,
+        window = window,
     )
 }
 
@@ -736,7 +844,7 @@ private fun IslandBackdrop(url: String?, scrim: Color) {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(scrim.copy(alpha = scrim.alpha * 0.82f), scrim, scrim.copy(alpha = min(1f, scrim.alpha * 1.18f))),
+                        listOf(scrim.copy(alpha = scrim.alpha * 0.9f), scrim, scrim.copy(alpha = min(1f, scrim.alpha * 1.25f))),
                     ),
                 ),
         )
@@ -983,6 +1091,9 @@ private fun IslandProgress(
     textScale: Float,
     onInteract: () -> Unit,
     interactive: Boolean = expanded,
+    playing: Boolean = track.isPlaying,
+    /** Plain: a still line rather than a wave. */
+    flat: Boolean = false,
 ) {
     val density = LocalDensity.current
     var position by remember { mutableLongStateOf(0L) }
@@ -998,7 +1109,7 @@ private fun IslandProgress(
             delay(if (track.isPlaying) 500L else 1_000L)
         }
     }
-    val swinging = expanded && track.isPlaying && dragging == null
+    val swinging = expanded && playing && !flat && dragging == null
     val amplitude by animateFloatAsState(if (swinging) 1f else 0f, tween(400), label = "amplitude")
     val phase: State<Float>? = if (swinging) {
         rememberInfiniteTransition(label = "wave").animateFloat(
@@ -1180,20 +1291,8 @@ private fun tinted(color: Color, glass: Boolean): IslandColors {
 }
 
 private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style) {
-    // Material 3 Expressive: one tonal surface, the wallpaper's own accent.
+    // Expressive: the wallpaper's container colours blended, its accent on the play button.
     IslandConfig.STYLE_EXPRESSIVE -> IslandColors(
-        fill = SolidColor(scheme.surfaceContainerHigh),
-        sheen = null,
-        rim = null,
-        content = scheme.onSurface,
-        secondary = scheme.onSurfaceVariant,
-        accent = scheme.primary,
-        onAccent = scheme.onPrimary,
-        bars = scheme.primary,
-        scrim = scheme.surfaceContainerHigh.copy(alpha = 0.66f),
-    )
-    // Expressive+: the container colours blended, an accent for the play button.
-    IslandConfig.STYLE_EXPRESSIVE_PLUS -> IslandColors(
         fill = Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)),
         sheen = null,
         rim = null,
@@ -1202,7 +1301,19 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         accent = scheme.primary,
         onAccent = scheme.onPrimary,
         bars = scheme.onPrimaryContainer,
-        scrim = scheme.primaryContainer.copy(alpha = 0.64f),
+        scrim = scheme.primaryContainer.copy(alpha = 0.7f),
+    )
+    // Plain: black and flat, nothing behind the text.
+    IslandConfig.STYLE_PLAIN -> IslandColors(
+        fill = SolidColor(Color.Black),
+        sheen = null,
+        rim = null,
+        content = Color.White,
+        secondary = Color.White.copy(alpha = 0.64f),
+        accent = Color.White,
+        onAccent = Color.Black,
+        bars = Color.White,
+        scrim = Color.Transparent,
     )
     // Black: the colour of the camera hole, so capsule and camera read as one piece.
     IslandConfig.STYLE_BLACK -> IslandColors(
@@ -1214,7 +1325,7 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         accent = Color.White,
         onAccent = Color.Black,
         bars = Color.White,
-        scrim = Color.Black.copy(alpha = 0.56f),
+        scrim = Color.Black.copy(alpha = 0.62f),
     )
     // Liquid glass: dark translucent body, light pooling at the top, a bright rim.
     else -> IslandColors(
@@ -1239,6 +1350,10 @@ private fun rememberArtColor(url: String?, enabled: Boolean): Color? {
     }
     return color
 }
+
+/** How much of the spring's overshoot past open shows as the card's swell, and the most it swells. */
+private const val OVERSHOOT_SCALE = 0.35f
+private const val MAX_SWELL = 0.03f
 
 /** How long the island's buttons wait after it starts opening or closing before they answer. */
 private const val ARM_MS = 450L

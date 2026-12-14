@@ -1651,6 +1651,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">Insel-Design</string>
+    <string name="island_theme_general">Allgemein</string>
+    <string name="island_theme_plain">Schlicht</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">Inselfenster</string>
+    <string name="island_window_rounded">Leicht abgerundet</string>
+    <string name="island_window_squircle">Squircle</string>
+    <string name="island_window_oval">Oval</string>
+    <string name="island_window_capsule">Kapsel</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>

@@ -1623,6 +1623,15 @@
     <string name="island_color_style">Style colours</string>
     <string name="island_color_album">From the artwork</string>
     <string name="island_art_shape">Artwork shape</string>
+    <string name="island_theme">アイランドのテーマ</string>
+    <string name="island_theme_general">標準</string>
+    <string name="island_theme_plain">シンプル</string>
+    <string name="island_theme_liquid">Liquid</string>
+    <string name="island_window">アイランドの形</string>
+    <string name="island_window_rounded">少し丸い</string>
+    <string name="island_window_squircle">スクワークル</string>
+    <string name="island_window_oval">楕円</string>
+    <string name="island_window_capsule">カプセル</string>
     <string name="island_shape_circle">Circle</string>
     <string name="island_shape_rounded">Rounded</string>
     <string name="island_shape_squircle">Squircle</string>
