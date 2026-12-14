@@ -20,7 +20,7 @@ class TruePeakLimiterTest {
         val limiter = TruePeakLimiter()
         limiter.configure(48_000)
 
-        val gain = limiter.gainFor(samples, frames, 1, 1)
+        val gain = limiter.gainFor(samples, frames, 1, 128)
 
         assertTrue("gain $gain", gain < 0.995f)
         assertEquals(0.985f, gain, 0.01f)

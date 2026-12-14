@@ -46,15 +46,12 @@ class TruePeakLimiter {
     }
 
     /**
-     * What to multiply frame [index] by.
-     *
-     * [samples] is the interleaved block being processed. Frames outside it
-     * are clamped to the nearest edge, so the last few frames of a block are
-     * judged without the next block's first samples — a boundary the length of
-     * an audio block makes inaudible.
+     * The reconstructed peak of frame [index], without changing the limiter's
+     * state. Callers that apply a gain before this stage multiply the result by
+     * that gain themselves.
      */
-    fun gainFor(samples: FloatArray, frameCount: Int, channels: Int, index: Int): Float {
-        if (frameCount <= 0 || channels <= 0) return 1f
+    fun peakFor(samples: FloatArray, frameCount: Int, channels: Int, index: Int): Float {
+        if (frameCount <= 0 || channels <= 0) return 0f
         val last = frameCount - 1
         var peak = 0f
         for (channel in 0 until channels) {
@@ -71,10 +68,26 @@ class TruePeakLimiter {
                 if (magnitude > peak) peak = magnitude
             }
         }
+        return peak
+    }
+
+    /** The limiter's gain for an already-reconstructed peak. */
+    fun gainFor(peak: Float): Float {
         val wanted = if (peak > CEILING) CEILING / peak else 1f
         reduction = if (wanted < reduction) wanted else reduction + (wanted - reduction) * releaseCoef
         return reduction
     }
+
+    /**
+     * What to multiply frame [index] by.
+     *
+     * [samples] is the interleaved block being processed. Frames outside it are
+     * clamped to the nearest edge, so the last few frames of a block are judged
+     * without the next block's first samples — a boundary the length of an
+     * audio block makes inaudible.
+     */
+    fun gainFor(samples: FloatArray, frameCount: Int, channels: Int, index: Int): Float =
+        gainFor(peakFor(samples, frameCount, channels, index))
 
     companion object {
         /** Just under full scale, matching `LoudnessProcessor` and `PeakLimiter`. */

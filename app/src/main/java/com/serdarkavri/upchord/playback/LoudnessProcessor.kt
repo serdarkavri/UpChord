@@ -87,7 +87,7 @@ class LoudnessProcessor {
     private var currentGain = 1f
     private var currentTrim = 1f
     private val limiter = TruePeakLimiter()
-    private var limiterGains = FloatArray(0)
+    private var limiterPeaks = FloatArray(0)
     private var glideCoef = 1f
 
     /** Set by anything that breaks continuity, so the next block jumps rather than glides. */
@@ -118,9 +118,7 @@ class LoudnessProcessor {
         this.channelCount = channelCount
         glideCoef = coefficient(GLIDE_SECONDS, sampleRate)
         limiter.configure(sampleRate)
-        // Sized here, on the configuring thread, so the audio thread's first
-        // two-pass block does not have to allocate.
-        if (limiterGains.size < DEFAULT_GAIN_FRAMES) limiterGains = FloatArray(DEFAULT_GAIN_FRAMES)
+        if (limiterPeaks.size < DEFAULT_PEAK_FRAMES) limiterPeaks = FloatArray(DEFAULT_PEAK_FRAMES)
         snap = true
     }
 
@@ -168,12 +166,11 @@ class LoudnessProcessor {
         }
 
         val samples = block.samples
-        // The limiter's reconstruction reads the neighbours of every frame.
-        // Work them out before a single sample is scaled, or the previous
-        // frame's gain would be part of the waveform it is judging.
-        if (limiterGains.size < frames) limiterGains = FloatArray(frames)
+        // The reconstruction needs its neighbours still dry, so every peak is
+        // taken before a single sample is scaled.
+        if (limiterPeaks.size < frames) limiterPeaks = FloatArray(frames)
         for (frame in 0 until frames) {
-            limiterGains[frame] = limiter.gainFor(samples, frames, channels, frame)
+            limiterPeaks[frame] = limiter.peakFor(samples, frames, channels, frame)
         }
 
         var gain = currentGain
@@ -182,7 +179,10 @@ class LoudnessProcessor {
         for (frame in 0 until frames) {
             gain += (targetGain - gain) * glideCoef
             trim += (targetTrim - trim) * glideCoef
-            val applied = gain * trim * limiterGains[frame]
+            val scale = gain * trim
+            // The peaks are the input's; this stage's gain is put on top, or a
+            // +3 dB normalization would be invisible to the peak it creates.
+            val applied = scale * limiter.gainFor(limiterPeaks[frame] * scale)
             for (channel in 0 until channels) {
                 samples[index + channel] *= applied
             }
@@ -206,8 +206,8 @@ class LoudnessProcessor {
 
         private const val SETTLED = 1e-4f
 
-        /** One block's worth of per-frame gain, allocated when the chain configures. */
-        private const val DEFAULT_GAIN_FRAMES = 4_096
+        /** Peaks for one block, allocated when the chain configures. */
+        private const val DEFAULT_PEAK_FRAMES = 4_096
 
         /** Little enough reduction left (about 0.25 dB) to drop it outright when parking. */
         private const val PARK_REDUCTION = 0.97f

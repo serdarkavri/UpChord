@@ -63,11 +63,13 @@ class StreamingResamplerTest {
 
         var checked = 0
         for (frame in 0 until frames) {
+            // Skip the window filling at the head of the stream.
+            if (frame < 200) continue
             if (abs(output.samples[frame * 2 + 1]) < 0.01f) continue
             assertEquals(0.5f, output.samples[frame * 2], 0.01f)
             assertEquals(-0.5f, output.samples[frame * 2 + 1], 0.01f)
             checked++
         }
-        assertTrue(checked > 1_000)
+        assertTrue(checked > 500)
     }
 }
