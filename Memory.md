@@ -246,3 +246,12 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   varsayılan, Kapsül). Ada temaları (Genel, Sade, Expressive, Liquid).
   errorpill.mp4 hataları: düz kenarlar, açılırken kayan ve kesilen içerik,
   taşan yaylanma, gerilen kapak arka planı, zayıf karartma.
+### 2026-12-15
+- PR (player-revert-audio-mode): Material 3 Expressive oynatıcı mt.jpg'deki
+  eski haline döndü (5af47408 geri alındı: "Şimdi Çalınıyor" başlığı, kalite
+  çipi, söz kartı ve küçük düğmeler kalktı).
+- Aynı PR: Video sekmesindeki şarkılarda video kutusunun köşesinde "Ses moduna
+  geç" düğmesi (nota simgesi). Dokununca video kalkar, videonun kapağı şarkı
+  kapağı gibi görünür; kapağın köşesindeki "Videoya dön" (kamera simgesi)
+  videoya geri döndürür. Sadece o video için, uygulama açık kaldığı sürece
+  geçerli. Müzik sekmesindeki şarkılarda düğme yok.

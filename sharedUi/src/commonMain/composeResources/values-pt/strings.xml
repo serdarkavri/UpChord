@@ -197,4 +197,6 @@
     <string name="queue_add_all_to_playlist">Adicionar todas à playlist</string>
     <string name="mixes_yours">Seus mixes</string>
     <string name="mixes_none">Ainda não há mixes. Continue ouvindo e o YouTube Music criará alguns para você.</string>
+    <string name="video_audio_mode">Mudar para áudio</string>
+    <string name="video_back_to_video">Voltar ao vídeo</string>
 </resources>

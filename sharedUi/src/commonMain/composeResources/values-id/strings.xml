@@ -197,4 +197,6 @@
     <string name="queue_add_all_to_playlist">Tambahkan semua ke playlist</string>
     <string name="mixes_yours">Mix Anda</string>
     <string name="mixes_none">Belum ada mix. Terus dengarkan dan YouTube Music akan membuatkannya untuk Anda.</string>
+    <string name="video_audio_mode">Beralih ke audio</string>
+    <string name="video_back_to_video">Kembali ke video</string>
 </resources>

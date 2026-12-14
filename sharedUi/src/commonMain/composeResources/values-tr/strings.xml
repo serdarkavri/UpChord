@@ -197,4 +197,6 @@
     <string name="queue_add_all_to_playlist">Tümünü çalma listesine ekle</string>
     <string name="mixes_yours">Mikslerin</string>
     <string name="mixes_none">Henüz miks yok. Dinlemeye devam et, YouTube Music senin için miksler oluşturacak.</string>
+    <string name="video_audio_mode">Ses moduna geç</string>
+    <string name="video_back_to_video">Videoya dön</string>
 </resources>
