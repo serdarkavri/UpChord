@@ -383,8 +383,24 @@ object AppSettings {
     /** The Dynamic Island: a floating now-playing pill shown while the app is in the background. */
     val dynamicIsland = MutableStateFlow(false)
 
-    /** Where the Dynamic Island sits: 0 start, 1 centre, 2 end, 3 on the front camera. */
-    val dynamicIslandAlign = MutableStateFlow(3)
+    /** Where the classic capsule sits: 0 start, 1 centre, 2 end. See [dynamicIslandLayout]. */
+    val dynamicIslandAlign = MutableStateFlow(1)
+
+    /** Which island: [IslandConfig.MODE_UPCHORD] (drawn by the app) or [IslandConfig.MODE_SYSTEM] (a Live Update). */
+    val dynamicIslandMode = MutableStateFlow(IslandConfig.MODE_UPCHORD)
+
+    /** UpChord's island: around the camera, the classic capsule, or a window in the corner. */
+    val dynamicIslandLayout = MutableStateFlow(IslandConfig.LAYOUT_CAMERA)
+
+    /** What the island is painted with: its style's colours, the artwork's, or [dynamicIslandColor]. */
+    val dynamicIslandColorMode = MutableStateFlow(IslandConfig.COLOR_STYLE)
+    val dynamicIslandColor = MutableStateFlow(IslandConfig.DEFAULT_COLOR)
+
+    /** The frame the artwork is cut to. One of the IslandConfig.SHAPE_ constants. */
+    val dynamicIslandArtShape = MutableStateFlow(IslandConfig.SHAPE_CIRCLE)
+
+    /** Whether the island has been through its setup screen once. */
+    val dynamicIslandSetupDone = MutableStateFlow(false)
 
     /** Vertical nudge of the Dynamic Island from its natural spot, in dp (negative is up). */
     val dynamicIslandOffset = MutableStateFlow(0)
@@ -1197,7 +1213,18 @@ object AppSettings {
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         replayGainAlbum.value = prefs.getBoolean(KEY_REPLAYGAIN_ALBUM, false)
         dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, false)
-        dynamicIslandAlign.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 3).coerceIn(0, 3)
+        // Before there were layouts, 3 meant "on the camera"; that is a layout of its own now.
+        val storedAlign = prefs.getInt(KEY_DYNAMIC_ISLAND_ALIGN, 3)
+        dynamicIslandAlign.value = if (storedAlign == 3) 1 else storedAlign.coerceIn(0, 2)
+        dynamicIslandLayout.value = prefs.getInt(
+            KEY_DYNAMIC_ISLAND_LAYOUT,
+            if (storedAlign == 3) IslandConfig.LAYOUT_CAMERA else IslandConfig.LAYOUT_CLASSIC,
+        ).coerceIn(0, 2)
+        dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
+        dynamicIslandColorMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR_MODE, IslandConfig.COLOR_STYLE).coerceIn(0, 2)
+        dynamicIslandColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR, IslandConfig.DEFAULT_COLOR)
+        dynamicIslandArtShape.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ART_SHAPE, IslandConfig.SHAPE_CIRCLE).coerceIn(0, 4)
+        dynamicIslandSetupDone.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_SETUP_DONE, false)
         dynamicIslandOffset.value = prefs.getInt(KEY_DYNAMIC_ISLAND_OFFSET, 0).coerceIn(-60, 160)
         dynamicIslandOffsetX.value = prefs.getInt(KEY_DYNAMIC_ISLAND_NUDGE_X, 0).coerceIn(-120, 120)
         dynamicIslandStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_STYLE, 3).coerceIn(0, 3)
@@ -2260,8 +2287,90 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND, value).apply()
     }
 
+    fun setDynamicIslandMode(value: Int) {
+        val mode = value.coerceIn(0, 1)
+        dynamicIslandMode.value = mode
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_MODE, mode).apply()
+    }
+
+    fun setDynamicIslandLayout(value: Int) {
+        val layout = value.coerceIn(0, 2)
+        dynamicIslandLayout.value = layout
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LAYOUT, layout).apply()
+    }
+
+    fun setDynamicIslandColorMode(value: Int) {
+        val mode = value.coerceIn(0, 2)
+        dynamicIslandColorMode.value = mode
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_COLOR_MODE, mode).apply()
+    }
+
+    fun setDynamicIslandColor(value: Int) {
+        dynamicIslandColor.value = value
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_COLOR, value).apply()
+    }
+
+    fun setDynamicIslandArtShape(value: Int) {
+        val shape = value.coerceIn(0, 4)
+        dynamicIslandArtShape.value = shape
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_ART_SHAPE, shape).apply()
+    }
+
+    fun setDynamicIslandSetupDone(value: Boolean) {
+        dynamicIslandSetupDone.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_SETUP_DONE, value).apply()
+    }
+
+    /** Every island setting as it stands now. */
+    fun islandConfig(): IslandConfig = IslandConfig(
+        mode = dynamicIslandMode.value,
+        layout = dynamicIslandLayout.value,
+        align = dynamicIslandAlign.value,
+        offsetY = dynamicIslandOffset.value,
+        offsetX = dynamicIslandOffsetX.value,
+        style = dynamicIslandStyle.value,
+        colorMode = dynamicIslandColorMode.value,
+        color = dynamicIslandColor.value,
+        artShape = dynamicIslandArtShape.value,
+        scale = dynamicIslandScale.value,
+        textScale = dynamicIslandTextScale.value,
+        iconScale = dynamicIslandIconScale.value,
+        speed = dynamicIslandSpeed.value,
+        capsule = dynamicIslandCapsule.value,
+        radius = dynamicIslandRadius.value,
+        autoExpand = dynamicIslandAutoExpand.value,
+    )
+
+    /** Writes every island setting at once, as the setup screen saves them. */
+    fun applyIslandConfig(config: IslandConfig) {
+        setDynamicIslandMode(config.mode)
+        setDynamicIslandLayout(config.layout)
+        setDynamicIslandAlign(config.align)
+        setDynamicIslandOffset(config.offsetY)
+        setDynamicIslandOffsetX(config.offsetX)
+        setDynamicIslandStyle(config.style)
+        setDynamicIslandColorMode(config.colorMode)
+        setDynamicIslandColor(config.color)
+        setDynamicIslandArtShape(config.artShape)
+        setDynamicIslandScale(config.scale)
+        setDynamicIslandTextScale(config.textScale)
+        setDynamicIslandIconScale(config.iconScale)
+        setDynamicIslandSpeed(config.speed)
+        setDynamicIslandCapsule(config.capsule)
+        setDynamicIslandRadius(config.radius)
+        setDynamicIslandAutoExpand(config.autoExpand)
+    }
+
+    /** The island settings the listener saved as their own defaults, or the app's when there are none. */
+    fun islandDefaults(): IslandConfig =
+        prefs.getString(KEY_DYNAMIC_ISLAND_DEFAULTS, null)?.let { IslandConfig.fromJson(it) } ?: IslandConfig.FACTORY
+
+    fun saveIslandDefaults(config: IslandConfig) {
+        prefs.edit().putString(KEY_DYNAMIC_ISLAND_DEFAULTS, config.toJson()).apply()
+    }
+
     fun setDynamicIslandAlign(value: Int) {
-        val align = value.coerceIn(0, 3)
+        val align = value.coerceIn(0, 2)
         dynamicIslandAlign.value = align
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_ALIGN, align).apply()
     }
@@ -2789,6 +2898,13 @@ object AppSettings {
     // chosen before it would otherwise keep the island from matching the camera.
     private const val KEY_DYNAMIC_ISLAND_STYLE = "dynamic_island_look"
     private const val KEY_DYNAMIC_ISLAND_NUDGE_X = "dynamic_island_nudge_x"
+    private const val KEY_DYNAMIC_ISLAND_MODE = "dynamic_island_mode"
+    private const val KEY_DYNAMIC_ISLAND_LAYOUT = "dynamic_island_layout"
+    private const val KEY_DYNAMIC_ISLAND_COLOR_MODE = "dynamic_island_color_mode"
+    private const val KEY_DYNAMIC_ISLAND_COLOR = "dynamic_island_color"
+    private const val KEY_DYNAMIC_ISLAND_ART_SHAPE = "dynamic_island_art_shape"
+    private const val KEY_DYNAMIC_ISLAND_SETUP_DONE = "dynamic_island_setup_done"
+    private const val KEY_DYNAMIC_ISLAND_DEFAULTS = "dynamic_island_defaults"
     private const val KEY_DYNAMIC_ISLAND_CAPSULE = "dynamic_island_capsule"
     private const val KEY_DYNAMIC_ISLAND_RADIUS = "dynamic_island_radius"
     private const val KEY_DYNAMIC_ISLAND_AUTO_EXPAND = "dynamic_island_auto_expand"
