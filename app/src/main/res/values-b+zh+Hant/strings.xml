@@ -1717,4 +1717,10 @@
     <string name="rust_ai_block_strict">嚴格 AI 偵測模式</string>
     <string name="rust_ai_block_strict_subtitle">降低 Rust 音訊偵測門檻，同時識別混合與母帶處理的 AI 翻唱</string>
     <string name="rust_ai_block_stopped">偵測到 AI 曲目，已暫停：%1$s</string>
+    <string name="island_system_toggle">系統動態島（即時更新）</string>
+    <string name="island_system_toggle_desc">開啟或關閉手機原生系統動態島（Now Bar / 狀態列膠囊）</string>
+    <string name="dynamic_island_auto_collapse">自動收合等待時間</string>
+    <string name="dynamic_island_auto_collapse_subtitle">展開的動態島恢復為膠囊前的停留時間（1–10 秒）</string>
+    <string name="island_system_show_timer">在系統動態島顯示剩餘時間</string>
+    <string name="island_system_show_timer_desc">關閉後將顯示精巧的等化器律動條，代替歌曲倒數計時</string>
 </resources>

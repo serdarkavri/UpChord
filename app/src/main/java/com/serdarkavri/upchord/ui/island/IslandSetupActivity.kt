@@ -621,6 +621,9 @@ private fun SizeStep(draft: IslandConfig, update: Update) {
         SetupSlider(stringResource(R.string.dynamic_island_speed), draft.speed, 50..250, "%") { value ->
             update { it.copy(speed = value) }
         }
+        SetupSlider(stringResource(R.string.dynamic_island_auto_collapse), draft.autoCollapseSec, 1..10, "s") { value ->
+            update { it.copy(autoCollapseSec = value) }
+        }
         Spacer(Modifier.height(10.dp))
         SetupSwitch(
             title = stringResource(R.string.dynamic_island_auto_expand),

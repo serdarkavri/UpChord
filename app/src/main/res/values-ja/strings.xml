@@ -1718,4 +1718,10 @@
     <string name="rust_ai_block_strict">厳格なAI検出モード</string>
     <string name="rust_ai_block_strict_subtitle">Rust音声解析のしきい値を下げてハイブリッドAIカバーも検出します</string>
     <string name="rust_ai_block_stopped">AI楽曲を検出したため一時停止しました: %1$s</string>
+    <string name="island_system_toggle">システムアイランド (Live Update)</string>
+    <string name="island_system_toggle_desc">端末標準のシステムアイランド（Now Bar / ステータスバーチップ）を有効または無効にします</string>
+    <string name="dynamic_island_auto_collapse">自動折りたたみ時間</string>
+    <string name="dynamic_island_auto_collapse_subtitle">開いたアイランドがカプセルに戻るまでの待機時間（1〜10秒）</string>
+    <string name="island_system_show_timer">システムアイランドに残り時間を表示</string>
+    <string name="island_system_show_timer_desc">オフ時は残り時間の代わりに控えめなイコライザーバーを表示します</string>
 </resources>

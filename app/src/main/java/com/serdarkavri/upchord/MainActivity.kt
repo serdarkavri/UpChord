@@ -374,6 +374,7 @@ import com.serdarkavri.upchord.data.settings.SongSort
 import com.serdarkavri.upchord.playback.beam.UpChordBeamManager
 import com.serdarkavri.upchord.playback.beam.UpChordBeamState
 import com.serdarkavri.upchord.ui.beam.LiquidGlassBeamOverlay
+import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.ui.onboarding.InAppTourOverlay
 import com.serdarkavri.upchord.ui.onboarding.OnboardingScreen
 import com.serdarkavri.upchord.ui.replay.ReplayScreen
@@ -587,10 +588,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        DynamicIsland.onAppForegroundChanged(true)
         UpChordBeamManager.syncReaderMode(this, active = true)
     }
 
     override fun onPause() {
+        DynamicIsland.onAppForegroundChanged(false)
         UpChordBeamManager.syncReaderMode(this, active = false)
         super.onPause()
     }

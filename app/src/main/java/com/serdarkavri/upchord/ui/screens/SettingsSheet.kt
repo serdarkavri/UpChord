@@ -1430,7 +1430,78 @@ fun SettingsScreen(
                 )
             }
             if (islandOn) {
+                if (IslandLiveUpdate.supported) {
+                    val islandLiveUpdate by AppSettings.dynamicIslandLiveUpdate.collectAsStateWithLifecycle()
+                    val systemIslandActive = islandMode == IslandConfig.MODE_SYSTEM && islandLiveUpdate
+                    val systemIslandTitle = stringResource(R.string.island_system_toggle)
+                    val toggleSystemIsland: (Boolean) -> Unit = { enable ->
+                        if (enable) {
+                            AppSettings.setDynamicIslandMode(IslandConfig.MODE_SYSTEM)
+                            AppSettings.setDynamicIslandLiveUpdate(true)
+                        } else {
+                            AppSettings.setDynamicIslandLiveUpdate(false)
+                            if (islandMode == IslandConfig.MODE_SYSTEM) {
+                                AppSettings.setDynamicIslandMode(IslandConfig.MODE_UPCHORD)
+                            }
+                        }
+                    }
+                    row(systemIslandTitle, "dynamic island", "system", "sistem", "ada", "live update", "now bar", "notification") {
+                        SettingsRow(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            title = systemIslandTitle,
+                            subtitle = stringResource(R.string.island_system_toggle_desc),
+                            trailing = {
+                                IosSwitch(
+                                    checked = systemIslandActive,
+                                    onCheckedChange = toggleSystemIsland,
+                                )
+                            },
+                            onClick = { toggleSystemIsland(!systemIslandActive) },
+                        )
+                    }
+                    if (systemIslandActive) {
+                        val islandLiveShowTimer by AppSettings.dynamicIslandLiveShowTimer.collectAsStateWithLifecycle()
+                        val showTimerTitle = stringResource(R.string.island_system_show_timer)
+                        row(showTimerTitle, "dynamic island", "system", "timer", "duration", "equalizer", "süre", "ekolayzır") {
+                            SettingsSubRow(
+                                title = showTimerTitle,
+                                subtitle = stringResource(R.string.island_system_show_timer_desc),
+                                checked = islandLiveShowTimer,
+                                onCheckedChange = AppSettings::setDynamicIslandLiveShowTimer,
+                            )
+                        }
+                    }
+                    if (systemIslandActive && !IslandLiveUpdate.allowed(context)) {
+                        val liveTitle = stringResource(R.string.island_permission_live)
+                        row(liveTitle, "dynamic island", "island", "live update", "permission", "notification") {
+                            SettingsRow(
+                                icon = Icons.Rounded.PictureInPictureAlt,
+                                title = liveTitle,
+                                subtitle = stringResource(R.string.island_permission_live_desc),
+                                onClick = {
+                                    context.startActivity(
+                                        IslandLiveUpdate.promotionSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
                 if (islandMode == IslandConfig.MODE_UPCHORD) {
+                    val islandAutoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsStateWithLifecycle()
+                    val collapseTitle = stringResource(R.string.dynamic_island_auto_collapse)
+                    row(collapseTitle, "dynamic island", "island", "duration", "timer", "süre", "kapsül", "kapanma") {
+                        SettingsRow(
+                            icon = Icons.Rounded.PictureInPictureAlt,
+                            title = collapseTitle,
+                            subtitle = stringResource(R.string.dynamic_island_auto_collapse_subtitle),
+                            value = "${islandAutoCollapseSec}s",
+                            onClick = {
+                                val next = if (islandAutoCollapseSec >= 10) 1 else islandAutoCollapseSec + 1
+                                AppSettings.setDynamicIslandAutoCollapseSec(next)
+                            },
+                        )
+                    }
                     val islandAbove by DynamicIsland.accessibilityConnected.collectAsStateWithLifecycle()
                     val aboveTitle = stringResource(R.string.dynamic_island_above)
                     row(aboveTitle, "dynamic island", "island", "status bar", "accessibility", "above") {
@@ -1460,38 +1531,6 @@ fun SettingsScreen(
                                             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                             Uri.parse("package:${context.packageName}"),
                                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                } else if (IslandLiveUpdate.supported) {
-                    val islandLiveUpdate by AppSettings.dynamicIslandLiveUpdate.collectAsStateWithLifecycle()
-                    val liveToggleTitle = stringResource(R.string.island_live_update_toggle)
-                    row(liveToggleTitle, "dynamic island", "island", "live update", "originos", "vivo", "notification") {
-                        SettingsRow(
-                            icon = Icons.Rounded.PictureInPictureAlt,
-                            title = liveToggleTitle,
-                            subtitle = stringResource(R.string.island_live_update_toggle_desc),
-                            trailing = {
-                                IosSwitch(
-                                    checked = islandLiveUpdate,
-                                    onCheckedChange = AppSettings::setDynamicIslandLiveUpdate,
-                                )
-                            },
-                            onClick = { AppSettings.setDynamicIslandLiveUpdate(!islandLiveUpdate) },
-                        )
-                    }
-                    if (islandLiveUpdate && !IslandLiveUpdate.allowed(context)) {
-                        val liveTitle = stringResource(R.string.island_permission_live)
-                        row(liveTitle, "dynamic island", "island", "live update", "permission", "notification") {
-                            SettingsRow(
-                                icon = Icons.Rounded.PictureInPictureAlt,
-                                title = liveTitle,
-                                subtitle = stringResource(R.string.island_permission_live_desc),
-                                onClick = {
-                                    context.startActivity(
-                                        IslandLiveUpdate.promotionSettingsIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 },
                             )

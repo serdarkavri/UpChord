@@ -1593,4 +1593,10 @@
     <string name="rust_ai_block_strict">엄격한 AI 감지 모드</string>
     <string name="rust_ai_block_strict_subtitle">하이브리드 및 마스터링된 AI 커버도 잡도록 Rust 오디오 임계값을 낮춥니다</string>
     <string name="rust_ai_block_stopped">AI 트랙이 감지되어 일시정지됨: %1$s</string>
+    <string name="island_system_toggle">시스템 아일랜드 (실시간 업데이트)</string>
+    <string name="island_system_toggle_desc">휴대전화의 기본 시스템 아일랜드(Now Bar / 상태 표시줄 칩)를 켜거나 끕니다</string>
+    <string name="dynamic_island_auto_collapse">자동 축소 대기 시간</string>
+    <string name="dynamic_island_auto_collapse_subtitle">열린 아일랜드가 캡슐로 돌아가기 전 유지되는 시간 (1~10초)</string>
+    <string name="island_system_show_timer">시스템 아일랜드에 남은 시간 표시</string>
+    <string name="island_system_show_timer_desc">끄면 곡 남은 시간 대신 작은 이퀄라이저 막대가 표시됩니다</string>
 </resources>

@@ -43,8 +43,12 @@ internal object IslandLiveUpdate {
     /** How far the expected end may drift (a seek, a stall) before the countdown is re-posted. */
     private const val DRIFT_MS = 3_000L
 
+    private val EQ_FRAMES = arrayOf("▂▆▄▇", "▆▃▇▅", "▄▇▂▆", "▇▅▆▃")
+    private const val EQ_PAUSED = "▁▁▁▁"
+
     private var postedKey: String? = null
     private var postedEnd = 0L
+    private var eqStep = 0
     private var artUrl: String? = null
     private var art: Bitmap? = null
 
@@ -76,18 +80,29 @@ internal object IslandLiveUpdate {
     }
 
     /** Posts or updates the Live Update for [track]. Cheap when nothing changed. */
-    suspend fun show(context: Context, track: MediaWidgetSnapshot) {
+    suspend fun show(context: Context, track: MediaWidgetSnapshot, showTimer: Boolean = false) {
         if (Build.VERSION.SDK_INT < 36) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!manager.areNotificationsEnabled()) return
         val player = IslandPlayer.current()
-        val remaining = if (player != null && track.isPlaying) {
+        val remaining = if (showTimer && player != null && track.isPlaying) {
             val duration = player.duration
             if (duration != C.TIME_UNSET && duration > 0L) (duration - player.currentPosition).coerceAtLeast(0L) else null
         } else {
             null
         }
         val end = remaining?.let { System.currentTimeMillis() + it } ?: 0L
+        val eqGlyph = if (!showTimer) {
+            if (track.isPlaying) {
+                val frame = EQ_FRAMES[eqStep % EQ_FRAMES.size]
+                eqStep = (eqStep + 1) % EQ_FRAMES.size
+                frame
+            } else {
+                EQ_PAUSED
+            }
+        } else {
+            null
+        }
         val key = listOf(
             track.mediaId,
             track.title,
@@ -96,9 +111,11 @@ internal object IslandLiveUpdate {
             track.isPlaying,
             track.hasPrevious,
             track.hasNext,
+            showTimer,
             remaining != null,
+            eqGlyph.orEmpty(),
         ).joinToString("|")
-        if (key == postedKey && (end == 0L || abs(end - postedEnd) < DRIFT_MS)) return
+        if (key == postedKey && (!showTimer || end == 0L || abs(end - postedEnd) < DRIFT_MS)) return
         ensureChannel(context, manager)
         if (track.artworkUrl != artUrl) {
             // Set only once loaded: cancelled halfway, the next call tries again.
@@ -107,7 +124,7 @@ internal object IslandLiveUpdate {
             artUrl = track.artworkUrl
         }
         try {
-            manager.notify(NOTIFICATION_ID, build(context, track, art, end))
+            manager.notify(NOTIFICATION_ID, build(context, track, art, end, eqGlyph))
             postedKey = key
             postedEnd = end
         } catch (error: Exception) {
@@ -128,7 +145,13 @@ internal object IslandLiveUpdate {
     }
 
     @RequiresApi(36)
-    private fun build(context: Context, track: MediaWidgetSnapshot, art: Bitmap?, end: Long): Notification {
+    private fun build(
+        context: Context,
+        track: MediaWidgetSnapshot,
+        art: Bitmap?,
+        end: Long,
+        eqGlyph: String?,
+    ): Notification {
         val title = track.title.ifBlank { context.getString(R.string.app_name) }
         val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_logo)
@@ -139,10 +162,10 @@ internal object IslandLiveUpdate {
             .setOnlyAlertOnce(true)
             .setLocalOnly(true)
             .setContentIntent(openPlayer(context))
-            // What the status bar chip says: the song, as much of it as fits.
-            .setShortCriticalText(title)
+            // What the status bar chip says: subtle equalizer bars (default) or the song title.
+            .setShortCriticalText(eqGlyph ?: title)
             .setRequestPromotedOngoing(true)
-        if (end > 0L) {
+        if (eqGlyph == null && end > 0L) {
             builder.setWhen(end)
                 .setShowWhen(true)
                 .setUsesChronometer(true)

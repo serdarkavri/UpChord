@@ -126,7 +126,7 @@ private const val WAVE_ROW_DP = 20f
 internal const val WINDOW_SETTLE_MS = 48L
 
 /** How long a tapped-open island stays open without being touched again. */
-private const val OPEN_MS = 6_000L
+private const val DEFAULT_OPEN_SEC = 3
 
 /** Gap between the open island and the screen's sides. */
 private const val OPEN_SIDE_MARGIN_DP = 13f
@@ -709,12 +709,13 @@ internal fun OverlayIsland(
             expanded = true
         }
     }
+    val appForeground by DynamicIsland.inForeground.collectAsState()
     LaunchedEffect(track.mediaId) {
-        if (config.autoExpand && track.hasTrack) open()
+        if (config.autoExpand && track.hasTrack && !appForeground) open()
     }
     LaunchedEffect(expanded, touches) {
         if (expanded) {
-            delay(OPEN_MS)
+            delay(config.autoCollapseSec.coerceIn(1, 10) * 1_000L)
             expanded = false
         } else {
             delay((700f / k).toLong())
@@ -785,6 +786,7 @@ internal fun rememberIslandConfig(): IslandConfig {
     val capsule by AppSettings.dynamicIslandCapsule.collectAsState()
     val radius by AppSettings.dynamicIslandRadius.collectAsState()
     val autoExpand by AppSettings.dynamicIslandAutoExpand.collectAsState()
+    val autoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsState()
     val window by AppSettings.dynamicIslandWindow.collectAsState()
     return IslandConfig(
         mode = mode,
@@ -803,6 +805,7 @@ internal fun rememberIslandConfig(): IslandConfig {
         capsule = capsule,
         radius = radius,
         autoExpand = autoExpand,
+        autoCollapseSec = autoCollapseSec,
         window = window,
     )
 }

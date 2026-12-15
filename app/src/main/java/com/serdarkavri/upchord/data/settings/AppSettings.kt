@@ -396,6 +396,8 @@ object AppSettings {
      * MediaSession) and on for other Android 16+ ROMs such as Vivo OriginOS.
      */
     val dynamicIslandLiveUpdate = MutableStateFlow(defaultDynamicIslandLiveUpdate())
+    /** Whether System Island (Live Update) shows the countdown timer instead of equalizer bars. */
+    val dynamicIslandLiveShowTimer = MutableStateFlow(false)
 
     /** Rust DSP: adaptive dual-band noise reduction (hiss + broadband expander). */
     val rustNoiseReduction = MutableStateFlow(false)
@@ -447,6 +449,7 @@ object AppSettings {
 
     /** Whether the Dynamic Island opens by itself for a moment when the song changes. */
     val dynamicIslandAutoExpand = MutableStateFlow(false)
+    val dynamicIslandAutoCollapseSec = MutableStateFlow(3)
 
     /** Dynamic Island sizes and speed, in percent of the default. */
     val dynamicIslandScale = MutableStateFlow(100)
@@ -1257,6 +1260,7 @@ object AppSettings {
         ).coerceIn(0, 2)
         dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
         dynamicIslandLiveUpdate.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, defaultDynamicIslandLiveUpdate())
+        dynamicIslandLiveShowTimer.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, false)
         rustNoiseReduction.value = prefs.getBoolean(KEY_RUST_NOISE_REDUCTION, false)
         rustDeCrackle.value = prefs.getBoolean(KEY_RUST_DE_CRACKLE, false)
         rustAudioBoostDb.value = prefs.getInt(KEY_RUST_AUDIO_BOOST_DB, 0).coerceIn(0, 12)
@@ -1276,6 +1280,7 @@ object AppSettings {
         dynamicIslandCapsule.value = prefs.getInt(KEY_DYNAMIC_ISLAND_CAPSULE, 100).coerceIn(0, 100)
         dynamicIslandRadius.value = prefs.getInt(KEY_DYNAMIC_ISLAND_RADIUS, 28).coerceIn(8, 44)
         dynamicIslandAutoExpand.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_AUTO_EXPAND, false)
+        dynamicIslandAutoCollapseSec.value = prefs.getInt(KEY_DYNAMIC_ISLAND_AUTO_COLLAPSE_SEC, 3).coerceIn(1, 10)
         dynamicIslandScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_SCALE, 100).coerceIn(70, 160)
         dynamicIslandTextScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_TEXT, 100).coerceIn(70, 150)
         dynamicIslandIconScale.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ICON, 100).coerceIn(70, 150)
@@ -2349,6 +2354,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, value).apply()
     }
 
+    fun setDynamicIslandLiveShowTimer(value: Boolean) {
+        dynamicIslandLiveShowTimer.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, value).apply()
+    }
+
     fun setRustNoiseReduction(value: Boolean) {
         rustNoiseReduction.value = value
         prefs.edit().putBoolean(KEY_RUST_NOISE_REDUCTION, value).apply()
@@ -2434,6 +2444,7 @@ object AppSettings {
         capsule = dynamicIslandCapsule.value,
         radius = dynamicIslandRadius.value,
         autoExpand = dynamicIslandAutoExpand.value,
+        autoCollapseSec = dynamicIslandAutoCollapseSec.value,
         window = dynamicIslandWindow.value,
     )
 
@@ -2455,6 +2466,7 @@ object AppSettings {
         setDynamicIslandCapsule(config.capsule)
         setDynamicIslandRadius(config.radius)
         setDynamicIslandAutoExpand(config.autoExpand)
+        setDynamicIslandAutoCollapseSec(config.autoCollapseSec)
         setDynamicIslandWindow(config.window)
     }
 
@@ -2505,6 +2517,12 @@ object AppSettings {
     fun setDynamicIslandAutoExpand(value: Boolean) {
         dynamicIslandAutoExpand.value = value
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_AUTO_EXPAND, value).apply()
+    }
+
+    fun setDynamicIslandAutoCollapseSec(value: Int) {
+        val clamped = value.coerceIn(1, 10)
+        dynamicIslandAutoCollapseSec.value = clamped
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_AUTO_COLLAPSE_SEC, clamped).apply()
     }
 
     fun setDynamicIslandStyle(value: Int) {
@@ -3003,6 +3021,7 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_NUDGE_X = "dynamic_island_nudge_x"
     private const val KEY_DYNAMIC_ISLAND_MODE = "dynamic_island_mode"
     private const val KEY_DYNAMIC_ISLAND_LIVE_UPDATE = "dynamic_island_live_update"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER = "dynamic_island_live_show_timer"
     private const val KEY_RUST_NOISE_REDUCTION = "rust_noise_reduction"
     private const val KEY_RUST_DE_CRACKLE = "rust_de_crackle"
     private const val KEY_RUST_AUDIO_BOOST_DB = "rust_audio_boost_db"
@@ -3019,6 +3038,7 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_CAPSULE = "dynamic_island_capsule"
     private const val KEY_DYNAMIC_ISLAND_RADIUS = "dynamic_island_radius"
     private const val KEY_DYNAMIC_ISLAND_AUTO_EXPAND = "dynamic_island_auto_expand"
+    private const val KEY_DYNAMIC_ISLAND_AUTO_COLLAPSE_SEC = "dynamic_island_auto_collapse_sec"
     private const val KEY_DYNAMIC_ISLAND_WINDOW = "dynamic_island_window"
     private const val KEY_DYNAMIC_ISLAND_SCALE = "dynamic_island_scale"
     private const val KEY_DYNAMIC_ISLAND_TEXT = "dynamic_island_text"

@@ -1790,4 +1790,10 @@
     <string name="rust_ai_block_strict">Строгий режим ИИ</string>
     <string name="rust_ai_block_strict_subtitle">Снижает порог Rust-анализа звука для обнаружения гибридных ИИ-каверов</string>
     <string name="rust_ai_block_stopped">Обнаружен ИИ-трек, пауза: %1$s</string>
+    <string name="island_system_toggle">Системный остров (Live Update)</string>
+    <string name="island_system_toggle_desc">Включает или отключает встроенный системный остров телефона (Now Bar / чип в строке состояния)</string>
+    <string name="dynamic_island_auto_collapse">Время автосворачивания</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Сколько секунд открытый остров остаётся на экране до возврата в капсулу (1–10 с)</string>
+    <string name="island_system_show_timer">Показывать оставшееся время в системном острове</string>
+    <string name="island_system_show_timer_desc">Если выключено, вместо таймера отображаются аккуратные полоски эквалайзера</string>
 </resources>

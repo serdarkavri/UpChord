@@ -1752,4 +1752,10 @@
     <string name="rust_ai_block_strict">Sensibilité IA stricte</string>
     <string name="rust_ai_block_strict_subtitle">Abaisse le seuil audio Rust pour détecter aussi les reprises IA hybrides</string>
     <string name="rust_ai_block_stopped">Piste IA détectée, mise en pause : %1$s</string>
+    <string name="island_system_toggle">Île système (Live Update)</string>
+    <string name="island_system_toggle_desc">Active ou désactive l\'île système native du téléphone (Now Bar / puce de barre d\'état)</string>
+    <string name="dynamic_island_auto_collapse">Délai de fermeture auto</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Durée d\'ouverture de l\'îlot avant de revenir en capsule (1–10 s)</string>
+    <string name="island_system_show_timer">Afficher le temps restant dans l\'île système</string>
+    <string name="island_system_show_timer_desc">Désactivé : affiche de petites barres d\'égaliseur au lieu du compte à rebours</string>
 </resources>

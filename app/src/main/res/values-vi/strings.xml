@@ -1657,4 +1657,10 @@
     <string name="rust_ai_block_strict">Độ nhạy AI nghiêm ngặt</string>
     <string name="rust_ai_block_strict_subtitle">Hạ ngưỡng phân tích âm thanh Rust để phát hiện cả bản cover AI lai</string>
     <string name="rust_ai_block_stopped">Đã phát hiện bài hát AI, tạm dừng: %1$s</string>
+    <string name="island_system_toggle">Đảo hệ thống (Live Update)</string>
+    <string name="island_system_toggle_desc">Bật hoặc tắt đảo hệ thống gốc của điện thoại (Now Bar / chip thanh trạng thái)</string>
+    <string name="dynamic_island_auto_collapse">Thời gian tự thu gọn</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Thời gian đảo mở hiển thị trước khi quay về dạng viên thuốc (1–10 giây)</string>
+    <string name="island_system_show_timer">Hiển thị thời gian còn lại trên Đảo hệ thống</string>
+    <string name="island_system_show_timer_desc">Khi tắt, hiển thị các thanh bộ cân bằng nhỏ thay cho đồng hồ đếm ngược</string>
 </resources>

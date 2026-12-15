@@ -1717,4 +1717,10 @@
     <string name="rust_ai_block_strict">严格 AI 检测模式</string>
     <string name="rust_ai_block_strict_subtitle">降低 Rust 音频检测阈值，同时识别混合与母带处理的 AI 翻唱</string>
     <string name="rust_ai_block_stopped">检测到 AI 曲目，已暂停：%1$s</string>
+    <string name="island_system_toggle">系统灵动岛（实时更新）</string>
+    <string name="island_system_toggle_desc">开启或关闭手机原生系统灵动岛（Now Bar / 状态栏胶囊）</string>
+    <string name="dynamic_island_auto_collapse">自动收起等待时间</string>
+    <string name="dynamic_island_auto_collapse_subtitle">展开的灵动岛恢复为胶囊前的停留时间（1–10 秒）</string>
+    <string name="island_system_show_timer">在系统灵动岛显示剩余时间</string>
+    <string name="island_system_show_timer_desc">关闭后将显示精巧的均衡器律动条，代替歌曲倒计时</string>
 </resources>

@@ -75,6 +75,7 @@ object DynamicIsland {
 
     /** How often a wanted island is checked and put back if it is gone. */
     private const val HEARTBEAT_MS = 2_500L
+    private const val LIVE_EQ_HEARTBEAT_MS = 1_100L
 
     /**
      * How long the island waits out a moment with no track. Between two tracks,
@@ -93,6 +94,7 @@ object DynamicIsland {
         val enabled: Boolean,
         val mode: Int,
         val liveUpdate: Boolean,
+        val showTimer: Boolean,
     )
 
     private class Target(val context: Context, val type: Int)
@@ -100,6 +102,7 @@ object DynamicIsland {
     private val snapshot = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
     private val shown = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
     private val setupOpen = MutableStateFlow(false)
+    private val appForeground = MutableStateFlow(false)
     private val environment = MutableStateFlow(0)
     private val accessibility = MutableStateFlow(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -111,6 +114,9 @@ object DynamicIsland {
 
     /** The track the overlay draws: the last real one, kept through a gap between tracks. */
     internal val shownTrack: StateFlow<MediaWidgetSnapshot> = shown.asStateFlow()
+
+    /** True while [MainActivity] is resumed in the foreground. */
+    internal val inForeground: StateFlow<Boolean> = appForeground.asStateFlow()
 
     /** The playback service's latest state, as it reported it. */
     internal val currentTrack: StateFlow<MediaWidgetSnapshot> = snapshot.asStateFlow()
@@ -156,11 +162,19 @@ object DynamicIsland {
                     AppSettings.dynamicIsland,
                     AppSettings.dynamicIslandMode,
                     AppSettings.dynamicIslandLiveUpdate,
-                ) { on, mode, liveUpdate ->
-                    Triple(on, mode, liveUpdate)
+                    AppSettings.dynamicIslandLiveShowTimer,
+                ) { on, mode, liveUpdate, showTimer ->
+                    arrayOf<Any>(on, mode, liveUpdate, showTimer)
                 },
-            ) { (track, setup, _), (on, mode, liveUpdate) ->
-                Inputs(track, setup, on, mode, liveUpdate)
+            ) { (track, setup, _), cfg ->
+                Inputs(
+                    track = track,
+                    setupOpen = setup,
+                    enabled = cfg[0] as Boolean,
+                    mode = cfg[1] as Int,
+                    liveUpdate = cfg[2] as Boolean,
+                    showTimer = cfg[3] as Boolean,
+                )
             }.collectLatest(::reconcile)
         }
     }
@@ -176,6 +190,10 @@ object DynamicIsland {
      */
     internal fun onSetupVisible(visible: Boolean) {
         setupOpen.value = visible
+    }
+
+    internal fun onAppForegroundChanged(foreground: Boolean) {
+        appForeground.value = foreground
     }
 
     internal fun onAccessibilityChanged(connected: Boolean) {
@@ -231,7 +249,19 @@ object DynamicIsland {
                     return
                 }
             }
-            delay(if (mode == Mode.SHOW) HEARTBEAT_MS else 500L)
+            val liveEqTick = mode == Mode.SHOW &&
+                input.mode == IslandConfig.MODE_SYSTEM &&
+                IslandLiveUpdate.supported &&
+                input.liveUpdate &&
+                !input.showTimer &&
+                input.track.isPlaying
+            delay(
+                when {
+                    liveEqTick -> LIVE_EQ_HEARTBEAT_MS
+                    mode == Mode.SHOW -> HEARTBEAT_MS
+                    else -> 500L
+                },
+            )
         }
     }
 
@@ -245,7 +275,7 @@ object DynamicIsland {
         if (input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported) {
             removeOverlay()
             if (input.liveUpdate) {
-                IslandLiveUpdate.show(application, input.track)
+                IslandLiveUpdate.show(application, input.track, input.showTimer)
             } else {
                 IslandLiveUpdate.hide(application)
             }

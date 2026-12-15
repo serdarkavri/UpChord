@@ -1690,4 +1690,10 @@
     <string name="rust_ai_block_strict">Sensibilità IA rigorosa</string>
     <string name="rust_ai_block_strict_subtitle">Abbassa la soglia audio Rust per rilevare anche le cover IA ibride</string>
     <string name="rust_ai_block_stopped">Brano IA rilevato, in pausa: %1$s</string>
+    <string name="island_system_toggle">Isola di sistema (Live Update)</string>
+    <string name="island_system_toggle_desc">Attiva o disattiva l\'isola di sistema nativa del telefono (Now Bar / chip nella barra di stato)</string>
+    <string name="dynamic_island_auto_collapse">Tempo di chiusura automatica</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Quanto resta aperta l\'isola prima di tornare a capsula (1–10 s)</string>
+    <string name="island_system_show_timer">Mostra tempo rimanente nell\'isola di sistema</string>
+    <string name="island_system_show_timer_desc">Se disattivato, mostra barre equalizzatore discrete al posto del conto alla rovescia</string>
 </resources>

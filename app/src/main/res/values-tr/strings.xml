@@ -1703,4 +1703,10 @@
     <string name="rust_ai_block_strict">Hassas yapay zeka modu</string>
     <string name="rust_ai_block_strict_subtitle">Hibrit ve masterlanmış AI cover\'ları da yakalamak için Rust ses eşiğini düşürür</string>
     <string name="rust_ai_block_stopped">Yapay zeka parçası tespit edildi, durduruldu: %1$s</string>
+    <string name="island_system_toggle">Sistem Adası (Canlı Güncelleme)</string>
+    <string name="island_system_toggle_desc">Telefonun kendi sistem adasını (Now Bar / durum çubuğu çipi) etkinleştirir veya devre dışı bırakır</string>
+    <string name="dynamic_island_auto_collapse">Kapsüle dönüş süresi</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Açılan Dinamik Ada\'nın kapsül haline dönmeden önce açık kalma süresi (1–10 sn)</string>
+    <string name="island_system_show_timer">Sistem adasında kalan süreyi göster</string>
+    <string name="island_system_show_timer_desc">Kapalıyken şarkı süresi yerine ufak ekolayzır çubukları gösterilir</string>
 </resources>

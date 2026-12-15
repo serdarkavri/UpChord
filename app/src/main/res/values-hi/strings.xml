@@ -1746,4 +1746,10 @@
     <string name="rust_ai_block_strict">सख्त AI संवेदनशीलता</string>
     <string name="rust_ai_block_strict_subtitle">हाइब्रिड और मास्टर्ड AI कवर पकड़ने के लिए Rust ऑडियो सीमा कम करें</string>
     <string name="rust_ai_block_stopped">AI ट्रैक मिला, रोका गया: %1$s</string>
+    <string name="island_system_toggle">सिस्टम आइलैंड (लाइव अपडेट)</string>
+    <string name="island_system_toggle_desc">फ़ोन के नेटिव सिस्टम आइलैंड (Now Bar / स्टेटस बार चिप) को चालू या बंद करें</string>
+    <string name="dynamic_island_auto_collapse">ऑटो-कोलैप्स समय</string>
+    <string name="dynamic_island_auto_collapse_subtitle">कैप्सूल में लौटने से पहले खुला आइलैंड कितनी देर रहेगा (1–10 सेकंड)</string>
+    <string name="island_system_show_timer">सिस्टम आइलैंड में बचा हुआ समय दिखाएं</string>
+    <string name="island_system_show_timer_desc">बंद होने पर गाने के टाइमर के बजाय हल्की इक्वलाइज़र बार दिखती हैं</string>
 </resources>

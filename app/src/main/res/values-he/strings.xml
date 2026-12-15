@@ -1756,4 +1756,10 @@
     <string name="rust_ai_block_strict">רגישות AI מחמירה</string>
     <string name="rust_ai_block_strict_subtitle">מנמיך את סף ניתוח השמע ב-Rust לזיהוי גם של גרסאות AI היברידיות</string>
     <string name="rust_ai_block_stopped">זוהתה רצועת AI, הושהה: %1$s</string>
+    <string name="island_system_toggle">אי מערכת (עדכון חי)</string>
+    <string name="island_system_toggle_desc">מפעיל או משבית את אי המערכת המובנה של הטלפון (Now Bar / שבב שורת המצב)</string>
+    <string name="dynamic_island_auto_collapse">זמן סגירה אוטומטי</string>
+    <string name="dynamic_island_auto_collapse_subtitle">כמה זמן האי הפתוח נשאר מוצג לפני החזרה לקפסולה (1–10 שנ\')</string>
+    <string name="island_system_show_timer">הצג זמן נותר באי המערכת</string>
+    <string name="island_system_show_timer_desc">כאשר כבוי, מוצגים פסי אקולייזר עדינים במקום ספירה לאחור של השיר</string>
 </resources>

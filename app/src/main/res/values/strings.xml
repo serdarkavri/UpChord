@@ -1628,4 +1628,10 @@
     <string name="rust_ai_block_strict">Strict AI sensitivity</string>
     <string name="rust_ai_block_strict_subtitle">Lower Rust audio forensics threshold to catch hybrid &amp; mastered AI covers too</string>
     <string name="rust_ai_block_stopped">AI track detected, paused: %1$s</string>
+    <string name="island_system_toggle">System Island (Live Update)</string>
+    <string name="island_system_toggle_desc">Enable or disable the phone\'s native system island (Now Bar / status bar chip)</string>
+    <string name="dynamic_island_auto_collapse">Auto-collapse delay</string>
+    <string name="dynamic_island_auto_collapse_subtitle">How long the expanded island stays open before returning to its capsule (tap to adjust)</string>
+    <string name="island_system_show_timer">Show remaining time in System Island</string>
+    <string name="island_system_show_timer_desc">When off, displays subtle equalizer bars instead of the song countdown timer</string>
 </resources>

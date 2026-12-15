@@ -1723,4 +1723,10 @@
     <string name="rust_ai_block_strict">โหมดตรวจจับ AI เข้มงวด</string>
     <string name="rust_ai_block_strict_subtitle">ลดเกณฑ์วิเคราะห์เสียง Rust เพื่อตรวจจับเพลงคัฟเวอร์ AI แบบไฮบริดด้วย</string>
     <string name="rust_ai_block_stopped">ตรวจพบเพลง AI หยุดเล่นชั่วคราว: %1$s</string>
+    <string name="island_system_toggle">เกาะระบบ (Live Update)</string>
+    <string name="island_system_toggle_desc">เปิดหรือปิดเกาะระบบของโทรศัพท์ (Now Bar / ชิปแถบสถานะ)</string>
+    <string name="dynamic_island_auto_collapse">เวลาพับกลับอัตโนมัติ</string>
+    <string name="dynamic_island_auto_collapse_subtitle">ระยะเวลาที่เกาะเปิดค้างไว้ก่อนกลับเป็นแคปซูล (1–10 วินาที)</string>
+    <string name="island_system_show_timer">แสดงเวลาที่เหลือบนเกาะระบบ</string>
+    <string name="island_system_show_timer_desc">เมื่อปิด จะแสดงแถบอีควอไลเซอร์ขนาดเล็กแทนตัวนับเวลาถอยหลังของเพลง</string>
 </resources>

@@ -1746,4 +1746,10 @@
     <string name="rust_ai_block_strict">Strenge KI-Empfindlichkeit</string>
     <string name="rust_ai_block_strict_subtitle">Senkt die Rust-Audio-Schwelle, um auch hybride und gemasterte KI-Cover zu erkennen</string>
     <string name="rust_ai_block_stopped">KI-Titel erkannt, pausiert: %1$s</string>
+    <string name="island_system_toggle">System-Insel (Live-Update)</string>
+    <string name="island_system_toggle_desc">Aktiviert oder deaktiviert die native System-Insel des Telefons (Now Bar / Statusleisten-Chip)</string>
+    <string name="dynamic_island_auto_collapse">Automatisch schließen nach</string>
+    <string name="dynamic_island_auto_collapse_subtitle">Wie lange die geöffnete Insel offen bleibt, bevor sie zur Kapsel zurückkehrt (1–10 s)</string>
+    <string name="island_system_show_timer">Restzeit in der System-Insel anzeigen</string>
+    <string name="island_system_show_timer_desc">Wenn aus, werden statt des Countdowns dezente Equalizer-Balken angezeigt</string>
 </resources>

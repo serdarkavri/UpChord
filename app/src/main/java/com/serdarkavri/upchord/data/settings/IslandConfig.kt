@@ -28,6 +28,8 @@ data class IslandConfig(
     val capsule: Int = 100,
     val radius: Int = 32,
     val autoExpand: Boolean = false,
+    /** How many seconds the expanded island stays open before returning to its capsule (1..10). */
+    val autoCollapseSec: Int = 3,
     /** The open island's outline: one of the WINDOW_ shapes. */
     val window: Int = WINDOW_OVAL,
 ) {
@@ -48,6 +50,7 @@ data class IslandConfig(
         .put("capsule", capsule)
         .put("radius", radius)
         .put("autoExpand", autoExpand)
+        .put("autoCollapseSec", autoCollapseSec)
         .put("window", window)
         .toString()
 
@@ -141,6 +144,7 @@ data class IslandConfig(
                 capsule = json.optInt("capsule", base.capsule),
                 radius = json.optInt("radius", base.radius),
                 autoExpand = json.optBoolean("autoExpand", base.autoExpand),
+                autoCollapseSec = json.optInt("autoCollapseSec", base.autoCollapseSec).coerceIn(1, 10),
                 window = json.optInt("window", base.window).coerceIn(WINDOW_ROUNDED, WINDOW_CAPSULE),
             )
         }.getOrNull()
