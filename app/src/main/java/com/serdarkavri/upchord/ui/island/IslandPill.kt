@@ -216,8 +216,8 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
         IslandConfig.LAYOUT_CAMERA -> {
             compactH = cameraCompactDp(geo, s)
             val art = compactH - 8f
-            // A capsule in proportion, never so short that the camera crowds the ends.
-            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (art + 14f) + 8f)
+            // A sleek capsule in proportion that hugs the camera without crowding status-bar pills.
+            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (art + 9f) + 6f)
             artClosed = Slot(4f, 4f, art, art)
             // Mirrors the artwork at the other end.
             barsClosed = Slot(compactW - 4f - art / 2f - barsW / 2f, (compactH - barsH) / 2f, barsW, barsH)
@@ -408,6 +408,7 @@ internal fun IslandPill(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
     onInteract: () -> Unit,
+    collapsedShiftX: Float = 0f,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -467,6 +468,7 @@ internal fun IslandPill(
                 val swell = 1f + (over * OVERSHOOT_SCALE).coerceIn(0f, MAX_SWELL)
                 scaleX = swell
                 scaleY = swell
+                translationX = mix(collapsedShiftX, 0f, open.value.coerceIn(0f, 1f)).dp.toPx()
                 transformOrigin = TransformOrigin(0.5f, 0f)
             }
             // Open, the island hangs below the status bar: it moves down as it grows.
@@ -534,7 +536,7 @@ internal fun IslandPill(
                     flat = plain,
                 )
             }
-            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.68f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.74f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.Shuffle,
                     label = stringResource(R.string.shuffle),
@@ -548,7 +550,7 @@ internal fun IslandPill(
                     shuffle = shuffle?.not()
                 }
             }
-            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.68f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.74f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipPrevious,
                     label = stringResource(R.string.island_previous),
@@ -563,7 +565,7 @@ internal fun IslandPill(
             }
             Box(
                 Modifier.layoutId(Part.PLAY).morph(open, metrics.play) { f ->
-                    if (metrics.playWhenClosed) 1f else fade(f, 0.65f, 0.98f)
+                    if (metrics.playWhenClosed) 1f else fade(f, 0.74f, 0.98f)
                 },
             ) {
                 PlayButton(
@@ -577,7 +579,7 @@ internal fun IslandPill(
                     if (playing) controls.pause() else controls.play()
                 }
             }
-            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.68f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.74f, 0.98f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipNext,
                     label = stringResource(R.string.island_next_track),
@@ -621,13 +623,16 @@ internal fun IslandPill(
         // card were pushed out past its edge and clipped.
         val f = open.value.coerceIn(0f, 1f)
         val widthDp = mix(metrics.compactW, metrics.expandedW, f)
+        val heightDp = mix(metrics.compactH, metrics.expandedH, f)
         val width = widthDp.dp.roundToPx()
-        val height = mix(metrics.compactH, metrics.expandedH, f).dp.roundToPx()
+        val height = heightDp.dp.roundToPx()
         // Both sets of positions are kept centred in the card as it grows:
         // the card grows from its middle, and parts held to its left edge
         // slid sideways under the outline and were cut off on the right.
         val closedShift = (widthDp - metrics.compactW) / 2f
         val openShift = (widthDp - metrics.expandedW) / 2f
+        // Bottom controls ride with the growing bottom edge so they are never sliced in half.
+        val openShiftY = heightDp - metrics.expandedH
         val placed = measurables.map { measurable ->
             val part = measurable.layoutId as Part
             val slots = metrics.slots(part)
@@ -647,9 +652,15 @@ internal fun IslandPill(
                     placeable.place(0, 0)
                 } else {
                     val (from, to) = slots
+                    val bottomAnchored = part == Part.PROGRESS ||
+                        part == Part.SHUFFLE ||
+                        part == Part.PREV ||
+                        part == Part.NEXT ||
+                        (part == Part.PLAY && !metrics.playWhenClosed)
+                    val yDp = if (bottomAnchored) to.y + openShiftY else mix(from.y, to.y, f)
                     placeable.place(
                         mix(from.x + closedShift, to.x + openShift, f).dp.roundToPx(),
-                        mix(from.y, to.y, f).dp.roundToPx(),
+                        yDp.dp.roundToPx(),
                     )
                 }
             }
@@ -670,11 +681,15 @@ internal fun IslandPill(
 internal fun OverlayIsland(
     track: MediaWidgetSnapshot,
     geo: IslandGeo,
+    belowStatusBar: Boolean = false,
     onWindowExpandedChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val config = rememberIslandConfig()
     val metrics = remember(config, geo) { islandMetrics(config, geo) }
+    val (rawX, clampedX) = remember(config, geo, metrics) {
+        islandHorizontalOffsets(config, geo, metrics.expandedW, metrics.layout)
+    }
     var expanded by remember { mutableStateOf(false) }
     var windowBig by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
@@ -707,7 +722,22 @@ internal fun OverlayIsland(
         }
     }
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (!expanded && belowStatusBar) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            touches++
+                            open()
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = anchorOf(metrics.layout, config.align),
     ) {
         IslandPill(
@@ -726,6 +756,7 @@ internal fun OverlayIsland(
             },
             onLongPress = { openPlayer(context) },
             onInteract = { touches++ },
+            collapsedShiftX = if (windowBig) rawX - clampedX else 0f,
         )
     }
 }
@@ -844,7 +875,13 @@ private fun IslandBackdrop(url: String?, scrim: Color) {
             error = last,
             onSuccess = { last = it.painter },
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    // Crop out baked-in 16:9 YouTube thumbnail sidebars so artwork fills edge-to-edge.
+                    scaleX = 1.24f
+                    scaleY = 1.24f
+                },
         )
         Spacer(
             Modifier

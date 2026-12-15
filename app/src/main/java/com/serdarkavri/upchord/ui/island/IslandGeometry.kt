@@ -14,16 +14,16 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** A capsule around the camera is never thinner than this, whatever the hole measures. */
-private const val MIN_COMPACT_DP = 32f
+private const val MIN_COMPACT_DP = 30f
 
 /** Room above and below the camera hole inside the resting capsule. */
-private const val HOLE_MARGIN_DP = 6f
+private const val HOLE_MARGIN_DP = 4.5f
 
 /**
- * Width over height of the closed capsule: the proportions of a dynamic island,
- * a pill about three and a half times as wide as it is tall, whatever its size.
+ * Width over height of the closed capsule: sleek proportions that hug the
+ * camera hole without colliding with status-bar pills on the left.
  */
-internal const val CAPSULE_RATIO = 3.5f
+internal const val CAPSULE_RATIO = 3.05f
 
 /** Gap between the open island and the status bar above it. */
 internal const val BELOW_STATUS_DP = 6f
@@ -87,6 +87,33 @@ internal fun openDropDp(config: IslandConfig, geo: IslandGeo, compactH: Float, l
     } else {
         max(0f, geo.statusBarDp + BELOW_STATUS_DP - islandTopDp(config, geo, compactH, layout))
     }
+
+/**
+ * Horizontal window center offset when closed (`first`) vs. clamped when open
+ * (`second`), in dp. Sharing this between the window and Compose lets the
+ * capsule stay anchored at its exact resting X when the window widens.
+ */
+internal fun islandHorizontalOffsets(
+    config: IslandConfig,
+    geo: IslandGeo,
+    expandedW: Float,
+    layout: Int,
+): Pair<Float, Float> {
+    val centered = layout == IslandConfig.LAYOUT_CAMERA ||
+        (layout == IslandConfig.LAYOUT_CLASSIC && config.align == 1)
+    val rawX = when {
+        layout == IslandConfig.LAYOUT_CAMERA -> geo.holeCenterXDp - geo.screenWidthDp / 2f + config.offsetX
+        centered -> config.offsetX.toFloat()
+        else -> 0f
+    }
+    val clampedX = if (centered && geo.screenWidthDp > 0f) {
+        val maxOffset = max(0f, (geo.screenWidthDp - expandedW) / 2f)
+        rawX.coerceIn(-maxOffset, maxOffset)
+    } else {
+        rawX
+    }
+    return rawX to clampedX
+}
 
 /** The corner of its window the island grows from. */
 internal fun anchorOf(layout: Int, align: Int): Alignment = when (layout) {

@@ -377,6 +377,7 @@ private class IslandHost(
                 OverlayIsland(
                     track = track,
                     geo = screen,
+                    belowStatusBar = windowType != WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     onWindowExpandedChange = ::setWindowExpanded,
                 )
             }
@@ -451,26 +452,27 @@ private class IslandHost(
         } else {
             metrics.compactW + COMPACT_WINDOW_PAD_DP
         }
+        val belowStatusBar = windowType != WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        val touchPadBottom = if (!windowExpanded && belowStatusBar && layout != IslandConfig.LAYOUT_CORNER) {
+            COMPACT_TOUCH_PAD_BOTTOM_DP
+        } else {
+            0f
+        }
         val winHeightDp = if (windowExpanded) {
             islandWindowHeight(metrics)
         } else {
-            metrics.compactH + COMPACT_WINDOW_PAD_DP
+            metrics.compactH + COMPACT_WINDOW_PAD_DP + touchPadBottom
         }
         params.width = pxCeil(winWidthDp)
         params.height = pxCeil(winHeightDp)
         when (layout) {
             IslandConfig.LAYOUT_CAMERA -> {
                 // Centred on the hole itself, so the camera sits in the middle of the capsule.
-                // While open, clamp horizontal offset so the expanded card never clips off-screen.
-                val rawX = screen.holeCenterXDp - screen.screenWidthDp / 2f + config.offsetX
-                val clampedX = if (windowExpanded && screen.screenWidthDp > 0f) {
-                    val maxOffset = max(0f, (screen.screenWidthDp - metrics.expandedW) / 2f)
-                    rawX.coerceIn(-maxOffset, maxOffset)
-                } else {
-                    rawX
-                }
+                // While open, clamp horizontal offset; OverlayIsland compensates with translationX
+                // so the closed pill never jumps horizontally when the window widens.
+                val (rawX, clampedX) = islandHorizontalOffsets(config, screen, metrics.expandedW, layout)
                 params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                params.x = px(clampedX)
+                params.x = px(if (windowExpanded) clampedX else rawX)
                 params.y = px(islandTopDp(config, screen, metrics.compactH, layout))
             }
             IslandConfig.LAYOUT_CORNER -> {
@@ -489,14 +491,8 @@ private class IslandHost(
                 params.gravity = Gravity.TOP or horizontal
                 params.x = when (horizontal) {
                     Gravity.CENTER_HORIZONTAL -> {
-                        val rawX = config.offsetX.toFloat()
-                        val clampedX = if (windowExpanded && screen.screenWidthDp > 0f) {
-                            val maxOffset = max(0f, (screen.screenWidthDp - metrics.expandedW) / 2f)
-                            rawX.coerceIn(-maxOffset, maxOffset)
-                        } else {
-                            rawX
-                        }
-                        px(clampedX)
+                        val (rawX, clampedX) = islandHorizontalOffsets(config, screen, metrics.expandedW, layout)
+                        px(if (windowExpanded) clampedX else rawX)
                     }
                     // From the left edge a positive nudge moves right; from the right edge it moves left.
                     Gravity.START -> px(SIDE_MARGIN_DP + config.offsetX)
@@ -511,5 +507,7 @@ private class IslandHost(
         const val ATTACH_GRACE_MS = 1_500L
         /** Extra room around the resting capsule so its glass rim and anti-aliasing never clip. */
         const val COMPACT_WINDOW_PAD_DP = 4f
+        /** Extra touch strip below the status bar when running without Accessibility overlay. */
+        const val COMPACT_TOUCH_PAD_BOTTOM_DP = 8f
     }
 }
