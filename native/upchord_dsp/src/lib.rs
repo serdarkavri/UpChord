@@ -1,5 +1,5 @@
-use jni::objects::{JClass, JFloatArray, JIntArray, ReleaseMode};
-use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
+use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JString, ReleaseMode};
+use jni::sys::{jboolean, jbyteArray, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use nnnoiseless::DenoiseState;
 use std::f64::consts::PI;
@@ -1165,12 +1165,158 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     state.feed_block(slice, frames, ch)
 }
 
+
+const BEAM_MAGIC: [u8; 4] = *b"UCRD";
+const BEAM_VERSION: u8 = 1;
+
+fn crc32_ieee(data: &[u8]) -> u32 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+fn push_trunc_str(out: &mut Vec<u8>, s: &str, max_bytes: usize) {
+    let mut end = s.len().min(max_bytes).min(255);
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    out.push(end as u8);
+    out.extend_from_slice(&s.as_bytes()[..end]);
+}
+
+fn read_str<'a>(data: &'a [u8], pos: &mut usize) -> Option<&'a str> {
+    if *pos >= data.len() {
+        return None;
+    }
+    let len = data[*pos] as usize;
+    *pos += 1;
+    if *pos + len > data.len() {
+        return None;
+    }
+    let s = core::str::from_utf8(&data[*pos..*pos + len]).ok()?;
+    *pos += len;
+    Some(s)
+}
+
+/// Encodes an UpChord NFC Tap-to-Share track handoff into a compact `UCRD` binary packet
+/// protected by an IEEE 802.3 CRC-32 checksum.
+pub fn encode_beam_packet(
+    video_id: &str,
+    title: &str,
+    artist: &str,
+    artwork_url: &str,
+    position_ms: u64,
+    local_endpoint: &str,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(256);
+    out.extend_from_slice(&BEAM_MAGIC);
+    out.push(BEAM_VERSION);
+    let flags: u8 = if local_endpoint.is_empty() { 0 } else { 1 };
+    out.push(flags);
+    out.extend_from_slice(&position_ms.to_be_bytes());
+    push_trunc_str(&mut out, video_id, 32);
+    push_trunc_str(&mut out, title, 96);
+    push_trunc_str(&mut out, artist, 72);
+    push_trunc_str(&mut out, artwork_url, 140);
+    push_trunc_str(&mut out, local_endpoint, 64);
+    let crc = crc32_ieee(&out);
+    out.extend_from_slice(&crc.to_be_bytes());
+    out
+}
+
+/// Verifies magic, version, and CRC-32 of a received `UCRD` NFC packet, returning a
+/// `\x1F`-delimited string for Kotlin or `None` if corrupted/invalid.
+pub fn decode_beam_packet(data: &[u8]) -> Option<String> {
+    if data.len() < 18 {
+        return None;
+    }
+    if data[0..4] != BEAM_MAGIC || data[4] != BEAM_VERSION {
+        return None;
+    }
+    let body_len = data.len() - 4;
+    let expected_crc = u32::from_be_bytes([
+        data[body_len],
+        data[body_len + 1],
+        data[body_len + 2],
+        data[body_len + 3],
+    ]);
+    if crc32_ieee(&data[..body_len]) != expected_crc {
+        return None;
+    }
+    let body = &data[..body_len];
+    let flags = body[5];
+    let pos_ms = u64::from_be_bytes([
+        body[6], body[7], body[8], body[9], body[10], body[11], body[12], body[13],
+    ]);
+    let mut cursor = 14usize;
+    let video_id = read_str(body, &mut cursor)?;
+    let title = read_str(body, &mut cursor)?;
+    let artist = read_str(body, &mut cursor)?;
+    let artwork_url = read_str(body, &mut cursor)?;
+    let local_endpoint = read_str(body, &mut cursor)?;
+    Some(format!(
+        "{flags}\u{001F}{pos_ms}\u{001F}{video_id}\u{001F}{title}\u{001F}{artist}\u{001F}{artwork_url}\u{001F}{local_endpoint}"
+    ))
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeBeamEncode<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    video_id: JString<'local>,
+    title: JString<'local>,
+    artist: JString<'local>,
+    artwork_url: JString<'local>,
+    position_ms: jlong,
+    local_endpoint: JString<'local>,
+) -> jbyteArray {
+    let vid = env.get_string(&video_id).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let tit = env.get_string(&title).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let art = env.get_string(&artist).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let img = env.get_string(&artwork_url).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let loc = env.get_string(&local_endpoint).map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = encode_beam_packet(&vid, &tit, &art, &img, position_ms.max(0) as u64, &loc);
+    match env.byte_array_from_slice(&bytes) {
+        Ok(arr) => arr.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeBeamDecode<
+    'local,
+>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    packet: JByteArray<'local>,
+) -> jstring {
+    let Ok(bytes) = env.convert_byte_array(&packet) else {
+        return core::ptr::null_mut();
+    };
+    let Some(decoded) = decode_beam_packet(&bytes) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(decoded) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeVersion<'local>(
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.4.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-guard)") {
+    match env.new_string("upchord_dsp 0.5.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-guard + nfc-beam)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -1285,5 +1431,14 @@ mod tests {
             score = det.feed_block(&buf, chunk, 2);
         }
         assert!((0..=100).contains(&score), "unexpected ai detector score: {score}");
+    }
+
+    #[test]
+    fn beam_packet_roundtrips_and_rejects_corruption() {
+        let mut pkt = encode_beam_packet("dQw4w9WgXcQ", "Test Şarkı", "Sanatçı", "https://example.com/a.jpg", 42_500, "");
+        let decoded = decode_beam_packet(&pkt).expect("valid packet should decode");
+        assert!(decoded.contains("dQw4w9WgXcQ") && decoded.contains("42500") && decoded.contains("Test Şarkı"));
+        pkt[10] ^= 0xFF;
+        assert!(decode_beam_packet(&pkt).is_none(), "corrupted packet must be rejected");
     }
 }

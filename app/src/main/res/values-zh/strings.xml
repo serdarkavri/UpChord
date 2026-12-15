@@ -1702,4 +1702,16 @@
     <string name="rust_ai_block">AI Song Blocker (Rust)</string>
     <string name="rust_ai_block_subtitle">Detects and auto-skips AI-generated tracks using metadata and on-device Rust audio forensics</string>
     <string name="rust_ai_block_skipped">AI track skipped: %1$s</string>
+    <string name="nfc_beam_service_desc">UpChord Tap-to-Share Music Beam</string>
+    <string name="nfc_beam_title">Tap-to-Share (NFC Liquid Glass)</string>
+    <string name="nfc_beam_subtitle">Touch the top of two UpChord phones to beam songs or local audio files with a Liquid Glass wave</string>
+    <string name="nfc_beam_send_now">Beam current song now</string>
+    <string name="nfc_beam_send_now_subtitle">Arm NFC sender for the playing track or local file</string>
+    <string name="nfc_beam_sending_title">Ready to Beam</string>
+    <string name="nfc_beam_sending_subtitle">Touch the top of your phone to another UpChord device: %1$s</string>
+    <string name="nfc_beam_sent">Sent with UpChord Beam!</string>
+    <string name="nfc_beam_received_badge">UpChord Beam</string>
+    <string name="nfc_beam_play_now">Play</string>
+    <string name="nfc_beam_no_track">Play a song first to beam it</string>
+    <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
 </resources>

@@ -20,8 +20,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +69,13 @@ object UpChordBeamState {
 
     private val _downloadProgress = MutableStateFlow<Float?>(null)
     val downloadProgress: StateFlow<Float?> = _downloadProgress.asStateFlow()
+
+    private val _sendRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sendRequests: SharedFlow<Unit> = _sendRequests.asSharedFlow()
+
+    fun requestSendCurrentTrack() {
+        _sendRequests.tryEmit(Unit)
+    }
 
     internal val activePayload = AtomicReference<ByteArray?>(null)
 
@@ -316,6 +326,7 @@ object UpChordBeamManager {
                     videoId = "beam_${dest.name}",
                     title = packet.title.ifBlank { safeName },
                     artist = packet.artist,
+                    thumbnailUrl = null,
                     localUri = Uri.fromFile(dest).toString(),
                 )
             }

@@ -1688,4 +1688,16 @@
     <string name="rust_ai_block">Yapay Zekâ Şarkı Engelleyici (Rust)</string>
     <string name="rust_ai_block_subtitle">Metadata ve cihaz içi Rust ses analiziyle yapay zekâ şarkılarını tespit edip otomatik atlar</string>
     <string name="rust_ai_block_skipped">Yapay zekâ içerik atlandı: %1$s</string>
+    <string name="nfc_beam_service_desc">UpChord Dokundur ve Paylaş Müzik Aktarımı</string>
+    <string name="nfc_beam_title">Dokundur &amp; Paylaş (NFC Liquid Glass)</string>
+    <string name="nfc_beam_subtitle">İki UpChord telefonun üstünü birbirine değdirerek şarkı veya yerel ses dosyasını Liquid Glass animasyonuyla aktar</string>
+    <string name="nfc_beam_send_now">Çalan parçayı şimdi Dokundur &amp; Paylaş</string>
+    <string name="nfc_beam_send_now_subtitle">Aktif parça veya yerel dosya için NFC göndericiyi hazırla</string>
+    <string name="nfc_beam_sending_title">Aktarıma Hazır</string>
+    <string name="nfc_beam_sending_subtitle">Telefonun üstünü diğer UpChord cihazına değdir: %1$s</string>
+    <string name="nfc_beam_sent">UpChord Beam ile gönderildi!</string>
+    <string name="nfc_beam_received_badge">UpChord Beam</string>
+    <string name="nfc_beam_play_now">Dinle</string>
+    <string name="nfc_beam_no_track">Göndermek için önce bir şarkı çal</string>
+    <string name="nfc_beam_transfer_failed">Yerel Wi-Fi üzerinden gönderici cihaza ulaşılamadı</string>
 </resources>

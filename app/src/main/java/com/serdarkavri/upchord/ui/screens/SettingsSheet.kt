@@ -177,6 +177,7 @@ import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.audio.RustDsp
+import com.serdarkavri.upchord.playback.beam.UpChordBeamState
 import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.ui.island.IslandLiveUpdate
@@ -316,6 +317,7 @@ fun SettingsScreen(
     val rustAudioBoostDb by AppSettings.rustAudioBoostDb.collectAsStateWithLifecycle()
     val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
     val rustAiBlockEnabled by AppSettings.rustAiBlockEnabled.collectAsStateWithLifecycle()
+    val nfcBeamEnabled by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -927,6 +929,32 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setRustAiBlockEnabled(!rustAiBlockEnabled) },
                 )
+            }
+            val nfcBeamTitle = stringResource(R.string.nfc_beam_title)
+            row(nfcBeamTitle, "nfc", "beam", "share", "liquid", "glass", "dokundur", "paylaş", "rust") {
+                SettingsRow(
+                    icon = SfIcons.Waves,
+                    title = nfcBeamTitle,
+                    subtitle = stringResource(R.string.nfc_beam_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = nfcBeamEnabled,
+                            onCheckedChange = AppSettings::setNfcBeamEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setNfcBeamEnabled(!nfcBeamEnabled) },
+                )
+            }
+            if (nfcBeamEnabled) {
+                val nfcBeamSendTitle = stringResource(R.string.nfc_beam_send_now)
+                row(nfcBeamSendTitle, "nfc", "beam", "send", "gönder", "dokundur") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = nfcBeamSendTitle,
+                        subtitle = stringResource(R.string.nfc_beam_send_now_subtitle),
+                        onClick = { UpChordBeamState.requestSendCurrentTrack() },
+                    )
+                }
             }
             row(rustNrTitle, "noise", "hiss", "rust", "dsp", "gürültü") {
                 BypassedByBitPerfect(bitPerfectReady) {

@@ -371,6 +371,9 @@ import com.serdarkavri.upchord.ui.screens.LibraryScreen
 import com.serdarkavri.upchord.ui.screens.MoodGenrePlaylistsScreen
 import com.serdarkavri.upchord.ui.screens.SearchScreen
 import com.serdarkavri.upchord.data.settings.SongSort
+import com.serdarkavri.upchord.playback.beam.UpChordBeamManager
+import com.serdarkavri.upchord.playback.beam.UpChordBeamState
+import com.serdarkavri.upchord.ui.beam.LiquidGlassBeamOverlay
 import com.serdarkavri.upchord.ui.onboarding.InAppTourOverlay
 import com.serdarkavri.upchord.ui.onboarding.OnboardingScreen
 import com.serdarkavri.upchord.ui.replay.ReplayScreen
@@ -582,7 +585,18 @@ class MainActivity : AppCompatActivity() {
         PictureInPicture.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 
+    override fun onResume() {
+        super.onResume()
+        UpChordBeamManager.syncReaderMode(this, active = true)
+    }
+
+    override fun onPause() {
+        UpChordBeamManager.syncReaderMode(this, active = false)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        UpChordBeamManager.stopSending()
         PictureInPicture.detach(this)
         super.onDestroy()
     }
@@ -5662,6 +5676,70 @@ private fun UpChordApp(
         ) {
             InAppTourOverlay(onDismiss = { showInAppTour = false })
         }
+
+        // ---- UpChord NFC Tap-to-Share (Rust UCRD codec + AGSL Liquid Glass) ----
+        val beamSendingState by UpChordBeamState.sendingTrack.collectAsStateWithLifecycle()
+        val nfcBeamSetting by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
+        LaunchedEffect(beamSendingState, nfcBeamSetting) {
+            (context as? android.app.Activity)?.let { act ->
+                UpChordBeamManager.syncReaderMode(act, active = true)
+            }
+        }
+        LaunchedEffect(Unit) {
+            UpChordBeamState.sendRequests.collect {
+                val c = controller
+                val currentSong = c?.currentMediaItem?.toSong()
+                if (currentSong == null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.nfc_beam_no_track),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    UpChordBeamManager.startSending(context, currentSong, c.currentPosition)
+                }
+            }
+        }
+        LiquidGlassBeamOverlay(
+            onAcceptIncoming = { packet ->
+                scope.launch {
+                    if (packet.isLocalFile) {
+                        val localSong = UpChordBeamManager.downloadLocalTrack(context, packet)
+                        if (localSong != null) {
+                            UpChordBeamState.dismissIncoming()
+                            playFrom(
+                                listOf(localSong),
+                                0,
+                                QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, localSong.localUri),
+                            )
+                        } else {
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.nfc_beam_transfer_failed),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    } else {
+                        UpChordBeamState.dismissIncoming()
+                        val beamed = Song(
+                            videoId = packet.videoId,
+                            title = packet.title,
+                            artist = packet.artist,
+                            thumbnailUrl = packet.artworkUrl.ifBlank { null },
+                        )
+                        playFrom(
+                            listOf(beamed),
+                            0,
+                            QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, beamed.videoId),
+                        )
+                        if (packet.positionMs > 1_000L) {
+                            kotlinx.coroutines.delay(900L)
+                            controller?.seekTo(packet.positionMs)
+                        }
+                    }
+                }
+            },
+        )
 
         // ---- Google sign-in (full screen WebView) ----
         webSession?.let { mode ->

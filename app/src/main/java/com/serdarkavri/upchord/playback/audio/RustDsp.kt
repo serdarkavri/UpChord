@@ -135,6 +135,32 @@ internal object RustDsp {
         return nativeAiDetectorFeed(handle, samples, frameCount, channels)
     }
 
+    fun encodeBeamPacket(
+        videoId: String,
+        title: String,
+        artist: String,
+        artworkUrl: String,
+        positionMs: Long,
+        localEndpoint: String = "",
+    ): ByteArray? {
+        if (available) {
+            return runCatching {
+                nativeBeamEncode(videoId, title, artist, artworkUrl, positionMs, localEndpoint)
+            }.getOrNull()
+        }
+        val flags = if (localEndpoint.isBlank()) 0 else 1
+        return "$flags\u001F$positionMs\u001F$videoId\u001F$title\u001F$artist\u001F$artworkUrl\u001F$localEndpoint"
+            .toByteArray(Charsets.UTF_8)
+    }
+
+    fun decodeBeamPacket(packet: ByteArray): String? {
+        if (packet.isEmpty()) return null
+        if (available) {
+            return runCatching { nativeBeamDecode(packet) }.getOrNull()
+        }
+        return packet.toString(Charsets.UTF_8)
+    }
+
     @JvmStatic
     private external fun nativeTruePeakBlock(
         samples: FloatArray,
@@ -199,6 +225,19 @@ internal object RustDsp {
         frameCount: Int,
         channels: Int,
     ): Int
+
+    @JvmStatic
+    private external fun nativeBeamEncode(
+        videoId: String,
+        title: String,
+        artist: String,
+        artworkUrl: String,
+        positionMs: Long,
+        localEndpoint: String,
+    ): ByteArray?
+
+    @JvmStatic
+    private external fun nativeBeamDecode(packet: ByteArray): String?
 
     @JvmStatic
     private external fun nativeVersion(): String
