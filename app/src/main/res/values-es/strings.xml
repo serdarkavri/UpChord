@@ -1720,4 +1720,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">Sensibilidad estricta de IA</string>
+    <string name="rust_ai_block_strict_subtitle">Reduce el umbral de audio Rust para detectar también covers híbridos con IA</string>
+    <string name="rust_ai_block_stopped">Pista de IA detectada, pausada: %1$s</string>
 </resources>

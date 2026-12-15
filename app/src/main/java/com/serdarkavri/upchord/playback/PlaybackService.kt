@@ -76,6 +76,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
+import com.serdarkavri.upchord.data.SongInfoRepository
 import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.playback.audio.DspChain
 import com.serdarkavri.upchord.playback.cast.CastController
@@ -7179,7 +7180,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Skips AI-generated tracks detected by metadata or pure-Rust audio forensics. */
+    /** Skips or pauses AI-generated tracks detected by metadata, YouTube description, or Rust audio forensics. */
     private fun checkAiTrackGuard() {
         if (!AppSettings.rustAiBlockEnabled.value) return
         val exoPlayer = player ?: return
@@ -7187,29 +7188,45 @@ class PlaybackService : MediaLibraryService() {
         if (!exoPlayer.isPlaying || crossfade?.isTransitioning() == true) return
         val song = item.toSong()
         AiSongGuard.onTrackChanged(song.videoId)
+        if (song.localUri == null && AiSongGuard.claimDescriptionCheck(song.videoId)) {
+            scope.launch {
+                val desc = SongInfoRepository.fetchDescription(song.videoId)
+                AiSongGuard.publishDescription(song.videoId, desc)
+            }
+        }
         val verdict = AiSongGuard.evaluateForSkip(
             videoId = song.videoId,
             title = song.title,
             artist = song.artist,
             album = song.albumName,
             positionMs = exoPlayer.currentPosition,
+            strict = AppSettings.rustAiBlockStrict.value,
         ) ?: return
-        if (!exoPlayer.hasNextMediaItem()) return
         AiSongGuard.markSkipped(song.videoId)
+        val hasNext = exoPlayer.hasNextMediaItem()
         TrackLog.d(
             "UpChord",
-            "AiSongGuard: skipping '${song.title}' (reason=${verdict.reason}, score=${verdict.score}%)",
+            "AiSongGuard: ${if (hasNext) "skipping" else "pausing"} '${song.title}' (reason=${verdict.reason}, score=${verdict.score}%)",
             about = song.videoId,
         )
         runCatching {
+            val resId = if (hasNext) {
+                com.serdarkavri.upchord.R.string.rust_ai_block_skipped
+            } else {
+                com.serdarkavri.upchord.R.string.rust_ai_block_stopped
+            }
             android.widget.Toast.makeText(
                 this@PlaybackService,
-                getString(com.serdarkavri.upchord.R.string.rust_ai_block_skipped, song.title),
+                getString(resId, song.title),
                 android.widget.Toast.LENGTH_SHORT,
             ).show()
         }
-        crossfade?.onSkipRequested()
-        exoPlayer.seekToNextMediaItem()
+        if (hasNext) {
+            crossfade?.onSkipRequested()
+            exoPlayer.seekToNextMediaItem()
+        } else {
+            exoPlayer.pause()
+        }
     }
 
     /**

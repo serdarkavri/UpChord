@@ -1795,4 +1795,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">Rygorystyczna czułość AI</string>
+    <string name="rust_ai_block_strict_subtitle">Obniża próg analizy audio Rust, aby wykrywać także hybrydowe covery AI</string>
+    <string name="rust_ai_block_stopped">Wykryto utwór AI, wstrzymano: %1$s</string>
 </resources>

@@ -1715,4 +1715,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">厳格なAI検出モード</string>
+    <string name="rust_ai_block_strict_subtitle">Rust音声解析のしきい値を下げてハイブリッドAIカバーも検出します</string>
+    <string name="rust_ai_block_stopped">AI楽曲を検出したため一時停止しました: %1$s</string>
 </resources>

@@ -1700,4 +1700,7 @@
     <string name="nfc_beam_play_now">Dinle</string>
     <string name="nfc_beam_no_track">Göndermek için önce bir şarkı çal</string>
     <string name="nfc_beam_transfer_failed">Yerel Wi-Fi üzerinden gönderici cihaza ulaşılamadı</string>
+    <string name="rust_ai_block_strict">Hassas yapay zeka modu</string>
+    <string name="rust_ai_block_strict_subtitle">Hibrit ve masterlanmış AI cover\'ları da yakalamak için Rust ses eşiğini düşürür</string>
+    <string name="rust_ai_block_stopped">Yapay zeka parçası tespit edildi, durduruldu: %1$s</string>
 </resources>

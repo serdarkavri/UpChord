@@ -39,6 +39,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsRepository
 import com.serdarkavri.upchord.data.lyrics.LyricsSource
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.ui.navigation.AppNavigator
 import com.serdarkavri.upchord.data.innertube.Innertube
 import com.serdarkavri.upchord.data.innertube.PlaybackTracker
@@ -2557,7 +2558,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // query has been run before, otherwise the closest earlier
                 // one. Only fall back to a spinner with neither.
                 val exact = searchCache.get(key)
-                val cached = exact?.rows ?: prefixMatch(request.query, request.filter)
+                val cached = (exact?.rows ?: prefixMatch(request.query, request.filter))
+                    ?.let(::filterAiSearchRows)
                 _results.value = cached?.let { UiState.Success(it) } ?: UiState.Loading
                 // An explicit submit still has to reach the server even when
                 // the same query is cached: that call is what records it in
@@ -2611,7 +2613,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (stillCurrent) {
                 next.onSuccess { page ->
                     val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val merged = (current + page.rows).distinctBy(::searchResultKey)
+                    val merged = (current + filterAiSearchRows(page.rows)).distinctBy(::searchResultKey)
                     searchCache.put(session.key, SearchCacheEntry(merged, page.continuation))
                     searchSession = session.copy(continuation = page.continuation)
                     _results.value = UiState.Success(merged)
@@ -2695,12 +2697,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Caches and publishes the initial result page without waiting for later pages. */
+    private fun filterAiSearchRows(rows: List<SearchResult>): List<SearchResult> {
+        if (!AppSettings.rustAiBlockEnabled.value) return rows
+        return rows.filterNot { row ->
+            when (row) {
+                is SearchResult.TopTrack -> AiSongGuard.isExplicitAiText(row.song.title, row.song.artist, row.song.albumName)
+                is SearchResult.Track -> AiSongGuard.isExplicitAiText(row.song.title, row.song.artist, row.song.albumName)
+                is SearchResult.Browse -> AiSongGuard.isExplicitAiText(row.item.title, row.item.subtitle)
+            }
+        }
+    }
+
     private fun published(
         page: YtMusicRepository.SearchPage,
         key: String,
         requestId: Long,
     ): UiState<List<SearchResult>> {
-        val rows = page.rows
+        val rows = filterAiSearchRows(page.rows)
         if (rows.isEmpty()) return UiState.Error(text(R.string.no_results))
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)

@@ -141,8 +141,9 @@ object UpChordBeamManager {
     fun startSending(context: Context, song: Song, positionMs: Long) {
         stopSending()
         val appContext = context.applicationContext
-        val localEndpoint = if (!song.localUri.isNullOrBlank()) {
-            startLocalFileServer(appContext, song.localUri, song.title)
+        val localUri = song.localUri
+        val localEndpoint = if (!localUri.isNullOrBlank()) {
+            startLocalFileServer(appContext, localUri, song.title)
         } else {
             ""
         }

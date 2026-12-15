@@ -1714,4 +1714,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">Sensitivitas AI ketat</string>
+    <string name="rust_ai_block_strict_subtitle">Turunkan ambang audio Rust untuk mendeteksi cover AI hibrida juga</string>
+    <string name="rust_ai_block_stopped">Lagu AI terdeteksi, dijeda: %1$s</string>
 </resources>

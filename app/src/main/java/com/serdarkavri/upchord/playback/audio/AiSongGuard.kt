@@ -1,22 +1,30 @@
 package com.serdarkavri.upchord.playback.audio
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Two-layer AI-generated track guard:
- * 1) Instant metadata pre-filter (word-boundary safe: catches explicit AI covers, Suno/Udio, RVC, etc.)
- * 2) Pure-Rust real-time spectral & micro-dynamic forensics score (0..100) fed from [AudioEnhancerProcessor]
+ * Three-layer AI-generated track guard:
+ * 1) Instant metadata & search pre-filter (word-boundary safe: catches explicit AI titles, channels, Suno/Udio, Turkish & English labels)
+ * 2) YouTube video description disclosure check (catches channels that disclose Suno/Udio/AI only in the video description)
+ * 3) Pure-Rust real-time spectral & micro-dynamic forensics score (0..100) fed from [AudioEnhancerProcessor]
  *
  * Includes a consecutive-skip cap so an all-AI playlist can never enter an infinite skip loop.
  */
 internal object AiSongGuard {
     const val METADATA_SCORE = 95
-    const val AUDIO_SKIP_THRESHOLD = 86
+    const val DESCRIPTION_SCORE = 92
+    const val AUDIO_SKIP_THRESHOLD_BALANCED = 84
+    const val AUDIO_SKIP_THRESHOLD_STRICT = 70
     private const val MAX_CONSECUTIVE_SKIPS = 5
 
     private val EXPLICIT_AI_REGEX = Regex(
-        pattern = """(?i)(?:\b(?:ai\s+cover|ai\s+version|ai\s+generated|ai\s+song|ai\s+music|ai\s+remix|yapay\s+zeka|suno\s*ai|udio\s*ai|made\s+with\s+suno|made\s+with\s+udio|rvc\s+cover|rvc\s+v2|diff-svc|voice\s+clone|by\s+ai)\b|[\(\[\{]\s*ai\s*[\)\]\}])""",
+        pattern = """(?i)(?:\b(?:ai\s+cover|ai\s+version|ai\s+generated|ai\s+song|ai\s+songs|ai\s+music|ai\s+remix|ai\s+track|ai\s+vocal|ai\s+vocals|ai\s+singer|ai\s+artist|ai\s+band|ai\s+mashup|futuristic\s+ai|made\s+with\s+ai|created\s+with\s+ai|generated\s+by\s+ai|by\s+ai|yapay\s+zeka|yapay\s+zekâ|yapay\s+ses|yz\s+cover|yz\s+şarkı|yz\s+sarki|yz\s+müzik|yz\s+muzik|ai\s+şarkı|ai\s+sarki|ai\s+müzik|ai\s+muzik|ai\s+türkü|ai\s+turku|suno|suno\s*ai|udio|udio\s*ai|riffusion|musicgen|boomy|mubert|aiva|made\s+with\s+suno|made\s+with\s+udio|rvc\s+cover|rvc\s+v2|diff-svc|voice\s+clone)\b|[\(\[\{]\s*ai\s*[\)\]\}]|#(?:aimusic|aisong|aicover|suno|sunoai|udio|yapayzeka)\b)""",
+    )
+
+    private val DESCRIPTION_AI_REGEX = Regex(
+        pattern = """(?i)(?:\b(?:suno|suno\.ai|suno\.com|udio|udio\.ai|udio\.com|riffusion|musicgen|boomy|mubert|aiva|ai\s+süreci|ai\s+sureci|ai\s+teknolojisi|ai\s+is\s+used|generated\s+(?:with|by|using)\s+ai|made\s+with\s+(?:suno|udio|ai)|created\s+with\s+(?:suno|udio|ai)|yapay\s+zeka|yapay\s+zekâ|rvc\s+v2|diff-svc|voice\s+clone)\b|#(?:aimusic|aisong|aicover|suno|sunoai|udio|yapayzeka)\b)""",
     )
 
     data class Verdict(
@@ -28,18 +36,43 @@ internal object AiSongGuard {
     private val latestAudioScore = AtomicInteger(-1)
     private val consecutiveSkips = AtomicInteger(0)
     private val lastSkippedId = AtomicReference<String?>(null)
+    private val descriptionChecked = ConcurrentHashMap.newKeySet<String>()
+    private val descriptionScores = ConcurrentHashMap<String, Int>()
 
-    fun metadataScore(title: String, artist: String, album: String?): Int {
+    fun isExplicitAiText(vararg fields: String?): Boolean {
         val combined = buildString {
-            append(title)
-            append(' ')
-            append(artist)
-            if (!album.isNullOrBlank()) {
-                append(' ')
-                append(album)
+            for (field in fields) {
+                if (!field.isNullOrBlank()) {
+                    if (isNotEmpty()) append(' ')
+                    append(field)
+                }
             }
         }
-        return if (EXPLICIT_AI_REGEX.containsMatchIn(combined)) METADATA_SCORE else 0
+        return combined.isNotEmpty() && EXPLICIT_AI_REGEX.containsMatchIn(combined)
+    }
+
+    fun metadataScore(title: String, artist: String, album: String?): Int =
+        if (isExplicitAiText(title, artist, album)) METADATA_SCORE else 0
+
+    fun descriptionScore(description: String?): Int =
+        if (!description.isNullOrBlank() && DESCRIPTION_AI_REGEX.containsMatchIn(description)) {
+            DESCRIPTION_SCORE
+        } else {
+            0
+        }
+
+    fun claimDescriptionCheck(videoId: String): Boolean {
+        if (videoId.isBlank()) return false
+        if (descriptionChecked.size >= 256) {
+            descriptionChecked.clear()
+            descriptionScores.clear()
+        }
+        return descriptionChecked.add(videoId)
+    }
+
+    fun publishDescription(videoId: String, description: String?) {
+        if (videoId.isBlank()) return
+        descriptionScores[videoId] = descriptionScore(description)
     }
 
     fun onTrackChanged(videoId: String?) {
@@ -63,7 +96,7 @@ internal object AiSongGuard {
 
     /**
      * Evaluates the currently playing track. Returns a non-null [Verdict] when
-     * the track should be skipped, or null if clean / still analyzing / skip cap reached.
+     * the track should be skipped/paused, or null if clean / still analyzing / skip cap reached.
      */
     fun evaluateForSkip(
         videoId: String,
@@ -71,6 +104,7 @@ internal object AiSongGuard {
         artist: String,
         album: String?,
         positionMs: Long,
+        strict: Boolean = false,
     ): Verdict? {
         if (videoId.isBlank()) return null
         if (lastSkippedId.get() == videoId) return null
@@ -81,14 +115,18 @@ internal object AiSongGuard {
             return Verdict(reason = "metadata", score = meta)
         }
 
-        // Only evaluate Rust audio forensics for the active track after initial analysis settles.
+        val desc = descriptionScores[videoId] ?: 0
+        if (desc >= DESCRIPTION_SCORE) {
+            return Verdict(reason = "description", score = desc)
+        }
+
+        val threshold = if (strict) AUDIO_SKIP_THRESHOLD_STRICT else AUDIO_SKIP_THRESHOLD_BALANCED
         if (currentTrackId.get() == videoId) {
             val audio = latestAudioScore.get()
-            if (audio >= AUDIO_SKIP_THRESHOLD) {
+            if (audio >= threshold) {
                 return Verdict(reason = "rust-audio", score = audio)
             }
-            // If track has played cleanly past 12 s without tripping, reset consecutive skip streak.
-            if (positionMs > 12_000L && audio in 0 until AUDIO_SKIP_THRESHOLD) {
+            if (positionMs > 12_000L && audio in 0 until threshold) {
                 consecutiveSkips.set(0)
             }
         }

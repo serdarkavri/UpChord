@@ -5696,7 +5696,7 @@ private fun UpChordApp(
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 } else {
-                    UpChordBeamManager.startSending(context, currentSong, c.currentPosition)
+                    UpChordBeamManager.startSending(context, currentSong, c?.currentPosition ?: 0L)
                 }
             }
         }

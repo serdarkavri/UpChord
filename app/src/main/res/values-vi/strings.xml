@@ -1654,4 +1654,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">Độ nhạy AI nghiêm ngặt</string>
+    <string name="rust_ai_block_strict_subtitle">Hạ ngưỡng phân tích âm thanh Rust để phát hiện cả bản cover AI lai</string>
+    <string name="rust_ai_block_stopped">Đã phát hiện bài hát AI, tạm dừng: %1$s</string>
 </resources>

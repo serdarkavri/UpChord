@@ -1743,4 +1743,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">Strenge KI-Empfindlichkeit</string>
+    <string name="rust_ai_block_strict_subtitle">Senkt die Rust-Audio-Schwelle, um auch hybride und gemasterte KI-Cover zu erkennen</string>
+    <string name="rust_ai_block_stopped">KI-Titel erkannt, pausiert: %1$s</string>
 </resources>

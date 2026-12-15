@@ -56,9 +56,32 @@ fun compactCount(raw: String): String {
 
 /** Loaded only when requested. Counts belong to this exact upload, never a search match. */
 object SongInfoRepository {
+    private val descriptionCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private val client = HttpClient(OkHttp) {
         engine { preconfigured = Http.client }
         install(HttpTimeout) { requestTimeoutMillis = 15_000 }
+    }
+
+    /** Lightweight cached YouTube description lookup for AI disclosure checks. */
+    suspend fun fetchDescription(videoId: String): String? = withContext(Dispatchers.IO) {
+        if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return@withContext null
+        descriptionCache[videoId]?.let { return@withContext it.ifEmpty { null } }
+        val fetched = attempt {
+            val response = client.get("https://www.youtube.com/watch") {
+                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                header("Cookie", "SOCS=CAI")
+                parameter("v", videoId)
+                parameter("hl", Innertube.currentLanguage)
+            }
+            check(response.status.value == 200)
+            SongInfoParser.parseDescription(response.bodyAsText(), videoId)
+        }.getOrNull()
+        if (descriptionCache.size >= 128) {
+            descriptionCache.keys.firstOrNull()?.let { descriptionCache.remove(it) }
+        }
+        descriptionCache[videoId] = fetched.orEmpty()
+        fetched
     }
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
@@ -234,6 +257,15 @@ object SongInfoRepository {
 }
 
 internal object SongInfoParser {
+    fun parseDescription(html: String, videoId: String): String? {
+        val scripts = Jsoup.parse(html).select("script").map { it.data() }
+        val player = scripts.firstNotNullOfOrNull { extract(it, "ytInitialPlayerResponse") }
+            ?: return null
+        val details = player.obj("videoDetails")
+        if (details.str("videoId") != videoId) return null
+        return details.str("shortDescription")?.takeIf { it.isNotBlank() }
+    }
+
     fun parse(html: String, videoId: String): SongInfo {
         val scripts = Jsoup.parse(html).select("script").map { it.data() }
         val player = scripts.firstNotNullOfOrNull { extract(it, "ytInitialPlayerResponse") }

@@ -317,6 +317,7 @@ fun SettingsScreen(
     val rustAudioBoostDb by AppSettings.rustAudioBoostDb.collectAsStateWithLifecycle()
     val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
     val rustAiBlockEnabled by AppSettings.rustAiBlockEnabled.collectAsStateWithLifecycle()
+    val rustAiBlockStrict by AppSettings.rustAiBlockStrict.collectAsStateWithLifecycle()
     val nfcBeamEnabled by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
@@ -929,6 +930,17 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setRustAiBlockEnabled(!rustAiBlockEnabled) },
                 )
+            }
+            if (rustAiBlockEnabled) {
+                val rustAiStrictTitle = stringResource(R.string.rust_ai_block_strict)
+                row(rustAiStrictTitle, "ai", "strict", "hassas", "suno", "udio", "rust") {
+                    SettingsSubRow(
+                        title = rustAiStrictTitle,
+                        subtitle = stringResource(R.string.rust_ai_block_strict_subtitle),
+                        checked = rustAiBlockStrict,
+                        onCheckedChange = AppSettings::setRustAiBlockStrict,
+                    )
+                }
             }
             val nfcBeamTitle = stringResource(R.string.nfc_beam_title)
             row(nfcBeamTitle, "nfc", "beam", "share", "liquid", "glass", "dokundur", "paylaş", "rust") {

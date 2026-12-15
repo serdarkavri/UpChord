@@ -1590,4 +1590,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">엄격한 AI 감지 모드</string>
+    <string name="rust_ai_block_strict_subtitle">하이브리드 및 마스터링된 AI 커버도 잡도록 Rust 오디오 임계값을 낮춥니다</string>
+    <string name="rust_ai_block_stopped">AI 트랙이 감지되어 일시정지됨: %1$s</string>
 </resources>

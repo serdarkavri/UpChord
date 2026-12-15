@@ -1714,4 +1714,7 @@
     <string name="nfc_beam_play_now">Play</string>
     <string name="nfc_beam_no_track">Play a song first to beam it</string>
     <string name="nfc_beam_transfer_failed">Could not reach the sender over local Wi-Fi</string>
+    <string name="rust_ai_block_strict">严格 AI 检测模式</string>
+    <string name="rust_ai_block_strict_subtitle">降低 Rust 音频检测阈值，同时识别混合与母带处理的 AI 翻唱</string>
+    <string name="rust_ai_block_stopped">检测到 AI 曲目，已暂停：%1$s</string>
 </resources>
