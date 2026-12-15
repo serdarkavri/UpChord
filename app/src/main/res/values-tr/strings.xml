@@ -1683,4 +1683,6 @@
     <string name="island_restore_defaults">Varsayılanlarıma dön</string>
     <string name="island_restore_defaults_subtitle">Varsayılan olarak kaydettiğin ada ayarlarını geri yükler</string>
     <string name="island_restore_defaults_short">Varsayılanlarım</string>
+    <string name="rust_ai_clean_punchy">Yapay Zeka Temiz &amp; Tok Ses</string>
+    <string name="rust_ai_clean_punchy_subtitle">Cihaz içi Rust yapay zeka gürültü engelleyici (48 kHz), sıkı tok bas ve net vokal masteringi</string>
 </resources>

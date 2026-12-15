@@ -9,7 +9,7 @@ import com.serdarkavri.upchord.data.DebugLog
  * Accelerates:
  * 1) 4x oversampled 16-tap windowed-sinc true-peak detection
  * 2) Trapezoidal State-Variable Filter equalizer sub-blocks
- * 3) Stateful Audio Enhancer (Noise Reduction, De-Crackle/DC Blocker, Audio Booster)
+ * 3) Stateful Audio Enhancer (AI Neural Clean & Punchy, Noise Reduction, De-Crackle/DC Blocker, Audio Booster)
  *
  * Falls back transparently to Kotlin when the native library is absent (e.g. JVM unit tests).
  */
@@ -37,9 +37,10 @@ internal object RustDsp {
         noiseReduction: Boolean,
         deCrackle: Boolean,
         boostDb: Int,
+        aiCleanPunchy: Boolean = false,
     ): String {
         val engine = if (available) (version ?: "native") else "kotlin-fallback"
-        return "rustDsp: loaded=$available ($engine) | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
+        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
     }
 
     fun truePeakBlock(
@@ -88,6 +89,7 @@ internal object RustDsp {
         if (available && handle != 0L) nativeEnhancerReset(handle, sampleRate)
     }
 
+    @Suppress("LongParameterList")
     fun processEnhancer(
         handle: Long,
         samples: FloatArray,
@@ -96,9 +98,19 @@ internal object RustDsp {
         noiseReduction: Boolean,
         deCrackle: Boolean,
         boostDb: Int,
+        aiCleanPunchy: Boolean,
     ): Boolean {
         if (!available || handle == 0L || frameCount <= 0 || channels <= 0) return false
-        return nativeEnhancerProcess(handle, samples, frameCount, channels, noiseReduction, deCrackle, boostDb)
+        return nativeEnhancerProcess(
+            handle,
+            samples,
+            frameCount,
+            channels,
+            noiseReduction,
+            deCrackle,
+            boostDb,
+            aiCleanPunchy,
+        )
     }
 
     @JvmStatic
@@ -146,6 +158,7 @@ internal object RustDsp {
         noiseReduction: Boolean,
         deCrackle: Boolean,
         boostDb: Int,
+        aiCleanPunchy: Boolean,
     ): Boolean
 
     @JvmStatic

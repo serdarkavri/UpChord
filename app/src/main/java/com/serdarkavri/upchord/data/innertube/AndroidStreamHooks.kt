@@ -48,6 +48,7 @@ object AndroidStreamHooks {
                     noiseReduction = AppSettings.rustNoiseReduction.value,
                     deCrackle = AppSettings.rustDeCrackle.value,
                     boostDb = AppSettings.rustAudioBoostDb.value,
+                    aiCleanPunchy = AppSettings.rustAiCleanPunchy.value,
                 ),
             )
         }

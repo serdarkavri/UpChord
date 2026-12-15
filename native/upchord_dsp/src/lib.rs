@@ -1,6 +1,7 @@
 use jni::objects::{JClass, JFloatArray, JIntArray, ReleaseMode};
 use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
+use nnnoiseless::DenoiseState;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
@@ -13,6 +14,7 @@ const FIRST_TAP: isize = -((TAPS as isize) / 2 - 1); // -7
 const LAST_TAP: isize = FIRST_TAP + (TAPS as isize) - 1; // +8
 const DENORMAL_FLOOR: f32 = 1e-20;
 const MAX_CHANNELS: usize = 8;
+const NN_FRAME: usize = DenoiseState::FRAME_SIZE;
 
 static SINC_TABLE: OnceLock<[f32; OVERSAMPLE * TAPS]> = OnceLock::new();
 
@@ -156,10 +158,96 @@ pub fn process_eq_svf_sub_block(
     }
 }
 
+#[derive(Clone, Copy)]
+struct BiquadCoeffs {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+}
+
+impl BiquadCoeffs {
+    fn peaking(sr: f32, freq: f32, gain_db: f32, q: f32) -> Self {
+        let fc = freq.clamp(20.0, sr * 0.45);
+        let a = 10.0f32.powf(gain_db / 40.0);
+        let omega = 2.0 * std::f32::consts::PI * fc / sr;
+        let cos_w = omega.cos();
+        let sin_w = omega.sin();
+        let alpha = sin_w / (2.0 * q.max(0.1));
+
+        let b0 = 1.0 + alpha * a;
+        let b1 = -2.0 * cos_w;
+        let b2 = 1.0 - alpha * a;
+        let a0 = 1.0 + alpha / a;
+        let a1 = -2.0 * cos_w;
+        let a2 = 1.0 - alpha / a;
+        let inv_a0 = 1.0 / a0;
+
+        Self {
+            b0: b0 * inv_a0,
+            b1: b1 * inv_a0,
+            b2: b2 * inv_a0,
+            a1: a1 * inv_a0,
+            a2: a2 * inv_a0,
+        }
+    }
+
+    fn high_shelf(sr: f32, freq: f32, gain_db: f32) -> Self {
+        let fc = freq.clamp(20.0, sr * 0.45);
+        let a = 10.0f32.powf(gain_db / 40.0);
+        let omega = 2.0 * std::f32::consts::PI * fc / sr;
+        let cos_w = omega.cos();
+        let sin_w = omega.sin();
+        let alpha = sin_w * std::f32::consts::FRAC_1_SQRT_2;
+        let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
+
+        let b0 = a * ((a + 1.0) + (a - 1.0) * cos_w + two_sqrt_a_alpha);
+        let b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cos_w);
+        let b2 = a * ((a + 1.0) + (a - 1.0) * cos_w - two_sqrt_a_alpha);
+        let a0 = (a + 1.0) - (a - 1.0) * cos_w + two_sqrt_a_alpha;
+        let a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cos_w);
+        let a2 = (a + 1.0) - (a - 1.0) * cos_w - two_sqrt_a_alpha;
+        let inv_a0 = 1.0 / a0;
+
+        Self {
+            b0: b0 * inv_a0,
+            b1: b1 * inv_a0,
+            b2: b2 * inv_a0,
+            a1: a1 * inv_a0,
+            a2: a2 * inv_a0,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct BiquadState {
+    z1: f32,
+    z2: f32,
+}
+
+impl BiquadState {
+    fn zero() -> Self {
+        Self { z1: 0.0, z2: 0.0 }
+    }
+
+    #[inline]
+    fn process(&mut self, x: f32, c: BiquadCoeffs) -> f32 {
+        let y = c.b0 * x + self.z1;
+        let z1 = c.b1 * x - c.a1 * y + self.z2;
+        let z2 = c.b2 * x - c.a2 * y;
+        self.z1 = if z1.abs() < DENORMAL_FLOOR { 0.0 } else { z1 };
+        self.z2 = if z2.abs() < DENORMAL_FLOOR { 0.0 } else { z2 };
+        y
+    }
+}
+
 /// Stateful per-sink Rust audio enhancer:
+/// 0) AI Neural GRU Denoiser (48 kHz nnnoiseless RNNoise, phase-aligned music-safe blend)
 /// 1) De-Crackle / De-Click: DC-offset blocker + 3-sample impulse slew suppressor
 /// 2) Noise Reduction: adaptive dual-band soft-knee downward expander (hiss + broadband)
-/// 3) Audio Booster: glided gain + RMS-linked soft-knee compressor + analog tanh ceiling
+/// 3) AI Clean & Punchy Mastering: sub-sonic HP + sub-bass harmonic punch + clarity EQ + glue comp
+/// 4) Audio Booster: glided gain + RMS-linked soft-knee compressor + analog tanh ceiling
 pub struct AudioEnhancerState {
     sample_rate: f32,
     // DC blocker state per channel
@@ -178,6 +266,26 @@ pub struct AudioEnhancerState {
     hiss_floor: f32,
     nr_broad_gain: f32,
     nr_hiss_gain: f32,
+    // Lazy-allocated 48 kHz neural GRU denoiser (stereo L/R)
+    ai_denoisers: Option<[Box<DenoiseState<'static>>; 2]>,
+    ai_in_buf: [[f32; NN_FRAME]; 2],
+    ai_dry_aligned: [[f32; NN_FRAME]; 2],
+    ai_out_buf: [[f32; NN_FRAME]; 2],
+    ai_in_pos: usize,
+    ai_primed: bool,
+    ai_vad_smooth: f32,
+    ai_blend_cur: f32,
+    // AI Clean & Punchy psychoacoustic mastering filters & compressor
+    ai_hp_prev_in: [f32; MAX_CHANNELS],
+    ai_hp_prev_out: [f32; MAX_CHANNELS],
+    ai_sub_lp: [f32; MAX_CHANNELS],
+    ai_mud_coeffs: BiquadCoeffs,
+    ai_pres_coeffs: BiquadCoeffs,
+    ai_air_coeffs: BiquadCoeffs,
+    ai_mud_state: [BiquadState; MAX_CHANNELS],
+    ai_pres_state: [BiquadState; MAX_CHANNELS],
+    ai_air_state: [BiquadState; MAX_CHANNELS],
+    ai_comp_env: f32,
     // Audio Booster glided gain & RMS compressor envelope
     boost_gain_cur: f32,
     comp_env: f32,
@@ -185,8 +293,9 @@ pub struct AudioEnhancerState {
 
 impl AudioEnhancerState {
     pub fn new() -> Self {
+        let sr = 48_000.0;
         Self {
-            sample_rate: 48_000.0,
+            sample_rate: sr,
             dc_prev_in: [0.0; MAX_CHANNELS],
             dc_prev_out: [0.0; MAX_CHANNELS],
             prev1: [0.0; MAX_CHANNELS],
@@ -199,6 +308,24 @@ impl AudioEnhancerState {
             hiss_floor: 0.001,
             nr_broad_gain: 1.0,
             nr_hiss_gain: 1.0,
+            ai_denoisers: None,
+            ai_in_buf: [[0.0; NN_FRAME]; 2],
+            ai_dry_aligned: [[0.0; NN_FRAME]; 2],
+            ai_out_buf: [[0.0; NN_FRAME]; 2],
+            ai_in_pos: 0,
+            ai_primed: false,
+            ai_vad_smooth: 0.5,
+            ai_blend_cur: 0.0,
+            ai_hp_prev_in: [0.0; MAX_CHANNELS],
+            ai_hp_prev_out: [0.0; MAX_CHANNELS],
+            ai_sub_lp: [0.0; MAX_CHANNELS],
+            ai_mud_coeffs: BiquadCoeffs::peaking(sr, 280.0, -2.2, 1.1),
+            ai_pres_coeffs: BiquadCoeffs::peaking(sr, 3_200.0, 1.8, 0.9),
+            ai_air_coeffs: BiquadCoeffs::high_shelf(sr, 10_500.0, 1.4),
+            ai_mud_state: [BiquadState::zero(); MAX_CHANNELS],
+            ai_pres_state: [BiquadState::zero(); MAX_CHANNELS],
+            ai_air_state: [BiquadState::zero(); MAX_CHANNELS],
+            ai_comp_env: 0.0,
             boost_gain_cur: 1.0,
             comp_env: 0.0,
         }
@@ -210,6 +337,7 @@ impl AudioEnhancerState {
         } else {
             48_000.0
         };
+        let sr = self.sample_rate.max(8_000.0);
         self.dc_prev_in = [0.0; MAX_CHANNELS];
         self.dc_prev_out = [0.0; MAX_CHANNELS];
         self.prev1 = [0.0; MAX_CHANNELS];
@@ -222,10 +350,29 @@ impl AudioEnhancerState {
         self.hiss_floor = 0.001;
         self.nr_broad_gain = 1.0;
         self.nr_hiss_gain = 1.0;
+        self.ai_denoisers = None;
+        self.ai_in_buf = [[0.0; NN_FRAME]; 2];
+        self.ai_dry_aligned = [[0.0; NN_FRAME]; 2];
+        self.ai_out_buf = [[0.0; NN_FRAME]; 2];
+        self.ai_in_pos = 0;
+        self.ai_primed = false;
+        self.ai_vad_smooth = 0.5;
+        self.ai_blend_cur = 0.0;
+        self.ai_hp_prev_in = [0.0; MAX_CHANNELS];
+        self.ai_hp_prev_out = [0.0; MAX_CHANNELS];
+        self.ai_sub_lp = [0.0; MAX_CHANNELS];
+        self.ai_mud_coeffs = BiquadCoeffs::peaking(sr, 280.0, -2.2, 1.1);
+        self.ai_pres_coeffs = BiquadCoeffs::peaking(sr, 3_200.0, 1.8, 0.9);
+        self.ai_air_coeffs = BiquadCoeffs::high_shelf(sr, 10_500.0, 1.4);
+        self.ai_mud_state = [BiquadState::zero(); MAX_CHANNELS];
+        self.ai_pres_state = [BiquadState::zero(); MAX_CHANNELS];
+        self.ai_air_state = [BiquadState::zero(); MAX_CHANNELS];
+        self.ai_comp_env = 0.0;
         self.boost_gain_cur = 1.0;
         self.comp_env = 0.0;
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn process_block(
         &mut self,
         samples: &mut [f32],
@@ -234,16 +381,79 @@ impl AudioEnhancerState {
         noise_reduction: bool,
         de_crackle: bool,
         boost_db: i32,
+        ai_clean_punchy: bool,
     ) {
         if frame_count == 0 || channels == 0 || channels > MAX_CHANNELS {
             return;
         }
         let clamped_boost = boost_db.clamp(0, 12);
-        if !noise_reduction && !de_crackle && clamped_boost == 0 && (self.boost_gain_cur - 1.0).abs() < 1e-4 {
+        if !noise_reduction
+            && !de_crackle
+            && !ai_clean_punchy
+            && clamped_boost == 0
+            && (self.boost_gain_cur - 1.0).abs() < 1e-4
+            && self.ai_blend_cur < 1e-4
+        {
             return;
         }
 
         let sr = self.sample_rate.max(8_000.0);
+
+        // --- Stage 0: Pure-Rust 48 kHz Neural GRU Denoiser (nnnoiseless) ---
+        // Phase-aligned dry/wet blend prevents comb filtering while preserving
+        // cymbals, room tail, and stereo width on music streams.
+        if ai_clean_punchy && (sr - 48_000.0).abs() < 1.0 && channels <= 2 {
+            let denoisers = self
+                .ai_denoisers
+                .get_or_insert_with(|| [DenoiseState::new(), DenoiseState::new()]);
+            let mut tmp_out = [0.0f32; NN_FRAME];
+            let mut pos = self.ai_in_pos;
+            let mut primed = self.ai_primed;
+            let mut vad_smooth = self.ai_vad_smooth;
+
+            for frame in 0..frame_count {
+                let base = frame * channels;
+                let neural_mix = (0.54 - 0.18 * vad_smooth).clamp(0.34, 0.56);
+
+                for ch in 0..channels {
+                    let x = samples[base + ch];
+                    let out_sample = if primed {
+                        let dry_s = self.ai_dry_aligned[ch][pos];
+                        let wet_s = self.ai_out_buf[ch][pos];
+                        dry_s + (wet_s - dry_s) * neural_mix
+                    } else {
+                        x
+                    };
+                    self.ai_in_buf[ch][pos] = (x * 32768.0).clamp(-32768.0, 32767.0);
+                    samples[base + ch] = out_sample;
+                }
+
+                pos += 1;
+                if pos == NN_FRAME {
+                    let mut vad_acc = 0.0f32;
+                    for ch in 0..channels {
+                        let vad = denoisers[ch].process_frame(&mut tmp_out, &self.ai_in_buf[ch]);
+                        vad_acc += vad;
+                        for k in 0..NN_FRAME {
+                            self.ai_dry_aligned[ch][k] = self.ai_in_buf[ch][k] * (1.0 / 32768.0);
+                            self.ai_out_buf[ch][k] = tmp_out[k] * (1.0 / 32768.0);
+                        }
+                    }
+                    let frame_vad = vad_acc / (channels as f32);
+                    vad_smooth += (frame_vad - vad_smooth) * 0.25;
+                    pos = 0;
+                    primed = true;
+                }
+            }
+
+            self.ai_in_pos = pos;
+            self.ai_primed = primed;
+            self.ai_vad_smooth = vad_smooth;
+        } else if !ai_clean_punchy && self.ai_primed {
+            self.ai_in_pos = 0;
+            self.ai_primed = false;
+        }
+
         // Filter & envelope coefficients derived from sample rate
         let dc_r = 1.0 - (2.0 * std::f32::consts::PI * 30.0 / sr).min(0.05);
         let xover_alpha = (1.0 - (-2.0 * std::f32::consts::PI * 2_400.0 / sr).exp()).clamp(0.05, 0.85);
@@ -255,6 +465,15 @@ impl AudioEnhancerState {
         let boost_glide = 1.0 - (-1.0 / (0.025 * sr)).exp();
         let comp_atk = 1.0 - (-1.0 / (0.008 * sr)).exp();
         let comp_rel = 1.0 - (-1.0 / (0.120 * sr)).exp();
+
+        let ai_hp_r = 1.0 - (2.0 * std::f32::consts::PI * 28.0 / sr).min(0.05);
+        let ai_sub_alpha = (1.0 - (-2.0 * std::f32::consts::PI * 110.0 / sr).exp()).clamp(0.003, 0.25);
+        let ai_comp_atk = 1.0 - (-1.0 / (0.012 * sr)).exp();
+        let ai_comp_rel = 1.0 - (-1.0 / (0.095 * sr)).exp();
+        let target_ai_blend = if ai_clean_punchy { 1.0f32 } else { 0.0f32 };
+        let mud_c = self.ai_mud_coeffs;
+        let pres_c = self.ai_pres_coeffs;
+        let air_c = self.ai_air_coeffs;
 
         let target_boost = 10.0f32.powf((clamped_boost as f32) / 20.0);
 
@@ -348,7 +567,62 @@ impl AudioEnhancerState {
                 }
             }
 
-            // --- Stage 3: Professional Audio Booster (Glided Gain + Soft Compressor + Soft-Clip) ---
+            // --- Stage 3: AI Clean & Punchy ("Temiz & Tok Ses") Psychoacoustic Mastering ---
+            if ai_clean_punchy || self.ai_blend_cur >= 1e-4 {
+                self.ai_blend_cur += (target_ai_blend - self.ai_blend_cur) * boost_glide;
+                let mut ai_wet = [0.0f32; MAX_CHANNELS];
+                let mut ai_peak = 0.0f32;
+
+                for ch in 0..channels {
+                    let dry = samples[base + ch];
+                    // 1) Sub-sonic rumble cleanup (28 Hz high-pass)
+                    let hp = dry - self.ai_hp_prev_in[ch] + ai_hp_r * self.ai_hp_prev_out[ch];
+                    self.ai_hp_prev_in[ch] = dry;
+                    self.ai_hp_prev_out[ch] = if hp.abs() < DENORMAL_FLOOR { 0.0 } else { hp };
+
+                    // 2) Sub-bass punch & warm harmonic exciter (<= 110 Hz)
+                    let sub = self.ai_sub_lp[ch] + ai_sub_alpha * (hp - self.ai_sub_lp[ch]);
+                    self.ai_sub_lp[ch] = if sub.abs() < DENORMAL_FLOOR { 0.0 } else { sub };
+                    let punch_harm = (sub * 1.65).tanh() * 0.60 - sub * 0.60;
+                    let mut x = hp + sub * 0.28 + punch_harm * 0.42;
+
+                    // 3) Studio clarity EQ: 280 Hz mud cut + 3.2 kHz vocal presence + 10.5 kHz air
+                    x = self.ai_mud_state[ch].process(x, mud_c);
+                    x = self.ai_pres_state[ch].process(x, pres_c);
+                    x = self.ai_air_state[ch].process(x, air_c);
+
+                    ai_wet[ch] = x;
+                    ai_peak = ai_peak.max(x.abs());
+                }
+
+                // 4) Linked soft-knee glue punch compressor + smooth headroom ceiling
+                let c_coef = if ai_peak > self.ai_comp_env { ai_comp_atk } else { ai_comp_rel };
+                self.ai_comp_env += (ai_peak - self.ai_comp_env) * c_coef;
+                let glue_gain = if self.ai_comp_env > 0.48 {
+                    let over = self.ai_comp_env / 0.48;
+                    let compressed = 0.48 * over.powf(1.0 / 2.2);
+                    (compressed / self.ai_comp_env).min(1.0)
+                } else {
+                    1.0
+                };
+                let makeup = 1.16 * glue_gain;
+                let blend = self.ai_blend_cur.clamp(0.0, 1.0);
+
+                for ch in 0..channels {
+                    let y = ai_wet[ch] * makeup;
+                    let abs_y = y.abs();
+                    let mastered = if abs_y > 0.90 {
+                        let knee = 0.085;
+                        y.signum() * (0.90 + knee * ((abs_y - 0.90) / knee).tanh())
+                    } else {
+                        y
+                    };
+                    let dry = samples[base + ch];
+                    samples[base + ch] = dry + (mastered - dry) * blend;
+                }
+            }
+
+            // --- Stage 4: Professional Audio Booster (Glided Gain + Soft Compressor + Soft-Clip) ---
             if clamped_boost > 0 || (self.boost_gain_cur - 1.0).abs() >= 1e-4 {
                 self.boost_gain_cur += (target_boost - self.boost_gain_cur) * boost_glide;
 
@@ -583,6 +857,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
 }
 
 #[no_mangle]
+#[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeEnhancerProcess<
     'local,
 >(
@@ -595,6 +870,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     noise_reduction: jboolean,
     de_crackle: jboolean,
     boost_db: jint,
+    ai_clean_punchy: jboolean,
 ) -> jboolean {
     if handle == 0 || frame_count <= 0 || channels <= 0 {
         return JNI_FALSE;
@@ -622,6 +898,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         noise_reduction != JNI_FALSE,
         de_crackle != JNI_FALSE,
         boost_db,
+        ai_clean_punchy != JNI_FALSE,
     );
     JNI_TRUE
 }
@@ -631,7 +908,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.2.0 (rust: true-peak + svf-eq + enhancer)") {
+    match env.new_string("upchord_dsp 0.3.0 (rust: true-peak + svf-eq + enhancer + ai-neural)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -689,7 +966,7 @@ mod tests {
         let mut buf = vec![0.0f32; 64 * 2];
         // Inject a sharp digital crackle impulse at frame 30 on left channel
         buf[30 * 2] = 0.9;
-        st.process_block(&mut buf, 64, 2, false, true, 0);
+        st.process_block(&mut buf, 64, 2, false, true, 0, false);
         // Output is 1-sample delayed, so frame 31 corresponds to input frame 30
         assert!(buf[31 * 2].abs() < 0.15, "crackle spike was not suppressed: {}", buf[31 * 2]);
     }
@@ -705,8 +982,27 @@ mod tests {
             buf[i * 2] = v;
             buf[i * 2 + 1] = v;
         }
-        st.process_block(&mut buf, frames, 2, false, false, 12);
+        st.process_block(&mut buf, frames, 2, false, false, 12, false);
         let tail_max = buf[frames..].iter().fold(0.0f32, |m, &v| m.max(v.abs()));
         assert!(tail_max > 0.45 && tail_max <= 0.99, "unexpected boosted peak: {tail_max}");
+    }
+
+    #[test]
+    fn ai_clean_punchy_processes_48k_stereo_safely() {
+        let mut st = AudioEnhancerState::new();
+        st.reset(48_000);
+        let frames = 2048;
+        let mut buf = vec![0.0f32; frames * 2];
+        for i in 0..frames {
+            let t = (i as f32) / 48_000.0;
+            let v = 0.22 * (2.0 * std::f32::consts::PI * 80.0 * t).sin()
+                + 0.14 * (2.0 * std::f32::consts::PI * 1000.0 * t).sin();
+            buf[i * 2] = v;
+            buf[i * 2 + 1] = v;
+        }
+        st.process_block(&mut buf, frames, 2, false, false, 0, true);
+        assert!(buf.iter().all(|v| v.is_finite()));
+        let tail_max = buf[frames..].iter().fold(0.0f32, |m, &v| m.max(v.abs()));
+        assert!(tail_max > 0.15 && tail_max <= 0.99, "unexpected ai peak: {tail_max}");
     }
 }

@@ -1698,4 +1698,6 @@
     <string name="rust_dsp_status_ready">%1$s · SVF EQ &amp; True-Peak Limiter ready</string>
     <string name="rust_noise_reduction">Noise reduction (Rust DSP)</string>
     <string name="rust_noise_reduction_subtitle">Adaptive dual-band soft expander to reduce tape hiss and background noise</string>
+    <string name="rust_ai_clean_punchy">AI Clean &amp; Punchy Sound</string>
+    <string name="rust_ai_clean_punchy_subtitle">On-device Rust neural denoiser (48 kHz) with tight sub-bass punch and vocal clarity</string>
 </resources>

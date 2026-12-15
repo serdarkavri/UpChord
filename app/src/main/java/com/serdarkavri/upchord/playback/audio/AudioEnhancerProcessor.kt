@@ -4,11 +4,12 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 
 /**
  * Rust-backed real-time audio enhancer stage in [DspChain]:
+ * - AI Clean & Punchy: 48 kHz pure-Rust neural GRU denoiser (nnnoiseless) + psychoacoustic punch/clarity mastering
  * - Adaptive dual-band noise reduction (hiss + broadband soft-knee expander)
  * - De-crackle / de-click impulse suppressor + DC-offset blocker
  * - Audio Booster (0..+12 dB glided gain + soft-knee mastering compressor + analog tanh ceiling)
  *
- * Self-bypasses without reading a single sample when all three controls are off,
+ * Self-bypasses without reading a single sample when all controls are off,
  * preserving UpChord's bit-exact passthrough guarantee.
  */
 class AudioEnhancerProcessor : FloatAudioProcessor {
@@ -35,8 +36,9 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         val nr = AppSettings.rustNoiseReduction.value
         val decrackle = AppSettings.rustDeCrackle.value
         val boostDb = AppSettings.rustAudioBoostDb.value.coerceIn(0, 12)
+        val aiCleanPunchy = AppSettings.rustAiCleanPunchy.value
 
-        if (!nr && !decrackle && boostDb == 0) {
+        if (!nr && !decrackle && !aiCleanPunchy && boostDb == 0) {
             isActive = false
             return
         }
@@ -54,6 +56,7 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
             noiseReduction = nr,
             deCrackle = decrackle,
             boostDb = boostDb,
+            aiCleanPunchy = aiCleanPunchy,
         )
     }
 

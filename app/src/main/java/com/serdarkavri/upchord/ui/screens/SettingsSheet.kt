@@ -314,6 +314,7 @@ fun SettingsScreen(
     val rustNoiseReduction by AppSettings.rustNoiseReduction.collectAsStateWithLifecycle()
     val rustDeCrackle by AppSettings.rustDeCrackle.collectAsStateWithLifecycle()
     val rustAudioBoostDb by AppSettings.rustAudioBoostDb.collectAsStateWithLifecycle()
+    val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -864,9 +865,11 @@ fun SettingsScreen(
                 }
             }
             val rustDspStatusTitle = stringResource(R.string.rust_dsp_status)
+            val rustAiTitle = stringResource(R.string.rust_ai_clean_punchy)
             val rustNrTitle = stringResource(R.string.rust_noise_reduction)
             val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
             val rustActiveEffects = buildList {
+                if (rustAiCleanPunchy) add(rustAiTitle)
                 if (rustNoiseReduction) add(rustNrTitle)
                 if (rustDeCrackle) add(rustDecrackleTitle)
                 if (rustAudioBoostDb > 0) add("+${rustAudioBoostDb} dB")
@@ -891,6 +894,22 @@ fun SettingsScreen(
                         stringResource(R.string.rust_dsp_fallback)
                     },
                 )
+            }
+            row(rustAiTitle, "ai", "neural", "clean", "punchy", "bass", "tok", "yapay zeka", "rust", "dsp") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = rustAiTitle,
+                        subtitle = stringResource(R.string.rust_ai_clean_punchy_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustAiCleanPunchy,
+                                onCheckedChange = AppSettings::setRustAiCleanPunchy,
+                            )
+                        },
+                        onClick = { AppSettings.setRustAiCleanPunchy(!rustAiCleanPunchy) },
+                    )
+                }
             }
             row(rustNrTitle, "noise", "hiss", "rust", "dsp", "gürültü") {
                 BypassedByBitPerfect(bitPerfectReady) {

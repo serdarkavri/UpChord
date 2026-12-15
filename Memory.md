@@ -295,3 +295,4 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   cızırtı/çıtırtı bastırıcı ve +12 dB'e kadar yumuşak dizli kompresör +
   analog `tanh` tavan korumalı Audio Booster (Ayarlar › Ses altında,
   kapalıyken bit-exact geçiş korunur).
+- Rust Yapay Zeka Temiz & Tok Ses (`native/upchord_dsp` v0.3.0): `nnnoiseless` (saf Rust 48 kHz RNNoise GRU sinir ağı, BSD-3-Clause) `AudioEnhancerState` içine eklendi. Faz hizalı müzik-dostu gürültü engellemenin ardından 28 Hz alt-bas temizliği, 110 Hz harmonik tok bas güçlendirici, 280 Hz çamur temizliği, 3.2 kHz vokal netliği, 10.5 kHz hava parlaklığı ve yumuşak dizli kompresör uygular. Ayarlar › Ses altına `Yapay Zeka Temiz & Tok Ses` anahtarı ve günlük başlığına `ai=true/false` bilgisi eklendi.
