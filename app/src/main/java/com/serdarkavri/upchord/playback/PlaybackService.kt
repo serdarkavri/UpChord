@@ -7202,7 +7202,7 @@ class PlaybackService : MediaLibraryService() {
             positionMs = exoPlayer.currentPosition,
             strict = AppSettings.rustAiBlockStrict.value,
         ) ?: return
-        AiSongGuard.markSkipped(song.videoId)
+        AiSongGuard.markBlocked(song.videoId, verdict)
         val hasNext = exoPlayer.hasNextMediaItem()
         TrackLog.d(
             "UpChord",
@@ -7222,10 +7222,17 @@ class PlaybackService : MediaLibraryService() {
             ).show()
         }
         if (hasNext) {
+            val blockedIndex = exoPlayer.currentMediaItemIndex
             crossfade?.onSkipRequested()
             exoPlayer.seekToNextMediaItem()
+            if (blockedIndex in 0 until exoPlayer.mediaItemCount &&
+                exoPlayer.getMediaItemAt(blockedIndex).mediaId == song.videoId
+            ) {
+                exoPlayer.removeMediaItem(blockedIndex)
+            }
         } else {
             exoPlayer.pause()
+            exoPlayer.seekTo(0L)
         }
     }
 

@@ -1,7 +1,9 @@
 package com.serdarkavri.upchord.playback.audio
 
+import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -10,7 +12,9 @@ import java.util.concurrent.atomic.AtomicReference
  * 2) YouTube video description disclosure check (catches channels that disclose Suno/Udio/AI only in the video description)
  * 3) Pure-Rust real-time spectral & micro-dynamic forensics score (0..100) fed from [AudioEnhancerProcessor]
  *
- * Includes a consecutive-skip cap so an all-AI playlist can never enter an infinite skip loop.
+ * Remembers detected AI track IDs in-session so going back or re-opening a blocked track
+ * never bypasses the blocker while enabled, while using a short transition debounce and
+ * consecutive-skip cap to prevent infinite skip loops.
  */
 internal object AiSongGuard {
     const val METADATA_SCORE = 95
@@ -18,6 +22,7 @@ internal object AiSongGuard {
     const val AUDIO_SKIP_THRESHOLD_BALANCED = 84
     const val AUDIO_SKIP_THRESHOLD_STRICT = 70
     private const val MAX_CONSECUTIVE_SKIPS = 5
+    private const val ACTION_DEBOUNCE_MS = 1_500L
 
     private val EXPLICIT_AI_REGEX = Regex(
         pattern = """(?i)(?:\b(?:ai\s+cover|ai\s+version|ai\s+generated|ai\s+song|ai\s+songs|ai\s+music|ai\s+remix|ai\s+track|ai\s+vocal|ai\s+vocals|ai\s+singer|ai\s+artist|ai\s+band|ai\s+mashup|futuristic\s+ai|made\s+with\s+ai|created\s+with\s+ai|generated\s+by\s+ai|by\s+ai|yapay\s+zeka|yapay\s+zekâ|yapay\s+ses|yz\s+cover|yz\s+şarkı|yz\s+sarki|yz\s+müzik|yz\s+muzik|ai\s+şarkı|ai\s+sarki|ai\s+müzik|ai\s+muzik|ai\s+türkü|ai\s+turku|suno|suno\s*ai|udio|udio\s*ai|riffusion|musicgen|boomy|mubert|aiva|made\s+with\s+suno|made\s+with\s+udio|rvc\s+cover|rvc\s+v2|diff-svc|voice\s+clone)\b|[\(\[\{]\s*ai\s*[\)\]\}]|#(?:aimusic|aisong|aicover|suno|sunoai|udio|yapayzeka)\b)""",
@@ -35,7 +40,9 @@ internal object AiSongGuard {
     private val currentTrackId = AtomicReference<String?>(null)
     private val latestAudioScore = AtomicInteger(-1)
     private val consecutiveSkips = AtomicInteger(0)
-    private val lastSkippedId = AtomicReference<String?>(null)
+    private val lastActionVideoId = AtomicReference<String?>(null)
+    private val lastActionAtMs = AtomicLong(0L)
+    private val blockedTracks = ConcurrentHashMap<String, Verdict>()
     private val descriptionChecked = ConcurrentHashMap.newKeySet<String>()
     private val descriptionScores = ConcurrentHashMap<String, Int>()
 
@@ -107,8 +114,13 @@ internal object AiSongGuard {
         strict: Boolean = false,
     ): Verdict? {
         if (videoId.isBlank()) return null
-        if (lastSkippedId.get() == videoId) return null
+        val now = SystemClock.elapsedRealtime()
+        if (lastActionVideoId.get() == videoId && (now - lastActionAtMs.get()) < ACTION_DEBOUNCE_MS) {
+            return null
+        }
         if (consecutiveSkips.get() >= MAX_CONSECUTIVE_SKIPS) return null
+
+        blockedTracks[videoId]?.let { return it }
 
         val meta = metadataScore(title, artist, album)
         if (meta >= METADATA_SCORE) {
@@ -133,8 +145,13 @@ internal object AiSongGuard {
         return null
     }
 
-    fun markSkipped(videoId: String) {
-        lastSkippedId.set(videoId)
+    fun markBlocked(videoId: String, verdict: Verdict) {
+        if (blockedTracks.size >= 256) {
+            blockedTracks.clear()
+        }
+        blockedTracks[videoId] = verdict
+        lastActionVideoId.set(videoId)
+        lastActionAtMs.set(SystemClock.elapsedRealtime())
         consecutiveSkips.incrementAndGet()
     }
 }
