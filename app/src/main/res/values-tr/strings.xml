@@ -281,6 +281,11 @@
     <string name="crash_reports_latest">Son çökme %1$s. Raporu paylaşmak için dokunun.</string>
     <string name="copy_app_log">Uygulama günlüğünü kopyala</string>
     <string name="copy_app_log_subtitle">Genel uygulama ve oynatma kayıtlarını panoya kopyalar</string>
+    <string name="rust_dsp_status">Rust DSP motoru</string>
+    <string name="rust_dsp_active">Aktif</string>
+    <string name="rust_dsp_fallback">Kotlin</string>
+    <string name="rust_dsp_status_ready">%1$s · SVF EQ ve True-Peak Limiter hazır</string>
+    <string name="rust_dsp_status_bypassed">Bit-Perfect aktif — DSP baypas edildi</string>
     <string name="rust_noise_reduction">Gürültü engelleme (Rust DSP)</string>
     <string name="rust_noise_reduction_subtitle">Arka plan tıslaması ve dip gürültüsünü azaltan uyarlanabilir çift bantlı genişletici</string>
     <string name="rust_de_crackle">Cızırtı ve çıtırtı engelleme (Rust DSP)</string>

@@ -223,6 +223,7 @@ These facts were established before the web port and remain reference points:
   macOS). Port its features onto `main` rather than merging it as is.
 
 ## Değişiklik günlüğü
+- **2026-12-15 (Rust DSP canlı durumu & CI LocaleStringsTest düzeltmesi):** `RustDsp.logHeaderLine` ile native kütüphane (`libupchord_dsp.so`) ve efekt durumu `Uygulama günlüğünü kopyala` üst bilgisine eklendi, `Ayarlar › Ses` altına canlı `Rust DSP motoru` durum satırı eklendi ve tüm 19 dil kataloğundaki eksik string anahtarları tamamlanarak `Check` (`LocaleStringsTest`) testleri yeşile geçirildi.
 
 Her değişiklik buraya, aynı PR içinde yazılır (kullanıcının isteği, 2026-12-14).
 Kullanıcının haberi olmadan değişiklik yapılmaz.

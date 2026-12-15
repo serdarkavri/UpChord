@@ -459,6 +459,11 @@
     <string name="crash_reports_latest">Last crash %1$s. Tap to share the report.</string>
     <string name="copy_app_log">Copy app log</string>
     <string name="copy_app_log_subtitle">Copy recent application and playback logs to clipboard</string>
+    <string name="rust_dsp_status">Rust DSP engine</string>
+    <string name="rust_dsp_active">Active</string>
+    <string name="rust_dsp_fallback">Kotlin</string>
+    <string name="rust_dsp_status_ready">%1$s · SVF EQ &amp; True-Peak Limiter ready</string>
+    <string name="rust_dsp_status_bypassed">Bit-perfect active — DSP bypassed</string>
     <string name="rust_noise_reduction">Noise reduction (Rust DSP)</string>
     <string name="rust_noise_reduction_subtitle">Adaptive dual-band soft expander to reduce tape hiss and background noise</string>
     <string name="rust_de_crackle">De-crackle &amp; de-click (Rust DSP)</string>

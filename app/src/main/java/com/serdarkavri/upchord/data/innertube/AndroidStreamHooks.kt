@@ -11,6 +11,7 @@ import android.webkit.CookieManager
 import com.serdarkavri.upchord.data.innertube.potoken.PoTokenGenerator
 import com.serdarkavri.upchord.data.innertube.potoken.PoTokenWebView
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.playback.audio.RustDsp
 import com.serdarkavri.upchord.data.sources.SourceResolver
 
 /**
@@ -43,6 +44,11 @@ object AndroidStreamHooks {
             listOf(
                 "build: ${BuildConfig.VERSION_NAME} (${BuildConfig.BUILD_TYPE})",
                 "device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+                RustDsp.logHeaderLine(
+                    noiseReduction = AppSettings.rustNoiseReduction.value,
+                    deCrackle = AppSettings.rustDeCrackle.value,
+                    boostDb = AppSettings.rustAudioBoostDb.value,
+                ),
             )
         }
         StreamResolver.maxKbps = { AppSettings.effectiveAudioQuality.maxKbps }

@@ -1,6 +1,7 @@
 package com.serdarkavri.upchord.playback.audio
 
 import android.util.Log
+import com.serdarkavri.upchord.data.DebugLog
 
 /**
  * Native Rust DSP bridge (`libupchord_dsp.so`).
@@ -20,13 +21,25 @@ internal object RustDsp {
         true
     }.getOrElse { error ->
         Log.d(TAG, "libupchord_dsp unavailable, using Kotlin fallback: ${error.message}")
+        DebugLog.d(TAG, "libupchord_dsp unavailable, using Kotlin fallback")
         false
     }
 
     val version: String? = if (available) {
-        runCatching { nativeVersion() }.getOrNull()
+        runCatching { nativeVersion() }.getOrNull().also { ver ->
+            DebugLog.d(TAG, "libupchord_dsp loaded (${ver ?: "unknown"})")
+        }
     } else {
         null
+    }
+
+    fun logHeaderLine(
+        noiseReduction: Boolean,
+        deCrackle: Boolean,
+        boostDb: Int,
+    ): String {
+        val engine = if (available) (version ?: "native") else "kotlin-fallback"
+        return "rustDsp: loaded=$available ($engine) | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
     }
 
     fun truePeakBlock(

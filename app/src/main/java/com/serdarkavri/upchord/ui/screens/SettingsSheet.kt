@@ -176,6 +176,7 @@ import com.serdarkavri.upchord.data.crash.CrashLog
 import com.serdarkavri.upchord.data.blocklist.Blocklist
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.playback.audio.RustDsp
 import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.ui.island.IslandLiveUpdate
@@ -862,7 +863,35 @@ fun SettingsScreen(
                     )
                 }
             }
+            val rustDspStatusTitle = stringResource(R.string.rust_dsp_status)
             val rustNrTitle = stringResource(R.string.rust_noise_reduction)
+            val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
+            val rustActiveEffects = buildList {
+                if (rustNoiseReduction) add(rustNrTitle)
+                if (rustDeCrackle) add(rustDecrackleTitle)
+                if (rustAudioBoostDb > 0) add("+${rustAudioBoostDb} dB")
+            }
+            val rustDspSubtitle = when {
+                bitPerfectReady -> stringResource(R.string.rust_dsp_status_bypassed)
+                rustActiveEffects.isNotEmpty() ->
+                    "${RustDsp.version ?: "libupchord_dsp.so"} · ${rustActiveEffects.joinToString(" · ")}"
+                else -> stringResource(
+                    R.string.rust_dsp_status_ready,
+                    RustDsp.version ?: "Kotlin",
+                )
+            }
+            row(rustDspStatusTitle, "rust", "dsp", "engine", "status", "native") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = rustDspStatusTitle,
+                    subtitle = rustDspSubtitle,
+                    badge = if (RustDsp.available) {
+                        stringResource(R.string.rust_dsp_active)
+                    } else {
+                        stringResource(R.string.rust_dsp_fallback)
+                    },
+                )
+            }
             row(rustNrTitle, "noise", "hiss", "rust", "dsp", "gürültü") {
                 BypassedByBitPerfect(bitPerfectReady) {
                     SettingsRow(
@@ -879,7 +908,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
             row(rustDecrackleTitle, "crackle", "click", "pop", "rust", "dsp", "cızırtı") {
                 BypassedByBitPerfect(bitPerfectReady) {
                     SettingsRow(
