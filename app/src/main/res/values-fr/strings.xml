@@ -1734,4 +1734,7 @@
     <string name="rust_noise_reduction_subtitle">Adaptive dual-band soft expander to reduce tape hiss and background noise</string>
     <string name="rust_ai_clean_punchy">AI Clean &amp; Punchy Sound</string>
     <string name="rust_ai_clean_punchy_subtitle">On-device Rust neural denoiser (48 kHz) with tight sub-bass punch and vocal clarity</string>
+    <string name="rust_ai_block">AI Song Blocker (Rust)</string>
+    <string name="rust_ai_block_subtitle">Detects and auto-skips AI-generated tracks using metadata and on-device Rust audio forensics</string>
+    <string name="rust_ai_block_skipped">AI track skipped: %1$s</string>
 </resources>

@@ -53,6 +53,7 @@ class DspChain(
 
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
     fun onStreamBoundary() {
+        enhancer.onStreamBoundary()
         loudness.onStreamBoundary()
     }
 

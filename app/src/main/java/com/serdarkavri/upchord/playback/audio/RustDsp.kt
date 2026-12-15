@@ -10,6 +10,7 @@ import com.serdarkavri.upchord.data.DebugLog
  * 1) 4x oversampled 16-tap windowed-sinc true-peak detection
  * 2) Trapezoidal State-Variable Filter equalizer sub-blocks
  * 3) Stateful Audio Enhancer (AI Neural Clean & Punchy, Noise Reduction, De-Crackle/DC Blocker, Audio Booster)
+ * 4) Real-time AI Track Forensics Analyzer (spectral & micro-dynamic AI content detector)
  *
  * Falls back transparently to Kotlin when the native library is absent (e.g. JVM unit tests).
  */
@@ -38,9 +39,10 @@ internal object RustDsp {
         deCrackle: Boolean,
         boostDb: Int,
         aiCleanPunchy: Boolean = false,
+        aiBlock: Boolean = false,
     ): String {
         val engine = if (available) (version ?: "native") else "kotlin-fallback"
-        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
+        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | aiBlock=$aiBlock | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
     }
 
     fun truePeakBlock(
@@ -113,6 +115,26 @@ internal object RustDsp {
         )
     }
 
+    fun createAiDetector(): Long = if (available) nativeAiDetectorCreate() else 0L
+
+    fun destroyAiDetector(handle: Long) {
+        if (available && handle != 0L) nativeAiDetectorDestroy(handle)
+    }
+
+    fun resetAiDetector(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L) nativeAiDetectorReset(handle, sampleRate)
+    }
+
+    fun feedAiDetector(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+    ): Int {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0) return -1
+        return nativeAiDetectorFeed(handle, samples, frameCount, channels)
+    }
+
     @JvmStatic
     private external fun nativeTruePeakBlock(
         samples: FloatArray,
@@ -160,6 +182,23 @@ internal object RustDsp {
         boostDb: Int,
         aiCleanPunchy: Boolean,
     ): Boolean
+
+    @JvmStatic
+    private external fun nativeAiDetectorCreate(): Long
+
+    @JvmStatic
+    private external fun nativeAiDetectorDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeAiDetectorReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeAiDetectorFeed(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+    ): Int
 
     @JvmStatic
     private external fun nativeVersion(): String

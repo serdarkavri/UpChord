@@ -315,6 +315,7 @@ fun SettingsScreen(
     val rustDeCrackle by AppSettings.rustDeCrackle.collectAsStateWithLifecycle()
     val rustAudioBoostDb by AppSettings.rustAudioBoostDb.collectAsStateWithLifecycle()
     val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
+    val rustAiBlockEnabled by AppSettings.rustAiBlockEnabled.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -866,10 +867,12 @@ fun SettingsScreen(
             }
             val rustDspStatusTitle = stringResource(R.string.rust_dsp_status)
             val rustAiTitle = stringResource(R.string.rust_ai_clean_punchy)
+            val rustAiBlockTitle = stringResource(R.string.rust_ai_block)
             val rustNrTitle = stringResource(R.string.rust_noise_reduction)
             val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
             val rustActiveEffects = buildList {
                 if (rustAiCleanPunchy) add(rustAiTitle)
+                if (rustAiBlockEnabled) add(rustAiBlockTitle)
                 if (rustNoiseReduction) add(rustNrTitle)
                 if (rustDeCrackle) add(rustDecrackleTitle)
                 if (rustAudioBoostDb > 0) add("+${rustAudioBoostDb} dB")
@@ -910,6 +913,20 @@ fun SettingsScreen(
                         onClick = { AppSettings.setRustAiCleanPunchy(!rustAiCleanPunchy) },
                     )
                 }
+            }
+            row(rustAiBlockTitle, "ai", "block", "skip", "suno", "udio", "yapay zeka", "engel", "rust", "dsp") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = rustAiBlockTitle,
+                    subtitle = stringResource(R.string.rust_ai_block_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = rustAiBlockEnabled,
+                            onCheckedChange = AppSettings::setRustAiBlockEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setRustAiBlockEnabled(!rustAiBlockEnabled) },
+                )
             }
             row(rustNrTitle, "noise", "hiss", "rust", "dsp", "gürültü") {
                 BypassedByBitPerfect(bitPerfectReady) {

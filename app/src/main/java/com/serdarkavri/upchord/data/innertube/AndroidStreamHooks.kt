@@ -49,6 +49,7 @@ object AndroidStreamHooks {
                     deCrackle = AppSettings.rustDeCrackle.value,
                     boostDb = AppSettings.rustAudioBoostDb.value,
                     aiCleanPunchy = AppSettings.rustAiCleanPunchy.value,
+                    aiBlock = AppSettings.rustAiBlockEnabled.value,
                 ),
             )
         }

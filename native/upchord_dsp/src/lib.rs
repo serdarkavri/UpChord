@@ -660,6 +660,197 @@ impl AudioEnhancerState {
     }
 }
 
+
+/// Lightweight pure-Rust real-time AI track forensics analyzer.
+/// Evaluates the first ~5 seconds of active audio (100 x 50 ms windows) for:
+/// 1) Micro-dynamic envelope uniformity (over-homogenized AI stem dynamics)
+/// 2) Ultrasonic vocoder cliff / ringing ratio (12-16 kHz vs 16+ kHz)
+/// 3) Short-time high-frequency slope steadiness (unnatural timbre modulation)
+/// 4) Stereo phase-coherence extremes (hyper-mono or vocoder out-of-phase shimmer)
+///
+/// Returns `-1` while still gathering windows, or a latched `0..=100` AI score.
+pub struct AiTrackAnalyzer {
+    sample_rate: f32,
+    lp12: f32,
+    lp16: f32,
+    prev_mono: f32,
+    win_count: usize,
+    sum_sq: f32,
+    sum_diff_sq: f32,
+    sum_hi12_sq: f32,
+    sum_hi16_sq: f32,
+    sum_mid_sq: f32,
+    sum_side_sq: f32,
+    active_windows: u32,
+    rms_sum: f64,
+    rms_sq_sum: f64,
+    slope_sum: f64,
+    slope_sq_sum: f64,
+    cliff_sum: f64,
+    side_sum: f64,
+    had_stereo: bool,
+    final_score: i32,
+}
+
+impl AiTrackAnalyzer {
+    pub fn new() -> Self {
+        Self {
+            sample_rate: 48_000.0,
+            lp12: 0.0,
+            lp16: 0.0,
+            prev_mono: 0.0,
+            win_count: 0,
+            sum_sq: 0.0,
+            sum_diff_sq: 0.0,
+            sum_hi12_sq: 0.0,
+            sum_hi16_sq: 0.0,
+            sum_mid_sq: 0.0,
+            sum_side_sq: 0.0,
+            active_windows: 0,
+            rms_sum: 0.0,
+            rms_sq_sum: 0.0,
+            slope_sum: 0.0,
+            slope_sq_sum: 0.0,
+            cliff_sum: 0.0,
+            side_sum: 0.0,
+            had_stereo: false,
+            final_score: -1,
+        }
+    }
+
+    pub fn reset(&mut self, sample_rate: i32) {
+        *self = Self::new();
+        self.sample_rate = if sample_rate > 0 {
+            sample_rate as f32
+        } else {
+            48_000.0
+        };
+    }
+
+    pub fn feed_block(&mut self, samples: &[f32], frame_count: usize, channels: usize) -> i32 {
+        if self.final_score >= 0 || frame_count == 0 || channels == 0 {
+            return self.final_score;
+        }
+        let sr = self.sample_rate.max(8_000.0);
+        let win_target = ((sr * 0.05).round() as usize).max(256);
+        let alpha12 = (1.0 - (-2.0 * std::f32::consts::PI * 12_000.0 / sr).exp()).clamp(0.05, 0.99);
+        let alpha16 = (1.0 - (-2.0 * std::f32::consts::PI * 16_000.0 / sr).exp()).clamp(0.05, 0.99);
+
+        if channels >= 2 {
+            self.had_stereo = true;
+        }
+
+        for frame in 0..frame_count {
+            let base = frame * channels;
+            let (mono, side) = if channels >= 2 {
+                let l = samples[base];
+                let r = samples[base + 1];
+                (0.5 * (l + r), 0.5 * (l - r))
+            } else {
+                (samples[base], 0.0)
+            };
+
+            let lp12 = self.lp12 + alpha12 * (mono - self.lp12);
+            self.lp12 = if lp12.abs() < DENORMAL_FLOOR { 0.0 } else { lp12 };
+            let hi12 = mono - lp12;
+
+            let lp16 = self.lp16 + alpha16 * (mono - self.lp16);
+            self.lp16 = if lp16.abs() < DENORMAL_FLOOR { 0.0 } else { lp16 };
+            let hi16 = mono - lp16;
+
+            let diff = mono - self.prev_mono;
+            self.prev_mono = mono;
+
+            self.sum_sq += mono * mono;
+            self.sum_diff_sq += diff * diff;
+            self.sum_hi12_sq += hi12 * hi12;
+            self.sum_hi16_sq += hi16 * hi16;
+            self.sum_mid_sq += mono * mono;
+            self.sum_side_sq += side * side;
+            self.win_count += 1;
+
+            if self.win_count >= win_target {
+                let n = self.win_count as f32;
+                let rms = (self.sum_sq / n).sqrt();
+                if rms > 0.015 {
+                    let slope = (self.sum_diff_sq / (self.sum_sq + 1e-12)).sqrt() as f64;
+                    let cliff = (self.sum_hi16_sq / (self.sum_hi12_sq + 1e-12)).sqrt() as f64;
+                    let side_r = (self.sum_side_sq / (self.sum_mid_sq + 1e-12)).sqrt() as f64;
+                    let rms_d = rms as f64;
+
+                    self.active_windows += 1;
+                    self.rms_sum += rms_d;
+                    self.rms_sq_sum += rms_d * rms_d;
+                    self.slope_sum += slope;
+                    self.slope_sq_sum += slope * slope;
+                    self.cliff_sum += cliff;
+                    self.side_sum += side_r;
+                }
+
+                self.win_count = 0;
+                self.sum_sq = 0.0;
+                self.sum_diff_sq = 0.0;
+                self.sum_hi12_sq = 0.0;
+                self.sum_hi16_sq = 0.0;
+                self.sum_mid_sq = 0.0;
+                self.sum_side_sq = 0.0;
+
+                if self.active_windows >= 100 {
+                    let w = self.active_windows as f64;
+                    let rms_mean = self.rms_sum / w;
+                    let rms_var = (self.rms_sq_sum / w - rms_mean * rms_mean).max(0.0);
+                    let rms_cv = rms_var.sqrt() / (rms_mean + 1e-6);
+
+                    let slope_mean = self.slope_sum / w;
+                    let slope_var = (self.slope_sq_sum / w - slope_mean * slope_mean).max(0.0);
+                    let slope_cv = slope_var.sqrt() / (slope_mean + 1e-6);
+
+                    let avg_cliff = self.cliff_sum / w;
+                    let avg_side = self.side_sum / w;
+
+                    // 1) Micro-dynamic flatness: natural tracks typically > 0.22; uniform AI < 0.14
+                    let flat_score = ((0.22 - rms_cv) / 0.12).clamp(0.0, 1.0);
+                    // 2) Spectral slope steadiness: synthetic timbre tends to have low modulation variance
+                    let steady_score = ((0.18 - slope_cv) / 0.11).clamp(0.0, 1.0);
+                    // 3) Ultrasonic brickwall / vocoder ratio (active at >= 44.1 kHz)
+                    let cliff_score = if sr >= 44_000.0 {
+                        if avg_cliff < 0.42 {
+                            ((0.42 - avg_cliff) / 0.22).clamp(0.0, 1.0)
+                        } else if avg_cliff > 0.86 {
+                            ((avg_cliff - 0.86) / 0.12).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
+                    // 4) Stereo phase-coherence anomaly
+                    let stereo_score = if self.had_stereo {
+                        if avg_side < 0.05 {
+                            ((0.05 - avg_side) / 0.04).clamp(0.0, 1.0)
+                        } else if avg_side > 0.68 {
+                            ((avg_side - 0.68) / 0.22).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
+
+                    let combined = 0.34 * flat_score
+                        + 0.30 * steady_score
+                        + 0.22 * cliff_score
+                        + 0.14 * stereo_score;
+                    self.final_score = (combined * 100.0).round().clamp(0.0, 100.0) as i32;
+                    return self.final_score;
+                }
+            }
+        }
+
+        self.final_score
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeTruePeakBlock<
     'local,
@@ -904,11 +1095,82 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiDetectorCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jlong {
+    Box::into_raw(Box::new(AiTrackAnalyzer::new())) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiDetectorDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut AiTrackAnalyzer));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiDetectorReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    sample_rate: jint,
+) {
+    if handle != 0 {
+        let state = unsafe { &mut *(handle as *mut AiTrackAnalyzer) };
+        state.reset(sample_rate);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiDetectorFeed<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+) -> jint {
+    if handle == 0 || frame_count <= 0 || channels <= 0 {
+        return -1;
+    }
+    let frames = frame_count as usize;
+    let ch = channels as usize;
+    let Some(needed) = frames.checked_mul(ch) else {
+        return -1;
+    };
+    let guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    if guard.len() < needed {
+        return -1;
+    }
+    let state = unsafe { &mut *(handle as *mut AiTrackAnalyzer) };
+    let slice = unsafe { core::slice::from_raw_parts(guard.as_ptr(), needed) };
+    state.feed_block(slice, frames, ch)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeVersion<'local>(
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.3.0 (rust: true-peak + svf-eq + enhancer + ai-neural)") {
+    match env.new_string("upchord_dsp 0.4.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-guard)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -1004,5 +1266,24 @@ mod tests {
         assert!(buf.iter().all(|v| v.is_finite()));
         let tail_max = buf[frames..].iter().fold(0.0f32, |m, &v| m.max(v.abs()));
         assert!(tail_max > 0.15 && tail_max <= 0.99, "unexpected ai peak: {tail_max}");
+    }
+
+    #[test]
+    fn ai_detector_scores_active_signal_in_bounds() {
+        let mut det = AiTrackAnalyzer::new();
+        det.reset(48_000);
+        let chunk = 2400usize; // 50 ms at 48 kHz
+        let mut buf = vec![0.0f32; chunk * 2];
+        let mut score = -1;
+        for block in 0..105 {
+            for i in 0..chunk {
+                let t = ((block * chunk + i) as f32) / 48_000.0;
+                let v = 0.25 * (2.0 * std::f32::consts::PI * 440.0 * t).sin();
+                buf[i * 2] = v;
+                buf[i * 2 + 1] = v;
+            }
+            score = det.feed_block(&buf, chunk, 2);
+        }
+        assert!((0..=100).contains(&score), "unexpected ai detector score: {score}");
     }
 }
