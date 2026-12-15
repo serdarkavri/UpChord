@@ -397,6 +397,15 @@ object AppSettings {
      */
     val dynamicIslandLiveUpdate = MutableStateFlow(defaultDynamicIslandLiveUpdate())
 
+    /** Rust DSP: adaptive dual-band noise reduction (hiss + broadband expander). */
+    val rustNoiseReduction = MutableStateFlow(false)
+
+    /** Rust DSP: 3-sample impulse de-crackle / de-click suppressor + DC blocker. */
+    val rustDeCrackle = MutableStateFlow(false)
+
+    /** Rust DSP: Audio Booster gain in dB (0 = off, up to +12 dB with soft-knee compressor & limiter). */
+    val rustAudioBoostDb = MutableStateFlow(0)
+
     /** UpChord's island: around the camera, the classic capsule, or a window in the corner. */
     val dynamicIslandLayout = MutableStateFlow(IslandConfig.LAYOUT_CAMERA)
 
@@ -1240,6 +1249,9 @@ object AppSettings {
         ).coerceIn(0, 2)
         dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
         dynamicIslandLiveUpdate.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, defaultDynamicIslandLiveUpdate())
+        rustNoiseReduction.value = prefs.getBoolean(KEY_RUST_NOISE_REDUCTION, false)
+        rustDeCrackle.value = prefs.getBoolean(KEY_RUST_DE_CRACKLE, false)
+        rustAudioBoostDb.value = prefs.getInt(KEY_RUST_AUDIO_BOOST_DB, 0).coerceIn(0, 12)
         dynamicIslandColorMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR_MODE, IslandConfig.COLOR_STYLE).coerceIn(0, 2)
         dynamicIslandColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR, IslandConfig.DEFAULT_COLOR)
         dynamicIslandArtShape.value = prefs.getInt(KEY_DYNAMIC_ISLAND_ART_SHAPE, IslandConfig.SHAPE_CIRCLE).coerceIn(0, 4)
@@ -2325,6 +2337,22 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, value).apply()
     }
 
+    fun setRustNoiseReduction(value: Boolean) {
+        rustNoiseReduction.value = value
+        prefs.edit().putBoolean(KEY_RUST_NOISE_REDUCTION, value).apply()
+    }
+
+    fun setRustDeCrackle(value: Boolean) {
+        rustDeCrackle.value = value
+        prefs.edit().putBoolean(KEY_RUST_DE_CRACKLE, value).apply()
+    }
+
+    fun setRustAudioBoostDb(value: Int) {
+        val clamped = value.coerceIn(0, 12)
+        rustAudioBoostDb.value = clamped
+        prefs.edit().putInt(KEY_RUST_AUDIO_BOOST_DB, clamped).apply()
+    }
+
     private fun defaultDynamicIslandLiveUpdate(): Boolean =
         !Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
@@ -2943,6 +2971,9 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_NUDGE_X = "dynamic_island_nudge_x"
     private const val KEY_DYNAMIC_ISLAND_MODE = "dynamic_island_mode"
     private const val KEY_DYNAMIC_ISLAND_LIVE_UPDATE = "dynamic_island_live_update"
+    private const val KEY_RUST_NOISE_REDUCTION = "rust_noise_reduction"
+    private const val KEY_RUST_DE_CRACKLE = "rust_de_crackle"
+    private const val KEY_RUST_AUDIO_BOOST_DB = "rust_audio_boost_db"
     private const val KEY_DYNAMIC_ISLAND_LAYOUT = "dynamic_island_layout"
     private const val KEY_DYNAMIC_ISLAND_COLOR_MODE = "dynamic_island_color_mode"
     private const val KEY_DYNAMIC_ISLAND_COLOR = "dynamic_island_color"

@@ -459,6 +459,12 @@
     <string name="crash_reports_latest">Last crash %1$s. Tap to share the report.</string>
     <string name="copy_app_log">Copy app log</string>
     <string name="copy_app_log_subtitle">Copy recent application and playback logs to clipboard</string>
+    <string name="rust_noise_reduction">Noise reduction (Rust DSP)</string>
+    <string name="rust_noise_reduction_subtitle">Adaptive dual-band soft expander to reduce tape hiss and background noise</string>
+    <string name="rust_de_crackle">De-crackle &amp; de-click (Rust DSP)</string>
+    <string name="rust_de_crackle_subtitle">DC-offset blocker and impulse slew suppressor for crackles and pops</string>
+    <string name="rust_audio_boost">Audio Booster (Rust DSP)</string>
+    <string name="rust_audio_boost_subtitle">Glided gain boost up to +12 dB with soft-knee mastering compressor and analog ceiling</string>
     <string name="hide_song_status">Hide Song Status</string>
     <string name="show_queue_history">Show queue history</string>
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>

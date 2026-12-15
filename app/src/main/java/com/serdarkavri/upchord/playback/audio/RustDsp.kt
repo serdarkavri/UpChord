@@ -5,10 +5,12 @@ import android.util.Log
 /**
  * Native Rust DSP bridge (`libupchord_dsp.so`).
  *
- * Accelerates the hot-path 4x oversampled 16-tap windowed-sinc true-peak
- * detector on Android phones (ARM64/ARMv7/x86_64) with zero allocations.
- * When the native library is absent (e.g. JVM unit tests), callers fall back
- * seamlessly to the identical Kotlin implementation.
+ * Accelerates:
+ * 1) 4x oversampled 16-tap windowed-sinc true-peak detection
+ * 2) Trapezoidal State-Variable Filter equalizer sub-blocks
+ * 3) Stateful Audio Enhancer (Noise Reduction, De-Crackle/DC Blocker, Audio Booster)
+ *
+ * Falls back transparently to Kotlin when the native library is absent (e.g. JVM unit tests).
  */
 internal object RustDsp {
     private const val TAG = "RustDsp"
@@ -37,12 +39,100 @@ internal object RustDsp {
         return nativeTruePeakBlock(samples, frameCount, channels, outPeaks)
     }
 
+    @Suppress("LongParameterList")
+    fun eqSvfSubBlock(
+        samples: FloatArray,
+        frameOffset: Int,
+        subBlock: Int,
+        channels: Int,
+        totalSlots: Int,
+        activeSlots: IntArray,
+        activeCount: Int,
+        coeffA1: FloatArray,
+        coeffA2: FloatArray,
+        coeffA3: FloatArray,
+        mixInput: FloatArray,
+        mixBand: FloatArray,
+        mixLow: FloatArray,
+        state: FloatArray,
+        channelGain: FloatArray,
+    ): Boolean {
+        if (!available || subBlock <= 0 || channels <= 0) return false
+        return nativeEqSvfSubBlock(
+            samples, frameOffset, subBlock, channels, totalSlots,
+            activeSlots, activeCount, coeffA1, coeffA2, coeffA3,
+            mixInput, mixBand, mixLow, state, channelGain,
+        )
+    }
+
+    fun createEnhancer(): Long = if (available) nativeEnhancerCreate() else 0L
+
+    fun destroyEnhancer(handle: Long) {
+        if (available && handle != 0L) nativeEnhancerDestroy(handle)
+    }
+
+    fun resetEnhancer(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L) nativeEnhancerReset(handle, sampleRate)
+    }
+
+    fun processEnhancer(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        noiseReduction: Boolean,
+        deCrackle: Boolean,
+        boostDb: Int,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0) return false
+        return nativeEnhancerProcess(handle, samples, frameCount, channels, noiseReduction, deCrackle, boostDb)
+    }
+
     @JvmStatic
     private external fun nativeTruePeakBlock(
         samples: FloatArray,
         frameCount: Int,
         channels: Int,
         outPeaks: FloatArray,
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeEqSvfSubBlock(
+        samples: FloatArray,
+        frameOffset: Int,
+        subBlock: Int,
+        channels: Int,
+        totalSlots: Int,
+        activeSlots: IntArray,
+        activeCount: Int,
+        coeffA1: FloatArray,
+        coeffA2: FloatArray,
+        coeffA3: FloatArray,
+        mixInput: FloatArray,
+        mixBand: FloatArray,
+        mixLow: FloatArray,
+        state: FloatArray,
+        channelGain: FloatArray,
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeEnhancerCreate(): Long
+
+    @JvmStatic
+    private external fun nativeEnhancerDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeEnhancerReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeEnhancerProcess(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        noiseReduction: Boolean,
+        deCrackle: Boolean,
+        boostDb: Int,
     ): Boolean
 
     @JvmStatic

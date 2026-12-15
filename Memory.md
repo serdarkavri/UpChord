@@ -287,3 +287,10 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
   `release-apk.yml` derleme öncesinde Rust testlerini çalıştırıp
   `arm64-v8a`, `armeabi-v7a` ve `x86_64` için 16 KB sayfa hizalı `.so`
   üretir.
+- Rust DSP Pro (`native/upchord_dsp` v0.2.0): `EqualizerProcessor`'ın
+  trapezoidal SVF filtre döngüsü Rust JNI (`nativeEqSvfSubBlock`) çekirdeğine
+  taşındı. Ayrıca `DspChain` içine `AudioEnhancerProcessor` eklendi:
+  uyarlanabilir çift bantlı gürültü engelleme, DC engelleyici + 3 örnekli
+  cızırtı/çıtırtı bastırıcı ve +12 dB'e kadar yumuşak dizli kompresör +
+  analog `tanh` tavan korumalı Audio Booster (Ayarlar › Ses altında,
+  kapalıyken bit-exact geçiş korunur).

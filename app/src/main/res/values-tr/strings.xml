@@ -281,6 +281,12 @@
     <string name="crash_reports_latest">Son çökme %1$s. Raporu paylaşmak için dokunun.</string>
     <string name="copy_app_log">Uygulama günlüğünü kopyala</string>
     <string name="copy_app_log_subtitle">Genel uygulama ve oynatma kayıtlarını panoya kopyalar</string>
+    <string name="rust_noise_reduction">Gürültü engelleme (Rust DSP)</string>
+    <string name="rust_noise_reduction_subtitle">Arka plan tıslaması ve dip gürültüsünü azaltan uyarlanabilir çift bantlı genişletici</string>
+    <string name="rust_de_crackle">Cızırtı ve çıtırtı engelleme (Rust DSP)</string>
+    <string name="rust_de_crackle_subtitle">DC sapma engelleyici ve ani dijital çıtırtı/cızırtı bastırıcı</string>
+    <string name="rust_audio_boost">Audio Booster — Ses yükseltme (Rust DSP)</string>
+    <string name="rust_audio_boost_subtitle">Yumuşak dizli kompresör ve analog tavan korumasıyla +12 dB'e kadar temiz ses yükseltme</string>
     <string name="hide_song_status">Şarkı durumunu gizle</string>
     <string name="hide_song_status_subtitle">Ana oynatıcıdaki “Şuradan çalınıyor” veya “Çalan” yazısını gizler</string>
     <string name="off">Kapalı</string>

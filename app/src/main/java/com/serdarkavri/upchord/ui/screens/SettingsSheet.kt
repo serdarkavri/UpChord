@@ -310,6 +310,9 @@ fun SettingsScreen(
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val replayGainAlbum by AppSettings.replayGainAlbum.collectAsStateWithLifecycle()
+    val rustNoiseReduction by AppSettings.rustNoiseReduction.collectAsStateWithLifecycle()
+    val rustDeCrackle by AppSettings.rustDeCrackle.collectAsStateWithLifecycle()
+    val rustAudioBoostDb by AppSettings.rustAudioBoostDb.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
@@ -856,6 +859,55 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.loudness_album_gain_subtitle),
                         checked = replayGainAlbum,
                         onCheckedChange = AppSettings::setReplayGainAlbum,
+                    )
+                }
+            }
+            val rustNrTitle = stringResource(R.string.rust_noise_reduction)
+            row(rustNrTitle, "noise", "hiss", "rust", "dsp", "gürültü") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Waves,
+                        title = rustNrTitle,
+                        subtitle = stringResource(R.string.rust_noise_reduction_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustNoiseReduction,
+                                onCheckedChange = AppSettings::setRustNoiseReduction,
+                            )
+                        },
+                        onClick = { AppSettings.setRustNoiseReduction(!rustNoiseReduction) },
+                    )
+                }
+            }
+            val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
+            row(rustDecrackleTitle, "crackle", "click", "pop", "rust", "dsp", "cızırtı") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = rustDecrackleTitle,
+                        subtitle = stringResource(R.string.rust_de_crackle_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustDeCrackle,
+                                onCheckedChange = AppSettings::setRustDeCrackle,
+                            )
+                        },
+                        onClick = { AppSettings.setRustDeCrackle(!rustDeCrackle) },
+                    )
+                }
+            }
+            val rustBoostTitle = stringResource(R.string.rust_audio_boost)
+            row(rustBoostTitle, "boost", "booster", "volume", "loud", "rust", "dsp", "ses yükseltme") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SliderRow(
+                        icon = SfIcons.VolumeUp,
+                        title = rustBoostTitle,
+                        subtitle = stringResource(R.string.rust_audio_boost_subtitle),
+                        value = if (rustAudioBoostDb == 0) stringResource(R.string.off) else "+${rustAudioBoostDb} dB",
+                        sliderValue = rustAudioBoostDb.toFloat(),
+                        onSliderValue = { AppSettings.setRustAudioBoostDb(it.roundToInt()) },
+                        valueRange = 0f..12f,
+                        steps = 11,
                     )
                 }
             }

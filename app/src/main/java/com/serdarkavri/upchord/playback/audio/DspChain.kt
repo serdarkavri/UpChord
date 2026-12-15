@@ -36,6 +36,7 @@ class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
+    val enhancer: AudioEnhancerProcessor = AudioEnhancerProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -45,6 +46,7 @@ class DspChain(
         this.currentSampleRate = sampleRate
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
+        enhancer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
     }
@@ -79,13 +81,12 @@ class DspChain(
 
         spatial.process(block)
         equalizer.process(block)
+        enhancer.process(block)
         transition.process(block)
-        // The equaliser leaves its overs in place for the stages after it to
-        // see; the loudness stage's limiter is what catches whatever survives.
-        // Spatial width, transition filtering and echo can all push the mix
-        // past full scale; keep the end-of-chain limiter engaged for them too.
+        // The equaliser and Rust audio enhancer leave overs for the end-of-chain
+        // TruePeakLimiter to catch cleanly.
         loudness.holdLimiter = dspNeedsLimiter(
-            equalizerShaping = equalizer.isShaping,
+            equalizerShaping = equalizer.isShaping || enhancer.isActive,
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
@@ -98,6 +99,7 @@ class DspChain(
     override fun flush() {
         spatial.flush()
         equalizer.flush()
+        enhancer.flush()
         transition.flush()
         loudness.flush()
     }
@@ -106,6 +108,7 @@ class DspChain(
         processCounter = 0L
         spatial.reset()
         equalizer.reset()
+        enhancer.reset()
         transition.reset()
         loudness.reset()
     }
