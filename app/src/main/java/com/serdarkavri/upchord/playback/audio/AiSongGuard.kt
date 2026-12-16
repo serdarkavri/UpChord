@@ -178,8 +178,9 @@ internal object AiSongGuard {
             else -> null
         }
         if (verdict == null) {
-            if (!signals.description.isNullOrBlank() &&
-                OFFICIAL_LABEL_RELEASE_REGEX.containsMatchIn(signals.description)
+            val desc = signals.description
+            if (!desc.isNullOrBlank() &&
+                OFFICIAL_LABEL_RELEASE_REGEX.containsMatchIn(desc)
             ) {
                 if (verifiedOfficialTracks.size >= 512) verifiedOfficialTracks.clear()
                 verifiedOfficialTracks.add(videoId)
