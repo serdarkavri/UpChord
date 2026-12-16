@@ -26,6 +26,7 @@ import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.playback.AudioOutputStatus
 import com.serdarkavri.upchord.playback.AudioRouting
 import com.serdarkavri.upchord.playback.AutoMixVisualFeed
+import com.serdarkavri.upchord.playback.smart.AiLyricsCoordinator
 import com.serdarkavri.upchord.playback.audio.bitperfect.BitPerfectOutput
 import com.serdarkavri.upchord.playback.audio.bitperfect.DacVolume
 import com.serdarkavri.upchord.playback.cast.CastController
@@ -262,6 +263,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     // The phone is the platform that can turn picked lyrics into a picture: a
     // bitmap, a canvas, the gallery and the chooser are all Android's here. The
     // desktop has no answer to it, so it never sees the pick mode at all.
+    override val aiLyricsSupported: Boolean get() = true
+    override val aiLyricsState: StateFlow<AiLyricsUiState> get() = AiLyricsCoordinator.state
+    override fun onGenerateAiLyrics() = AiLyricsCoordinator.generateForCurrent(app)
+
     override val lyricsShareAvailable: Boolean get() = true
 
     @Composable

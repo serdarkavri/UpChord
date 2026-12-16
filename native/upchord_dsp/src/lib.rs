@@ -9,6 +9,7 @@ mod audiophile;
 mod karaoke;
 mod resampler;
 mod spectrum;
+mod whisper;
 
 use audiophile::AudiophileDspState;
 use karaoke::KaraokeVocalReducer;
@@ -1732,6 +1733,75 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
 }
 
 #[no_mangle]
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiLyricsTranscribeChunk<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    model_path: JString<'local>,
+    samples: JFloatArray<'local>,
+    sample_rate: jint,
+    channels: jint,
+    chunk_offset_ms: jlong,
+    language_code: JString<'local>,
+) -> jstring {
+    let Ok(path_j) = env.get_string(&model_path) else {
+        return core::ptr::null_mut();
+    };
+    let path_str = path_j.to_string_lossy().into_owned();
+
+    let lang_opt = env
+        .get_string(&language_code)
+        .ok()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.trim().is_empty() && s.trim() != "auto");
+
+    let Ok(elems) = (unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) }) else {
+        return core::ptr::null_mut();
+    };
+    let pcm = unsafe { core::slice::from_raw_parts(elems.as_ptr(), elems.len()) };
+
+    let res = whisper::transcribe_chunk_with_cached_model(
+        &path_str,
+        pcm,
+        sample_rate.max(1) as u32,
+        channels.max(1) as usize,
+        chunk_offset_ms as i64,
+        lang_opt.as_deref(),
+    );
+
+    let out = match res {
+        Ok(segments) => {
+            let mut joined = String::new();
+            for seg in segments {
+                let clean = seg.text.replace(['\t', '\n', '\r'], " ");
+                if !clean.is_empty() {
+                    joined.push_str(&format!("{}\t{}\t{}\n", seg.start_ms, seg.end_ms, clean));
+                }
+            }
+            joined
+        }
+        Err(err) => format!("ERR\t{err}"),
+    };
+
+    match env.new_string(&out) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiLyricsClearModel<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) {
+    whisper::clear_cached_model();
+}
+
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeVersion<'local>(
     env: JNIEnv<'local>,
     _class: JClass<'local>,

@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -2057,12 +2058,100 @@ internal fun LyricsPanel(
         if (looking) {
             LyricsSkeleton(empty)
         } else {
+            val host = PlayerPlatform.host
+            val aiState by host.aiLyricsState.collectAsStateWithLifecycle()
             Box(empty, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(Res.string.no_lyrics_for_track),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.no_lyrics_for_track),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center,
+                    )
+                    if (host.aiLyricsSupported) {
+                        when (val state = aiState) {
+                            is AiLyricsUiState.DownloadingModel -> {
+                                val pct = (state.progress * 100f).toInt().coerceIn(0, 100)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.ai_lyrics_downloading_model, pct),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            is AiLyricsUiState.Generating -> {
+                                val pct = (state.progress * 100f).toInt().coerceIn(0, 100)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.ai_lyrics_generating, pct),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                            is AiLyricsUiState.Failed, AiLyricsUiState.Idle -> {
+                                if (state is AiLyricsUiState.Failed && !state.message.isNullOrBlank()) {
+                                    Text(
+                                        text = state.message!!,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFFFB4AB),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color.White.copy(alpha = 0.16f))
+                                        .clickable { host.onGenerateAiLyrics() }
+                                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.ai_lyrics_generate_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         return

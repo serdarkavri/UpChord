@@ -88,6 +88,13 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import com.serdarkavri.upchord.data.settings.NavTab
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import com.serdarkavri.upchord.data.settings.AiLyricsModelVariant
+import com.serdarkavri.upchord.playback.smart.AiLyricsEngine
+import com.serdarkavri.upchord.playback.smart.AiLyricsModels
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WebAssetOff
@@ -311,6 +318,7 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     var showTabsCustomizer by remember { mutableStateOf(false) }
+    var showAiLyricsSheet by remember { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
     val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
@@ -2257,6 +2265,32 @@ fun SettingsScreen(
                     )
                 }
             }
+            val aiLyricsTitle = stringResource(R.string.ai_lyrics_settings_title)
+            val aiModelVariant by AppSettings.aiLyricsModelVariant.collectAsStateWithLifecycle()
+            val aiModelState by AiLyricsModels.state.collectAsStateWithLifecycle()
+            val aiContext = LocalContext.current
+            LaunchedEffect(aiModelVariant) {
+                AiLyricsModels.refreshState(aiContext)
+            }
+            val aiSubtitle = when (val st = aiModelState) {
+                is AiLyricsModels.State.Downloading ->
+                    stringResource(R.string.ai_lyrics_downloading_model, (st.fraction * 100f).toInt().coerceIn(0, 100))
+                is AiLyricsModels.State.Ready ->
+                    stringResource(R.string.ai_lyrics_model_ready, st.variant.fileName)
+                is AiLyricsModels.State.Failed ->
+                    stringResource(R.string.ai_lyrics_model_failed)
+                AiLyricsModels.State.Missing ->
+                    stringResource(R.string.ai_lyrics_model_missing, aiModelVariant.approxMb)
+            }
+            row(aiLyricsTitle, "whisper", "ai", "lyrics", "söz", "rust", "offline") {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = aiLyricsTitle,
+                    subtitle = aiSubtitle,
+                    trailing = { Chevron() },
+                    onClick = { showAiLyricsSheet = true },
+                )
+            }
             val customizeTabsTitle = stringResource(R.string.customize_tabs)
             val navTabOrder by AppSettings.navTabOrder.collectAsStateWithLifecycle()
             val navTabHidden by AppSettings.navTabHidden.collectAsStateWithLifecycle()
@@ -2275,6 +2309,11 @@ fun SettingsScreen(
         if (showTabsCustomizer) {
             NavTabsCustomizerSheet(
                 onDismiss = { showTabsCustomizer = false },
+            )
+        }
+        if (showAiLyricsSheet) {
+            AiLyricsSettingsSheet(
+                onDismiss = { showAiLyricsSheet = false },
             )
         }
 
@@ -4549,6 +4588,146 @@ private fun NavTabsCustomizerSheet(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.customize_tabs_reset))
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiLyricsSettingsSheet(
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val selectedVariant by AppSettings.aiLyricsModelVariant.collectAsStateWithLifecycle()
+    val autoGenerate by AppSettings.aiLyricsAutoGenerate.collectAsStateWithLifecycle()
+    val modelState by AiLyricsModels.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(selectedVariant) {
+        AiLyricsModels.refreshState(context)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.ai_lyrics_settings_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.ai_lyrics_settings_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.ai_lyrics_model_tiny, AiLyricsModelVariant.TINY.approxMb),
+                    stringResource(R.string.ai_lyrics_model_base, AiLyricsModelVariant.BASE.approxMb),
+                ),
+                selectedIndex = AiLyricsModelVariant.entries.indexOf(selectedVariant),
+                onSelect = { idx ->
+                    val chosen = AiLyricsModelVariant.entries[idx]
+                    AppSettings.setAiLyricsModelVariant(chosen)
+                    AiLyricsModels.refreshState(context)
+                },
+            )
+
+            val isDownloaded = AiLyricsModels.isDownloaded(context, selectedVariant)
+            val isDownloading = modelState is AiLyricsModels.State.Downloading
+
+            if (modelState is AiLyricsModels.State.Downloading) {
+                val frac = (modelState as AiLyricsModels.State.Downloading).fraction
+                LinearProgressIndicator(
+                    progress = { frac.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.ai_lyrics_downloading_model, (frac * 100f).toInt().coerceIn(0, 100)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            AiLyricsModels.ensureDownloaded(context, selectedVariant)
+                        }
+                    },
+                    enabled = !isDownloading && !isDownloaded,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = if (isDownloaded) {
+                            stringResource(R.string.ai_lyrics_downloaded_label)
+                        } else {
+                            stringResource(R.string.ai_lyrics_download_button, selectedVariant.approxMb)
+                        },
+                    )
+                }
+                if (isDownloaded) {
+                    OutlinedButton(
+                        onClick = { AiLyricsModels.deleteModel(context, selectedVariant) },
+                        enabled = !isDownloading,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.ai_lyrics_delete_model),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.ai_lyrics_delete_model))
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ai_lyrics_auto_generate_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_lyrics_auto_generate_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                IosSwitch(
+                    checked = autoGenerate,
+                    onCheckedChange = { AppSettings.setAiLyricsAutoGenerate(it) },
+                )
+            }
+
+            TextButton(
+                onClick = { AiLyricsEngine.clearCache(context) },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(stringResource(R.string.ai_lyrics_clear_cache))
             }
         }
     }

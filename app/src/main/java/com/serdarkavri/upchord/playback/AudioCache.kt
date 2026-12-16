@@ -2237,6 +2237,23 @@ object AudioCache {
      * touched at all, which should never happen once [isFullyCached] is true.
      * Callers must [MediaDataSource.close] it.
      */
+
+    fun openCachedAudioSource(mediaId: String): MediaDataSource? {
+        if (!::cache.isInitialized || mediaId.isBlank()) return null
+        val key = completeCopyOf(mediaId)?.key
+            ?: keysOf(mediaId).firstOrNull { !it.endsWith("#watch") }
+            ?: return null
+        return CacheMediaDataSource(
+            CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(NoUpstream)
+                .setCacheKeyFactory { key }
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                .createDataSource(),
+            Uri.parse("https://music.youtube.com/watch?v=$mediaId"),
+        )
+    }
+
     fun mediaDataSource(uri: Uri): MediaDataSource? {
         if (!isFullyCached(uri)) return null
         return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)

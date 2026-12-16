@@ -1796,4 +1796,18 @@
     <string name="customize_tabs_move_up">Move up</string>
     <string name="customize_tabs_move_down">Move down</string>
     <string name="customize_tabs_reset">Reset to defaults</string>
+    <string name="ai_lyrics_settings_title">AiLyrics (Offline Whisper)</string>
+    <string name="ai_lyrics_settings_description">Listen to songs and videos without lyrics using Rust DSP and an on-device Whisper model to generate synced lyrics.</string>
+    <string name="ai_lyrics_model_ready">Ready (%1$s)</string>
+    <string name="ai_lyrics_model_missing">Model not downloaded (~%1$d MB)</string>
+    <string name="ai_lyrics_model_failed">Model download failed</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_model_tiny">Tiny (%1$d MB)</string>
+    <string name="ai_lyrics_model_base">Base (%1$d MB)</string>
+    <string name="ai_lyrics_download_button">Download Model (%1$d MB)</string>
+    <string name="ai_lyrics_downloaded_label">Downloaded</string>
+    <string name="ai_lyrics_delete_model">Delete</string>
+    <string name="ai_lyrics_auto_generate_title">Auto-generate when lyrics missing</string>
+    <string name="ai_lyrics_auto_generate_subtitle">Automatically transcribe when online sources return nothing and a model is downloaded</string>
+    <string name="ai_lyrics_clear_cache">Clear cached AI lyrics</string>
 </resources>

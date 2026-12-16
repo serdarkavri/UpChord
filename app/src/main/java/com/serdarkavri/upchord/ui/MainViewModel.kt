@@ -67,6 +67,9 @@ import com.serdarkavri.upchord.data.model.SearchResult
 import com.serdarkavri.upchord.data.model.ShelfItem
 import com.serdarkavri.upchord.data.model.KeyedMix
 import com.serdarkavri.upchord.data.model.Song
+import com.serdarkavri.upchord.playback.smart.AiLyricsCoordinator
+import com.serdarkavri.upchord.playback.smart.AiLyricsEngine
+import com.serdarkavri.upchord.playback.smart.AiLyricsModels
 import com.serdarkavri.upchord.data.model.SongMenu
 import com.serdarkavri.upchord.data.model.SubscriptionState
 import com.serdarkavri.upchord.data.model.UiState
@@ -383,6 +386,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val artist: String,
         val durationMs: Long,
         val album: String?,
+        val localUri: String? = null,
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
@@ -435,7 +439,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
-        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album)
+        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album, localUri)
+        AiLyricsCoordinator.resetForTrack(videoId)
+        AiLyricsCoordinator.currentTrackProvider = {
+            currentLyricsRequest?.let { req ->
+                Song(
+                    videoId = req.videoId,
+                    title = req.title,
+                    artist = req.artist,
+                    thumbnailUrl = null,
+                    albumName = req.album,
+                    localUri = req.localUri,
+                ) to req.durationMs
+            }
+        }
+        AiLyricsCoordinator.onLyricsUpdated = { targetVideoId, lines ->
+            if (currentLyricsRequest?.videoId == targetVideoId && lines.isNotEmpty()) {
+                _lyrics.value = lines
+                _lyricsSource.value = null
+                _lyricsChecked.value = true
+            }
+        }
         selectedLyricsSource = null
         manualLyricsJobs.values.forEach(Job::cancel)
         manualLyricsJobs.clear()
@@ -497,9 +521,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (selected == null && embeddedPlain != null) {
                 _lyrics.value = embeddedPlain
                 _lyricsSource.value = null
+            } else if (selected == null) {
+                val aiCached = AiLyricsEngine.loadCached(getApplication(), videoId)
+                if (aiCached != null) {
+                    _lyrics.value = aiCached
+                    _lyricsSource.value = null
+                } else {
+                    _lyrics.value = null
+                    _lyricsSource.value = null
+                    if (
+                        AppSettings.aiLyricsAutoGenerate.value &&
+                        AiLyricsModels.bestAvailableModel(getApplication()) != null
+                    ) {
+                        AiLyricsCoordinator.generate(
+                            context = getApplication(),
+                            song = Song(
+                                videoId = videoId,
+                                title = title,
+                                artist = artist,
+                                thumbnailUrl = null,
+                                albumName = album,
+                                localUri = localUri,
+                            ),
+                            durationMs = durationMs,
+                        )
+                    }
+                }
             } else {
-                _lyrics.value = selected?.lines
-                _lyricsSource.value = selected?.source
+                _lyrics.value = selected.lines
+                _lyricsSource.value = selected.source
             }
             _lyricsChecked.value = true
         }

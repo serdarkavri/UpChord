@@ -199,4 +199,7 @@
     <string name="mixes_none">Henüz miks yok. Dinlemeye devam et, YouTube Music senin için miksler oluşturacak.</string>
     <string name="video_audio_mode">Ses moduna geç</string>
     <string name="video_back_to_video">Videoya dön</string>
+    <string name="ai_lyrics_generate_button">AI ile Söz Oluştur (AiLyrics)</string>
+    <string name="ai_lyrics_downloading_model">Whisper modeli indiriliyor… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics dinliyor… %1$d%%</string>
 </resources>

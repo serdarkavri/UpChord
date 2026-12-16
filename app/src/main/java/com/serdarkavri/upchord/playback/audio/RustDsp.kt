@@ -454,6 +454,33 @@ internal object RustDsp {
         studioReverb: Boolean,
     ): Boolean
 
+
+    fun aiLyricsTranscribeChunk(
+        modelPath: String,
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+        chunkOffsetMs: Long,
+        languageCode: String = "auto",
+    ): String? {
+        if (!available || samples.isEmpty() || modelPath.isBlank()) return null
+        return runCatching {
+            nativeAiLyricsTranscribeChunk(
+                modelPath = modelPath,
+                samples = samples,
+                sampleRate = sampleRate,
+                channels = channels,
+                chunkOffsetMs = chunkOffsetMs,
+                languageCode = languageCode,
+            )
+        }.getOrNull()
+    }
+
+    fun aiLyricsClearModel() {
+        if (!available) return
+        runCatching { nativeAiLyricsClearModel() }
+    }
+
     @JvmStatic
     private external fun nativeBeamEncode(
         videoId: String,
@@ -466,6 +493,20 @@ internal object RustDsp {
 
     @JvmStatic
     private external fun nativeBeamDecode(packet: ByteArray): String?
+
+
+    @JvmStatic
+    private external fun nativeAiLyricsTranscribeChunk(
+        modelPath: String,
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+        chunkOffsetMs: Long,
+        languageCode: String,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeAiLyricsClearModel()
 
     @JvmStatic
     private external fun nativeVersion(): String

@@ -1781,4 +1781,18 @@
     <string name="customize_tabs_move_up">Yukarı taşı</string>
     <string name="customize_tabs_move_down">Aşağı taşı</string>
     <string name="customize_tabs_reset">Varsayılana sıfırla</string>
+    <string name="ai_lyrics_settings_title">AiLyrics (Çevrimdışı Whisper)</string>
+    <string name="ai_lyrics_settings_description">Söz desteği olmayan şarkı ve videolarda Rust DSP ve cihaz içi Whisper modeliyle sesi dinleyerek senkron söz oluşturur.</string>
+    <string name="ai_lyrics_model_ready">Hazır (%1$s)</string>
+    <string name="ai_lyrics_model_missing">Model indirilmedi (~%1$d MB)</string>
+    <string name="ai_lyrics_model_failed">Model indirilemedi</string>
+    <string name="ai_lyrics_downloading_model">Whisper modeli indiriliyor… %1$d%%</string>
+    <string name="ai_lyrics_model_tiny">Tiny (%1$d MB)</string>
+    <string name="ai_lyrics_model_base">Base (%1$d MB)</string>
+    <string name="ai_lyrics_download_button">Modeli İndir (%1$d MB)</string>
+    <string name="ai_lyrics_downloaded_label">İndirildi</string>
+    <string name="ai_lyrics_delete_model">Sil</string>
+    <string name="ai_lyrics_auto_generate_title">Söz yoksa otomatik oluştur</string>
+    <string name="ai_lyrics_auto_generate_subtitle">Çevrimiçi kaynaklarda söz bulunamadığında ve model indirilmişse otomatik dinler</string>
+    <string name="ai_lyrics_clear_cache">Önbellekteki AI sözlerini temizle</string>
 </resources>

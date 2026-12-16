@@ -199,4 +199,7 @@
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
     <string name="video_audio_mode">สลับเป็นเสียง</string>
     <string name="video_back_to_video">กลับไปที่วิดีโอ</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

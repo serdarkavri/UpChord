@@ -199,4 +199,7 @@
     <string name="mixes_none">Chưa có mix nào. Hãy tiếp tục nghe và YouTube Music sẽ tạo mix cho bạn.</string>
     <string name="video_audio_mode">Chuyển sang âm thanh</string>
     <string name="video_back_to_video">Quay lại video</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

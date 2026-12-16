@@ -199,4 +199,7 @@
     <string name="mixes_none">Belum ada mix. Terus dengarkan dan YouTube Music akan membuatkannya untuk Anda.</string>
     <string name="video_audio_mode">Beralih ke audio</string>
     <string name="video_back_to_video">Kembali ke video</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

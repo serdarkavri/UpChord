@@ -199,4 +199,7 @@
     <string name="mixes_none">暫無混音。繼續收聽，YouTube Music 會為你生成混音。</string>
     <string name="video_audio_mode">切換至音訊</string>
     <string name="video_back_to_video">返回影片</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

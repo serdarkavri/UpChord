@@ -279,4 +279,7 @@
     <string name="queue_add_all_to_playlist">모두 재생목록에 추가</string>
     <string name="video_audio_mode">오디오로 전환</string>
     <string name="video_back_to_video">동영상으로 돌아가기</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

@@ -203,6 +203,26 @@ enum class SongSort {
  * same flows and applies changes to the live ExoPlayer instance immediately —
  * no restart, no rebinding.
  */
+enum class AiLyricsModelVariant(
+    val id: String,
+    val fileName: String,
+    val approxMb: Int,
+    val downloadUrl: String,
+) {
+    TINY(
+        id = "tiny",
+        fileName = "ggml-tiny-q8_0.bin",
+        approxMb = 44,
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q8_0.bin",
+    ),
+    BASE(
+        id = "base",
+        fileName = "ggml-base-q8_0.bin",
+        approxMb = 82,
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin",
+    ),
+}
+
 enum class NavTab(val id: Int, val required: Boolean) {
     HOME(0, true),
     EXPLORE(1, true),
@@ -894,6 +914,8 @@ object AppSettings {
     val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
     val navTabOrder = MutableStateFlow<List<NavTab>>(NavTab.entries.toList())
     val navTabHidden = MutableStateFlow<Set<NavTab>>(emptySet())
+    val aiLyricsModelVariant = MutableStateFlow(AiLyricsModelVariant.TINY)
+    val aiLyricsAutoGenerate = MutableStateFlow(false)
 
     /**
      * Off, the highest-priority source to answer at all is taken as the
@@ -1444,6 +1466,8 @@ object AppSettings {
         lyricsSourceOrder.value = readLyricsSourceOrder()
         navTabOrder.value = readNavTabOrder()
         navTabHidden.value = readNavTabHidden()
+        aiLyricsModelVariant.value = readAiLyricsModelVariant()
+        aiLyricsAutoGenerate.value = prefs.getBoolean(KEY_AI_LYRICS_AUTO_GENERATE, false)
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
@@ -2266,6 +2290,22 @@ object AppSettings {
         current.removeAt(from)
         current.add(to, tab)
         setNavTabOrder(current)
+    }
+
+
+    fun setAiLyricsModelVariant(value: AiLyricsModelVariant) {
+        aiLyricsModelVariant.value = value
+        prefs.edit().putString(KEY_AI_LYRICS_MODEL_VARIANT, value.id).apply()
+    }
+
+    fun setAiLyricsAutoGenerate(value: Boolean) {
+        aiLyricsAutoGenerate.value = value
+        prefs.edit().putBoolean(KEY_AI_LYRICS_AUTO_GENERATE, value).apply()
+    }
+
+    private fun readAiLyricsModelVariant(): AiLyricsModelVariant {
+        val stored = prefs.getString(KEY_AI_LYRICS_MODEL_VARIANT, null)
+        return AiLyricsModelVariant.entries.firstOrNull { it.id == stored } ?: AiLyricsModelVariant.TINY
     }
 
     fun resetNavTabSettings() {
@@ -3374,6 +3414,8 @@ object AppSettings {
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
     private const val KEY_NAV_TAB_ORDER = "nav_tab_order"
     private const val KEY_NAV_TAB_HIDDEN = "nav_tab_hidden"
+    private const val KEY_AI_LYRICS_MODEL_VARIANT = "ai_lyrics_model_variant"
+    private const val KEY_AI_LYRICS_AUTO_GENERATE = "ai_lyrics_auto_generate"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"

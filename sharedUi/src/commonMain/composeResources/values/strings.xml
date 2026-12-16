@@ -281,4 +281,7 @@
     <string name="queue_add_all_to_playlist">Add all to playlist</string>
     <string name="video_audio_mode">Switch to audio</string>
     <string name="video_back_to_video">Back to video</string>
+    <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
+    <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
+    <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
 </resources>

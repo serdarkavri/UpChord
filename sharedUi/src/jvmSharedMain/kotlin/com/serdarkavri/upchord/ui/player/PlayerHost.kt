@@ -32,6 +32,15 @@ import kotlinx.coroutines.flow.update
  * application answers those once, here, and installs its answer with
  * [PlayerPlatform.install] before the player is first drawn.
  */
+sealed interface AiLyricsUiState {
+    data object Idle : AiLyricsUiState
+    data class DownloadingModel(val progress: Float) : AiLyricsUiState
+    data class Generating(val progress: Float) : AiLyricsUiState
+    data class Failed(val message: String? = null) : AiLyricsUiState
+}
+
+private val DefaultAiLyricsState = MutableStateFlow<AiLyricsUiState>(AiLyricsUiState.Idle)
+
 interface PlayerHost {
     val settings: PlayerSettingsSource
 
@@ -181,6 +190,10 @@ interface PlayerHost {
      */
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
+
+    val aiLyricsSupported: Boolean get() = false
+    val aiLyricsState: StateFlow<AiLyricsUiState> get() = DefaultAiLyricsState
+    fun onGenerateAiLyrics() = Unit
 }
 
 private val NoCast = MutableStateFlow(CastUi())
