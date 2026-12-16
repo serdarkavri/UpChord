@@ -42,7 +42,7 @@ internal suspend fun renderTrackShareCard(
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val type = Fonts(context)
-    val cover = song.thumbnailUrl.takeIf { it.isNotBlank() }?.let { loadBitmap(context, it) }
+    val cover = song.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { loadBitmap(context, it) }
     val palette = paletteOf(cover)
 
     when (style) {
