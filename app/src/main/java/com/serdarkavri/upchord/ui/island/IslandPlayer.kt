@@ -74,7 +74,20 @@ internal object IslandPlayer : IslandControls {
 
     private val listener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            this@IslandPlayer.playWhenReady.value = playWhenReady
+            val state = controller?.playbackState
+            this@IslandPlayer.playWhenReady.value = playWhenReady &&
+                state != Player.STATE_ENDED &&
+                state != Player.STATE_IDLE
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val active = (controller?.playWhenReady == true) &&
+                playbackState != Player.STATE_ENDED &&
+                playbackState != Player.STATE_IDLE
+            this@IslandPlayer.playWhenReady.value = active
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                DynamicIsland.onPlaybackEnded()
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.serdarkavri.upchord.BuildConfig
@@ -16,9 +17,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.CacheControl
 import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * UpChord ships as a sideloaded APK off GitHub Releases rather than through
@@ -55,11 +59,28 @@ object AppUpdateChecker {
 
     private const val LATEST_RELEASE_URL =
         "https://api.github.com/repos/serdarkavri/UpChord/releases/latest"
+    private const val LATEST_RELEASE_WEB_URL =
+        "https://github.com/serdarkavri/UpChord/releases/latest"
+    private const val AUTO_CHECK_COOLDOWN_MS = 120_000L
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _available = MutableStateFlow<UpdateInfo?>(null)
     val available = _available.asStateFlow()
+
+    sealed interface CheckState {
+        data object Idle : CheckState
+        data object Checking : CheckState
+        data object UpToDate : CheckState
+        data class UpdateFound(val version: String) : CheckState
+        data object Failed : CheckState
+    }
+
+    private val _checkState = MutableStateFlow<CheckState>(CheckState.Idle)
+    val checkState = _checkState.asStateFlow()
+
+    private val checking = AtomicBoolean(false)
+    private val lastCheckedAtMs = AtomicLong(0L)
 
     /** Where this update's APK download currently stands, for the dialog's progress row. */
     sealed interface DownloadState {
@@ -76,30 +97,92 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    suspend fun check() = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
-            val body = Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching
-            val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
-            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
-            val notes = release["body"]?.jsonPrimitive?.contentOrNull
-            val latest = tag.removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
-                _available.value = UpdateInfo(
-                    version = latest,
-                    releaseUrl = url,
-                    apkUrl = asset?.url,
-                    apkSha256 = asset?.sha256,
-                    apkSize = asset?.size,
-                    notes = notes,
-                )
+    suspend fun check(force: Boolean = false) = withContext(Dispatchers.IO) {
+        val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(System.currentTimeMillis())
+        if (!force && lastCheckedAtMs.get() > 0L && (now - lastCheckedAtMs.get()) < AUTO_CHECK_COOLDOWN_MS) {
+            return@withContext
+        }
+        if (!checking.compareAndSet(false, true)) return@withContext
+        _checkState.value = CheckState.Checking
+        try {
+            val resolved = fetchViaGitHubApi() ?: fetchViaWebRedirect()
+            if (resolved == null) {
+                _checkState.value = CheckState.Failed
+                return@withContext
             }
+            lastCheckedAtMs.set(
+                runCatching { SystemClock.elapsedRealtime() }.getOrDefault(System.currentTimeMillis()),
+            )
+            if (isNewer(resolved.version, BuildConfig.VERSION_NAME)) {
+                _available.value = resolved
+                _checkState.value = CheckState.UpdateFound(resolved.version)
+            } else {
+                _available.value = null
+                _checkState.value = CheckState.UpToDate
+            }
+        } finally {
+            checking.set(false)
         }
     }
+
+    private fun fetchViaGitHubApi(): UpdateInfo? = runCatching {
+        val request = Request.Builder()
+            .url(LATEST_RELEASE_URL)
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .header("User-Agent", "UpChord/${BuildConfig.VERSION_NAME} (Android)")
+            .header("Accept", "application/vnd.github+json")
+            .header("Cache-Control", "no-cache")
+            .build()
+        val body = Http.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.body?.string()
+        } ?: return null
+        val release = json.parseToJsonElement(body) as? JsonObject ?: return null
+        val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
+        val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
+        val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
+        val notes = release["body"]?.jsonPrimitive?.contentOrNull
+        val latest = tag.removePrefix("v")
+        UpdateInfo(
+            version = latest,
+            releaseUrl = url,
+            apkUrl = asset?.url,
+            apkSha256 = asset?.sha256,
+            apkSize = asset?.size,
+            notes = notes,
+        )
+    }.getOrNull()
+
+    /**
+     * Rate-limit-free fallback when `api.github.com` answers HTTP 403 on shared
+     * mobile CGNAT IPs: `github.com/.../releases/latest` redirects straight to
+     * `.../releases/tag/v<version>` with zero API quota cost and instant CDN freshness.
+     */
+    private fun fetchViaWebRedirect(): UpdateInfo? = runCatching {
+        val request = Request.Builder()
+            .url(LATEST_RELEASE_WEB_URL)
+            .cacheControl(CacheControl.FORCE_NETWORK)
+            .header("User-Agent", "UpChord/${BuildConfig.VERSION_NAME} (Android)")
+            .header("Cache-Control", "no-cache")
+            .build()
+        val finalUrl = Http.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) null else response.request.url.toString()
+        } ?: return null
+        val marker = "/releases/tag/"
+        val idx = finalUrl.indexOf(marker)
+        if (idx < 0) return null
+        val tag = finalUrl.substring(idx + marker.length).substringBefore('?').substringBefore('#').trim()
+        if (tag.isBlank()) return null
+        val latest = tag.removePrefix("v")
+        val apkUrl = "https://github.com/serdarkavri/UpChord/releases/download/$tag/${BuildConfig.UPDATE_APK_PREFIX}$latest.apk"
+        UpdateInfo(
+            version = latest,
+            releaseUrl = finalUrl,
+            apkUrl = apkUrl,
+            apkSha256 = null,
+            apkSize = null,
+            notes = null,
+        )
+    }.getOrNull()
 
     /**
      * Wipes any APK left over from a previous run. Called once at cold start

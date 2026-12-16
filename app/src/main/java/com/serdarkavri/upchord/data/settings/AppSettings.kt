@@ -398,6 +398,20 @@ object AppSettings {
     val dynamicIslandLiveUpdate = MutableStateFlow(defaultDynamicIslandLiveUpdate())
     /** Whether System Island (Live Update) shows the countdown timer instead of equalizer bars. */
     val dynamicIslandLiveShowTimer = MutableStateFlow(false)
+    /** System Island design style: 0 System, 1 Material 3 Expressive, 2 UpChord, 3 Minimal. */
+    val dynamicIslandLiveStyle = MutableStateFlow(0)
+    /** System Island chip indicator: 0 Equalizer, 1 Remaining timer, 2 Music note, 3 Title. */
+    val dynamicIslandLiveIndicator = MutableStateFlow(0)
+    /** System Island action buttons: 0 Full (Prev/Play/Next), 1 Play only, 2 None. */
+    val dynamicIslandLiveButtons = MutableStateFlow(0)
+    /** System Island accent color mode: 0 System, 1 Album artwork, 2 Custom. */
+    val dynamicIslandLiveColorMode = MutableStateFlow(1)
+    /** System Island custom accent ARGB color. */
+    val dynamicIslandLiveColor = MutableStateFlow(0xFFFA2D48.toInt())
+    /** System Island album cover style: 0 Hidden, 1 Rounded, 2 Circle, 3 UpChord Framed. */
+    val dynamicIslandLiveArtStyle = MutableStateFlow(1)
+    /** Whether UpChord Dynamic Island shows album artwork on the pill and expanded card. */
+    val dynamicIslandShowArt = MutableStateFlow(true)
 
     /** Rust DSP: adaptive dual-band noise reduction (hiss + broadband expander). */
     val rustNoiseReduction = MutableStateFlow(false)
@@ -1282,6 +1296,16 @@ object AppSettings {
         dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
         dynamicIslandLiveUpdate.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, defaultDynamicIslandLiveUpdate())
         dynamicIslandLiveShowTimer.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, false)
+        dynamicIslandLiveStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_STYLE, 0).coerceIn(0, 3)
+        dynamicIslandLiveIndicator.value = prefs.getInt(
+            KEY_DYNAMIC_ISLAND_LIVE_INDICATOR,
+            if (dynamicIslandLiveShowTimer.value) 1 else 0,
+        ).coerceIn(0, 3)
+        dynamicIslandLiveButtons.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_BUTTONS, 0).coerceIn(0, 2)
+        dynamicIslandLiveColorMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_COLOR_MODE, 1).coerceIn(0, 2)
+        dynamicIslandLiveColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_COLOR, 0xFFFA2D48.toInt())
+        dynamicIslandLiveArtStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_ART_STYLE, 1).coerceIn(0, 3)
+        dynamicIslandShowArt.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_SHOW_ART, true)
         rustNoiseReduction.value = prefs.getBoolean(KEY_RUST_NOISE_REDUCTION, false)
         rustDeCrackle.value = prefs.getBoolean(KEY_RUST_DE_CRACKLE, false)
         rustAudioBoostDb.value = prefs.getInt(KEY_RUST_AUDIO_BOOST_DB, 0).coerceIn(0, 12)
@@ -2404,7 +2428,57 @@ object AppSettings {
 
     fun setDynamicIslandLiveShowTimer(value: Boolean) {
         dynamicIslandLiveShowTimer.value = value
-        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, value).apply()
+        val indicator = if (value) 1 else 0
+        dynamicIslandLiveIndicator.value = indicator
+        prefs.edit()
+            .putBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, value)
+            .putInt(KEY_DYNAMIC_ISLAND_LIVE_INDICATOR, indicator)
+            .apply()
+    }
+
+    fun setDynamicIslandLiveStyle(value: Int) {
+        val style = value.coerceIn(0, 3)
+        dynamicIslandLiveStyle.value = style
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LIVE_STYLE, style).apply()
+    }
+
+    fun setDynamicIslandLiveIndicator(value: Int) {
+        val indicator = value.coerceIn(0, 3)
+        dynamicIslandLiveIndicator.value = indicator
+        val isTimer = indicator == 1
+        dynamicIslandLiveShowTimer.value = isTimer
+        prefs.edit()
+            .putInt(KEY_DYNAMIC_ISLAND_LIVE_INDICATOR, indicator)
+            .putBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, isTimer)
+            .apply()
+    }
+
+    fun setDynamicIslandLiveButtons(value: Int) {
+        val buttons = value.coerceIn(0, 2)
+        dynamicIslandLiveButtons.value = buttons
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LIVE_BUTTONS, buttons).apply()
+    }
+
+    fun setDynamicIslandLiveColorMode(value: Int) {
+        val mode = value.coerceIn(0, 2)
+        dynamicIslandLiveColorMode.value = mode
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LIVE_COLOR_MODE, mode).apply()
+    }
+
+    fun setDynamicIslandLiveColor(value: Int) {
+        dynamicIslandLiveColor.value = value
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LIVE_COLOR, value).apply()
+    }
+
+    fun setDynamicIslandLiveArtStyle(value: Int) {
+        val style = value.coerceIn(0, 3)
+        dynamicIslandLiveArtStyle.value = style
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_LIVE_ART_STYLE, style).apply()
+    }
+
+    fun setDynamicIslandShowArt(value: Boolean) {
+        dynamicIslandShowArt.value = value
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_SHOW_ART, value).apply()
     }
 
     fun setRustNoiseReduction(value: Boolean) {
@@ -3102,6 +3176,13 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_MODE = "dynamic_island_mode"
     private const val KEY_DYNAMIC_ISLAND_LIVE_UPDATE = "dynamic_island_live_update"
     private const val KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER = "dynamic_island_live_show_timer"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_STYLE = "dynamic_island_live_style"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_INDICATOR = "dynamic_island_live_indicator"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_BUTTONS = "dynamic_island_live_buttons"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_COLOR_MODE = "dynamic_island_live_color_mode"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_COLOR = "dynamic_island_live_color"
+    private const val KEY_DYNAMIC_ISLAND_LIVE_ART_STYLE = "dynamic_island_live_art_style"
+    private const val KEY_DYNAMIC_ISLAND_SHOW_ART = "dynamic_island_show_art"
     private const val KEY_RUST_NOISE_REDUCTION = "rust_noise_reduction"
     private const val KEY_RUST_DE_CRACKLE = "rust_de_crackle"
     private const val KEY_RUST_AUDIO_BOOST_DB = "rust_audio_boost_db"

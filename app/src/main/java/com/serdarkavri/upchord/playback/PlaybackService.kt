@@ -1224,6 +1224,11 @@ class PlaybackService : MediaLibraryService() {
                 // item transition to run the ordinary refill path, so give the
                 // still-enabled empty queue another chance here.
                 refreshAutoplayIfQueueEmpty()
+                publishWidgetState(playing = false)
+                DynamicIsland.onPlaybackEnded()
+            } else if (state == Player.STATE_IDLE) {
+                publishWidgetState(playing = false)
+                DynamicIsland.onPlaybackEnded()
             }
         }
 
@@ -6857,10 +6862,14 @@ class PlaybackService : MediaLibraryService() {
             title = song.title,
             artist = song.artist,
             artworkUrl = song.thumbnailUrl,
-            // playWhenReady, not isPlaying — see MediaWidgetSnapshot.isPlaying.
-            // Through the session player, which answers for Cast or the watch
-            // while one of them is the speaker.
-            isPlaying = playing ?: reported.playWhenReady,
+            // playWhenReady stays true when ExoPlayer hits STATE_ENDED, so gate
+            // on playbackState too — otherwise Dynamic Island never auto-hides
+            // when the last song in the queue finishes.
+            isPlaying = playing ?: (
+                reported.playWhenReady &&
+                    reported.playbackState != Player.STATE_ENDED &&
+                    reported.playbackState != Player.STATE_IDLE
+                ),
             hasPrevious = exoPlayer.hasPreviousMediaItem(),
             hasNext = exoPlayer.hasNextMediaItem(),
             isLiked = liked,

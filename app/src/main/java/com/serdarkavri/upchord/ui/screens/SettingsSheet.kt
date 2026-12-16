@@ -174,6 +174,7 @@ import com.serdarkavri.upchord.ui.performance.supportedPerformanceRefreshRates
 import com.serdarkavri.upchord.ui.player.agslMeshShaderSupported
 import com.serdarkavri.upchord.ui.player.warmAgslMeshShader
 import com.serdarkavri.upchord.data.model.Account
+import com.serdarkavri.upchord.data.AppUpdateChecker
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
 import com.serdarkavri.upchord.data.TrackLog
@@ -257,6 +258,8 @@ fun SettingsScreen(
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
+    /** Opens the in-app update dialog when a newer release is available. */
+    onShowUpdateDialog: () -> Unit = {},
 ) {
     val context = LocalContext.current
 
@@ -1607,15 +1610,162 @@ fun SettingsScreen(
                         )
                     }
                     if (systemIslandActive) {
-                        val islandLiveShowTimer by AppSettings.dynamicIslandLiveShowTimer.collectAsStateWithLifecycle()
-                        val showTimerTitle = stringResource(R.string.island_system_show_timer)
-                        row(showTimerTitle, "dynamic island", "system", "timer", "duration", "equalizer", "süre", "ekolayzır") {
-                            SettingsSubRow(
-                                title = showTimerTitle,
-                                subtitle = stringResource(R.string.island_system_show_timer_desc),
-                                checked = islandLiveShowTimer,
-                                onCheckedChange = AppSettings::setDynamicIslandLiveShowTimer,
+                        val liveStyle by AppSettings.dynamicIslandLiveStyle.collectAsStateWithLifecycle()
+                        val liveIndicator by AppSettings.dynamicIslandLiveIndicator.collectAsStateWithLifecycle()
+                        val liveButtons by AppSettings.dynamicIslandLiveButtons.collectAsStateWithLifecycle()
+                        val liveArtStyle by AppSettings.dynamicIslandLiveArtStyle.collectAsStateWithLifecycle()
+                        val liveColorMode by AppSettings.dynamicIslandLiveColorMode.collectAsStateWithLifecycle()
+                        val liveColor by AppSettings.dynamicIslandLiveColor.collectAsStateWithLifecycle()
+
+                        val liveStyleTitle = stringResource(R.string.island_system_style)
+                        row(liveStyleTitle, "dynamic island", "system", "style", "tasarım", "material", "expressive", "upchord", "minimal") {
+                            SettingsRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                title = liveStyleTitle,
+                                subtitle = stringResource(R.string.island_system_style_desc),
                             )
+                            SegmentedControl(
+                                options = listOf(
+                                    stringResource(R.string.island_system_style_system),
+                                    stringResource(R.string.island_system_style_expressive),
+                                    stringResource(R.string.island_system_style_upchord),
+                                    stringResource(R.string.island_system_style_minimal),
+                                ),
+                                selectedIndex = liveStyle.coerceIn(0, 3),
+                                onSelect = AppSettings::setDynamicIslandLiveStyle,
+                                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                            )
+                        }
+
+                        val liveIndicatorTitle = stringResource(R.string.island_system_indicator)
+                        row(liveIndicatorTitle, "dynamic island", "system", "timer", "duration", "equalizer", "animation", "süre", "dakika", "simge", "ekolayzır") {
+                            SettingsRow(
+                                icon = Icons.Rounded.GraphicEq,
+                                title = liveIndicatorTitle,
+                                subtitle = stringResource(R.string.island_system_indicator_desc),
+                            )
+                            SegmentedControl(
+                                options = listOf(
+                                    stringResource(R.string.island_system_indicator_eq),
+                                    stringResource(R.string.island_system_indicator_timer),
+                                    stringResource(R.string.island_system_indicator_note),
+                                    stringResource(R.string.island_system_indicator_title),
+                                ),
+                                selectedIndex = liveIndicator.coerceIn(0, 3),
+                                onSelect = AppSettings::setDynamicIslandLiveIndicator,
+                                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                            )
+                        }
+
+                        val liveButtonsTitle = stringResource(R.string.island_system_buttons)
+                        row(liveButtonsTitle, "dynamic island", "system", "buttons", "controls", "buton", "kontrol") {
+                            SettingsRow(
+                                icon = Icons.Rounded.Tune,
+                                title = liveButtonsTitle,
+                                subtitle = stringResource(R.string.island_system_buttons_desc),
+                            )
+                            SegmentedControl(
+                                options = listOf(
+                                    stringResource(R.string.island_system_buttons_full),
+                                    stringResource(R.string.island_system_buttons_play),
+                                    stringResource(R.string.island_system_buttons_none),
+                                ),
+                                selectedIndex = liveButtons.coerceIn(0, 2),
+                                onSelect = AppSettings::setDynamicIslandLiveButtons,
+                                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                            )
+                        }
+
+                        val liveArtTitle = stringResource(R.string.island_system_art)
+                        row(liveArtTitle, "dynamic island", "system", "artwork", "cover", "albüm", "kapak") {
+                            SettingsRow(
+                                icon = Icons.Rounded.LibraryMusic,
+                                title = liveArtTitle,
+                                subtitle = stringResource(R.string.island_system_art_desc),
+                            )
+                            SegmentedControl(
+                                options = listOf(
+                                    stringResource(R.string.island_system_art_hidden),
+                                    stringResource(R.string.island_system_art_rounded),
+                                    stringResource(R.string.island_system_art_circle),
+                                    stringResource(R.string.island_system_art_upchord),
+                                ),
+                                selectedIndex = liveArtStyle.coerceIn(0, 3),
+                                onSelect = AppSettings::setDynamicIslandLiveArtStyle,
+                                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                            )
+                        }
+
+                        val liveColorTitle = stringResource(R.string.island_system_color)
+                        row(liveColorTitle, "dynamic island", "system", "color", "colour", "accent", "renk") {
+                            SettingsRow(
+                                icon = Icons.Rounded.ColorLens,
+                                title = liveColorTitle,
+                                subtitle = stringResource(R.string.island_system_color_desc),
+                            )
+                            SegmentedControl(
+                                options = listOf(
+                                    stringResource(R.string.island_system_color_system),
+                                    stringResource(R.string.island_system_color_album),
+                                    stringResource(R.string.island_system_color_custom),
+                                ),
+                                selectedIndex = liveColorMode.coerceIn(0, 2),
+                                onSelect = AppSettings::setDynamicIslandLiveColorMode,
+                                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+                            )
+                            if (liveColorMode == IslandLiveUpdate.COLOR_CUSTOM) {
+                                val swatches = remember {
+                                    listOf(
+                                        0xFFFA2D48.toInt(),
+                                        0xFFFF9F0A.toInt(),
+                                        0xFF30D158.toInt(),
+                                        0xFF32ADE6.toInt(),
+                                        0xFF0A84FF.toInt(),
+                                        0xFFBF5AF2.toInt(),
+                                        0xFFFF6482.toInt(),
+                                        0xFFF2F2F7.toInt(),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    swatches.forEach { argb ->
+                                        val isSelected = liveColor == argb
+                                        val swatchColor = Color(argb)
+                                        val checkTint = if (swatchColor.luminance() > 0.55f) Color.Black else Color.White
+                                        Box(
+                                            modifier = Modifier
+                                                .size(30.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                                .border(
+                                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    },
+                                                    shape = CircleShape,
+                                                )
+                                                .clickable { AppSettings.setDynamicIslandLiveColor(argb) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (isSelected) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = checkTint,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     if (systemIslandActive && !IslandLiveUpdate.allowed(context)) {
@@ -1635,6 +1785,16 @@ fun SettingsScreen(
                     }
                 }
                 if (islandMode == IslandConfig.MODE_UPCHORD) {
+                    val islandShowArt by AppSettings.dynamicIslandShowArt.collectAsStateWithLifecycle()
+                    val showArtTitle = stringResource(R.string.dynamic_island_show_art)
+                    row(showArtTitle, "dynamic island", "island", "artwork", "cover", "albüm", "kapak") {
+                        SettingsSubRow(
+                            title = showArtTitle,
+                            subtitle = stringResource(R.string.dynamic_island_show_art_subtitle),
+                            checked = islandShowArt,
+                            onCheckedChange = AppSettings::setDynamicIslandShowArt,
+                        )
+                    }
                     val islandAutoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsStateWithLifecycle()
                     val collapseTitle = stringResource(R.string.dynamic_island_auto_collapse)
                     row(collapseTitle, "dynamic island", "island", "duration", "timer", "süre", "kapsül", "kapanma") {
@@ -1690,7 +1850,16 @@ fun SettingsScreen(
                         icon = Icons.Rounded.PictureInPictureAlt,
                         title = restoreTitle,
                         subtitle = stringResource(R.string.island_restore_defaults_subtitle),
-                        onClick = { AppSettings.applyIslandConfig(AppSettings.islandDefaults()) },
+                        onClick = {
+                            AppSettings.applyIslandConfig(AppSettings.islandDefaults())
+                            AppSettings.setDynamicIslandShowArt(true)
+                            AppSettings.setDynamicIslandLiveStyle(IslandLiveUpdate.STYLE_SYSTEM)
+                            AppSettings.setDynamicIslandLiveIndicator(IslandLiveUpdate.INDICATOR_EQUALIZER)
+                            AppSettings.setDynamicIslandLiveButtons(IslandLiveUpdate.BUTTONS_FULL)
+                            AppSettings.setDynamicIslandLiveArtStyle(IslandLiveUpdate.ART_ROUNDED)
+                            AppSettings.setDynamicIslandLiveColorMode(IslandLiveUpdate.COLOR_ALBUM)
+                            AppSettings.setDynamicIslandLiveColor(0xFFFA2D48.toInt())
+                        },
                     )
                 }
             }
@@ -2664,6 +2833,49 @@ fun SettingsScreen(
             }
         }
 
+        val updateAvailable by AppUpdateChecker.available.collectAsStateWithLifecycle()
+        val updateCheckState by AppUpdateChecker.checkState.collectAsStateWithLifecycle()
+
+        if (section == null) {
+            SearchableSettingsGroup(search) {
+                val updateTitle = stringResource(R.string.check_for_updates)
+                val updateSubtitle = when (val st = updateCheckState) {
+                    is AppUpdateChecker.CheckState.Checking -> stringResource(R.string.update_checking)
+                    is AppUpdateChecker.CheckState.UpdateFound -> stringResource(R.string.update_available_short, st.version)
+                    is AppUpdateChecker.CheckState.UpToDate -> stringResource(R.string.update_up_to_date, version)
+                    is AppUpdateChecker.CheckState.Failed -> stringResource(R.string.update_check_failed)
+                    is AppUpdateChecker.CheckState.Idle -> {
+                        val found = updateAvailable
+                        if (found != null) {
+                            stringResource(R.string.update_available_short, found.version)
+                        } else {
+                            stringResource(R.string.check_for_updates_subtitle, version)
+                        }
+                    }
+                }
+                row(updateTitle, "update", "version", "release", "güncelleme", "sürüm", "github") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Download,
+                        title = updateTitle,
+                        subtitle = updateSubtitle,
+                        badge = updateAvailable?.let { "v${it.version}" },
+                        onClick = {
+                            if (updateAvailable != null) {
+                                onShowUpdateDialog()
+                            } else {
+                                scrobbleScope.launch {
+                                    AppUpdateChecker.check(force = true)
+                                    if (AppUpdateChecker.available.value != null) {
+                                        onShowUpdateDialog()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         // Read after every group above has had its turn at the query, which is
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
@@ -2673,39 +2885,32 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
-        Text(
-            text = buildAnnotatedString {
-                append("bitchord $version  ")
-                val linkStyles = TextLinkStyles(
-                    style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                )
-                withLink(LinkAnnotation.Url("https://github.com/serdarkavri/UpChord", linkStyles)) {
-                    append("GitHub")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx", linkStyles)) {
-                    append("Developer")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://discord.gg/pDdKfrdHY6", linkStyles)) {
-                    append("Discord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://bitchord.kushagrasingh.in/", linkStyles)) {
-                    append("Website")
-                }
-                append("\n~YouTube Music")
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 8.dp),
-        )
+            val latestVersionText = updateAvailable?.let { "$version → ${it.version}" } ?: version
+            Text(
+                text = buildAnnotatedString {
+                    append("UpChord $latestVersionText\n")
+                    val linkStyles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = MaterialTheme.colorScheme.primary,
+                            textDecoration = TextDecoration.Underline,
+                        ),
+                    )
+                    append("GitHub: ")
+                    withLink(LinkAnnotation.Url("https://github.com/serdarkavri/UpChord/", linkStyles)) {
+                        append("https://github.com/serdarkavri/UpChord/")
+                    }
+                    append("\nTelegram: ")
+                    withLink(LinkAnnotation.Url("https://t.me/upchordapp", linkStyles)) {
+                        append("https://t.me/upchordapp")
+                    }
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp, bottom = 8.dp),
+            )
         }
     }
 

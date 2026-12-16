@@ -71,7 +71,7 @@ private const val TAG = "DynamicIsland"
  */
 object DynamicIsland {
     /** How long a paused island stays up so playback can be resumed from it. */
-    private const val LINGER_MS = 10_000L
+    private const val LINGER_MS = 6_000L
 
     /** How often a wanted island is checked and put back if it is gone. */
     private const val HEARTBEAT_MS = 2_500L
@@ -91,10 +91,11 @@ object DynamicIsland {
         val track: MediaWidgetSnapshot,
         /** The island's setup screen is up, with its own preview where the island would be. */
         val setupOpen: Boolean,
+        val playbackEnded: Boolean,
         val enabled: Boolean,
         val mode: Int,
         val liveUpdate: Boolean,
-        val showTimer: Boolean,
+        val liveOptions: IslandLiveUpdate.Options,
     )
 
     private class Target(val context: Context, val type: Int)
@@ -102,6 +103,7 @@ object DynamicIsland {
     private val snapshot = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
     private val shown = MutableStateFlow(MediaWidgetSnapshot.EMPTY)
     private val setupOpen = MutableStateFlow(false)
+    private val playbackEnded = MutableStateFlow(false)
     private val appForeground = MutableStateFlow(false)
     private val environment = MutableStateFlow(0)
     private val accessibility = MutableStateFlow(false)
@@ -154,26 +156,48 @@ object DynamicIsland {
         )
 
         scope.launch {
+            val liveOptionsFlow = combine(
+                combine(
+                    AppSettings.dynamicIslandLiveStyle,
+                    AppSettings.dynamicIslandLiveIndicator,
+                    AppSettings.dynamicIslandLiveButtons,
+                ) { style, indicator, buttons -> Triple(style, indicator, buttons) },
+                combine(
+                    AppSettings.dynamicIslandLiveColorMode,
+                    AppSettings.dynamicIslandLiveColor,
+                    AppSettings.dynamicIslandLiveArtStyle,
+                ) { colorMode, customColor, artStyle -> Triple(colorMode, customColor, artStyle) },
+            ) { a, b ->
+                IslandLiveUpdate.Options(
+                    style = a.first,
+                    indicator = a.second,
+                    buttons = a.third,
+                    colorMode = b.first,
+                    customColor = b.second,
+                    artStyle = b.third,
+                )
+            }
             combine(
-                combine(snapshot, setupOpen, environment) { track, setup, _ ->
-                    Triple(track, setup, Unit)
+                combine(snapshot, setupOpen, playbackEnded, environment) { track, setup, ended, _ ->
+                    arrayOf<Any>(track, setup, ended)
                 },
                 combine(
                     AppSettings.dynamicIsland,
                     AppSettings.dynamicIslandMode,
                     AppSettings.dynamicIslandLiveUpdate,
-                    AppSettings.dynamicIslandLiveShowTimer,
-                ) { on, mode, liveUpdate, showTimer ->
-                    arrayOf<Any>(on, mode, liveUpdate, showTimer)
+                    liveOptionsFlow,
+                ) { on, mode, liveUpdate, liveOpts ->
+                    arrayOf<Any>(on, mode, liveUpdate, liveOpts)
                 },
-            ) { (track, setup, _), cfg ->
+            ) { state, cfg ->
                 Inputs(
-                    track = track,
-                    setupOpen = setup,
+                    track = state[0] as MediaWidgetSnapshot,
+                    setupOpen = state[1] as Boolean,
+                    playbackEnded = state[2] as Boolean,
                     enabled = cfg[0] as Boolean,
                     mode = cfg[1] as Int,
                     liveUpdate = cfg[2] as Boolean,
-                    showTimer = cfg[3] as Boolean,
+                    liveOptions = cfg[3] as IslandLiveUpdate.Options,
                 )
             }.collectLatest(::reconcile)
         }
@@ -181,7 +205,16 @@ object DynamicIsland {
 
     /** The playback service's latest state; the same snapshot the home-screen widget draws. */
     internal fun publish(state: MediaWidgetSnapshot) {
+        if (state.isPlaying) {
+            playbackEnded.value = false
+        }
         snapshot.value = state
+    }
+
+    /** Called when ExoPlayer reaches STATE_ENDED or STATE_IDLE so the island dismisses automatically. */
+    internal fun onPlaybackEnded() {
+        playbackEnded.value = true
+        bump()
     }
 
     /**
@@ -208,6 +241,7 @@ object DynamicIsland {
         // Up over the app too, the player included: only the setup screen, with
         // its own preview in the island's place, sends it away.
         input.setupOpen || isLandscape(application) || isLocked(application) -> Mode.HIDE
+        input.playbackEnded && !input.track.isPlaying -> Mode.HIDE
         !input.track.hasTrack -> Mode.GAP
         input.track.isPlaying -> Mode.SHOW
         else -> Mode.LINGER
@@ -249,11 +283,13 @@ object DynamicIsland {
                     return
                 }
             }
+            val animatedChip = input.liveOptions.indicator == IslandLiveUpdate.INDICATOR_EQUALIZER ||
+                input.liveOptions.indicator == IslandLiveUpdate.INDICATOR_NOTE
             val liveEqTick = mode == Mode.SHOW &&
                 input.mode == IslandConfig.MODE_SYSTEM &&
                 IslandLiveUpdate.supported &&
                 input.liveUpdate &&
-                !input.showTimer &&
+                animatedChip &&
                 input.track.isPlaying
             delay(
                 when {
@@ -275,7 +311,7 @@ object DynamicIsland {
         if (input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported) {
             removeOverlay()
             if (input.liveUpdate) {
-                IslandLiveUpdate.show(application, input.track, input.showTimer)
+                IslandLiveUpdate.show(application, input.track, input.liveOptions)
             } else {
                 IslandLiveUpdate.hide(application)
             }

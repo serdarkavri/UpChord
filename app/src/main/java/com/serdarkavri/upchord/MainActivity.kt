@@ -131,6 +131,7 @@ import com.serdarkavri.upchord.auth.DiscordLoginScreen
 import com.serdarkavri.upchord.auth.SpotifyLoginScreen
 import com.serdarkavri.upchord.auth.WebSessionMode
 import com.serdarkavri.upchord.auth.YtMusicLoginScreen
+import androidx.lifecycle.lifecycleScope
 import com.serdarkavri.upchord.data.AppUpdateChecker
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
@@ -590,6 +591,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         DynamicIsland.onAppForegroundChanged(true)
         UpChordBeamManager.syncReaderMode(this, active = true)
+        lifecycleScope.launch { AppUpdateChecker.check(force = false) }
     }
 
     override fun onPause() {
@@ -961,12 +963,18 @@ private fun UpChordApp(
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
     // The top bar's icon is the quiet, always-there nudge; this is the
-    // once-per-launch popup version of the same news. `updateDialogShown`
-    // rides out configuration changes on rememberSaveable so a rotation
-    // doesn't bring it back — only a fresh launch does.
-    var updateDialogShown by rememberSaveable { mutableStateOf(false) }
+    // per-version popup so a newly published release while the app stays alive
+    // in memory still prompts immediately without waiting for a cold restart.
+    var lastPromptedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5 * 60_000L)
+            AppUpdateChecker.check(force = false)
+        }
+    }
 
     /**
      * The single gate both surfaces read, so the icon can't announce the update
@@ -975,9 +983,10 @@ private fun UpChordApp(
      */
     val updateNotice = updateAvailable
 
-    LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
-            updateDialogShown = true
+    LaunchedEffect(updateNotice?.version) {
+        val version = updateNotice?.version ?: return@LaunchedEffect
+        if (version != lastPromptedUpdateVersion) {
+            lastPromptedUpdateVersion = version
             showUpdateDialog = true
         }
     }
@@ -3303,6 +3312,7 @@ private fun UpChordApp(
                                 onEditSignatureApi = { editingSignatureApi = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
+                                onShowUpdateDialog = { showUpdateDialog = true },
                                 contentPadding = listPadding,
                             )
                         } else if (page != null) {

@@ -492,17 +492,20 @@ internal fun IslandPill(
             // Laid out at the card's own size on every frame and only faded:
             // scaled from the artwork's slot it stretched, and left a strip of
             // bare card beside it while the outline caught up.
+            val showIslandArt by com.serdarkavri.upchord.data.settings.AppSettings.dynamicIslandShowArt.collectAsState()
             Box(Modifier.layoutId(Part.BACKDROP).graphicsLayer { alpha = fade(open.value, 0.1f, 0.6f) }) {
-                if (!plain) IslandBackdrop(track.artworkUrl, colors.scrim)
+                if (!plain && showIslandArt) IslandBackdrop(track.artworkUrl, colors.scrim)
             }
             Box(Modifier.layoutId(Part.ART).morph(open, metrics.art to metrics.art) { f -> 1f - fade(f, 0.05f, 0.45f) }) {
-                IslandArt(
-                    url = track.artworkUrl,
-                    shapeKind = config.artShape,
-                    spinning = config.style == IslandConfig.STYLE_EXPRESSIVE &&
-                        playing &&
-                        config.artShape >= IslandConfig.SHAPE_COOKIE,
-                )
+                if (showIslandArt) {
+                    IslandArt(
+                        url = track.artworkUrl,
+                        shapeKind = config.artShape,
+                        spinning = config.style == IslandConfig.STYLE_EXPRESSIVE &&
+                            playing &&
+                            config.artShape >= IslandConfig.SHAPE_COOKIE,
+                    )
+                }
             }
             Box(
                 Modifier.layoutId(Part.BARS).morph(open, metrics.slots(Part.BARS)) { f ->
