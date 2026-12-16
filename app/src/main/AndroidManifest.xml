@@ -21,6 +21,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- NFC Tap-to-Share (HCE + ReaderMode) between two UpChord phones. -->
     <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
 

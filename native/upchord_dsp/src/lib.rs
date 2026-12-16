@@ -9,6 +9,7 @@ mod audiophile;
 mod karaoke;
 mod resampler;
 mod spectrum;
+mod shazam;
 mod whisper;
 
 use audiophile::AudiophileDspState;
@@ -1800,6 +1801,111 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     _class: JClass<'local>,
 ) {
     whisper::clear_cached_model();
+}
+
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamIndexTrack<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+    samples: JFloatArray<'local>,
+    sample_rate: jint,
+    channels: jint,
+) -> jint {
+    let Ok(id_j) = env.get_string(&track_id) else {
+        return 0;
+    };
+    let id_str = id_j.to_string_lossy().into_owned();
+    let Ok(elems) = (unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) }) else {
+        return 0;
+    };
+    let pcm = unsafe { core::slice::from_raw_parts(elems.as_ptr(), elems.len()) };
+    shazam::index_track(&id_str, pcm, sample_rate.max(1) as u32, channels.max(1) as usize) as jint
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamHasTrack<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    track_id: JString<'local>,
+) -> jboolean {
+    let Ok(id_j) = env.get_string(&track_id) else {
+        return JNI_FALSE;
+    };
+    let id_str = id_j.to_string_lossy().into_owned();
+    if shazam::has_track(&id_str) { JNI_TRUE } else { JNI_FALSE }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamMatchSnippet<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    samples: JFloatArray<'local>,
+    sample_rate: jint,
+    channels: jint,
+) -> jstring {
+    let Ok(elems) = (unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) }) else {
+        return core::ptr::null_mut();
+    };
+    let pcm = unsafe { core::slice::from_raw_parts(elems.as_ptr(), elems.len()) };
+    let Some(m) = shazam::match_snippet(pcm, sample_rate.max(1) as u32, channels.max(1) as usize) else {
+        return core::ptr::null_mut();
+    };
+    let out = format!("{}\t{}\t{}\t{:.3}", m.track_id, m.offset_ms, m.score, m.confidence);
+    match env.new_string(&out) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamSaveIndex<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    path: JString<'local>,
+) -> jboolean {
+    let Ok(p_j) = env.get_string(&path) else {
+        return JNI_FALSE;
+    };
+    let p_str = p_j.to_string_lossy().into_owned();
+    if shazam::save_index(&p_str).is_ok() { JNI_TRUE } else { JNI_FALSE }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamLoadIndex<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    path: JString<'local>,
+) -> jint {
+    let Ok(p_j) = env.get_string(&path) else {
+        return -1;
+    };
+    let p_str = p_j.to_string_lossy().into_owned();
+    match shazam::load_index(&p_str) {
+        Ok(n) => n as jint,
+        Err(_) => -1,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamIndexCount<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jint {
+    shazam::index_track_count() as jint
 }
 
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeVersion<'local>(

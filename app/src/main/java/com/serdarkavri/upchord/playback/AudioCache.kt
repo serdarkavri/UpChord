@@ -2238,6 +2238,23 @@ object AudioCache {
      * Callers must [MediaDataSource.close] it.
      */
 
+
+    fun cachedMediaIds(limit: Int = 60): List<String> {
+        if (!::cache.isInitialized) return emptyList()
+        val seen = LinkedHashSet<String>()
+        for (key in cache.keys) {
+            if (key.endsWith("#watch")) continue
+            val mediaId = runCatching {
+                cache.getContentMetadata(key).get(META_MEDIA_ID, null as String?)
+            }.getOrNull() ?: key.substringBefore('#')
+            if (mediaId.isNotBlank()) {
+                seen += mediaId
+                if (seen.size >= limit) break
+            }
+        }
+        return seen.toList()
+    }
+
     fun openCachedAudioSource(mediaId: String): MediaDataSource? {
         if (!::cache.isInitialized || mediaId.isBlank()) return null
         val key = completeCopyOf(mediaId)?.key

@@ -328,6 +328,8 @@ import kotlinx.coroutines.CompletableDeferred
 import com.serdarkavri.upchord.ui.player.MixViewRequest
 import com.serdarkavri.upchord.ui.player.MusicVideoEngine
 import com.serdarkavri.upchord.data.settings.NavTab
+import androidx.compose.material.icons.rounded.GraphicEq
+import com.serdarkavri.upchord.ui.components.ShazamSheet
 import com.serdarkavri.upchord.ui.player.AndroidTrackShareSheet
 import com.serdarkavri.upchord.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
@@ -789,6 +791,7 @@ private fun UpChordApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var trackShareSong by remember { mutableStateOf<Song?>(null) }
+    var showShazamSheet by remember { mutableStateOf(false) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -4168,6 +4171,15 @@ private fun UpChordApp(
                     actions = {
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
+                        if (route == null && detail == null && (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH)) {
+                            IconButton(onClick = { showShazamSheet = true }) {
+                                Icon(
+                                    Icons.Rounded.GraphicEq,
+                                    contentDescription = stringResource(R.string.shazam_title),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                         if (route == null && detail == null && selectedTab == TAB_HOME) {
                             updateNotice?.let { update ->
                                 IconButton(onClick = { showUpdateDialog = true }) {
@@ -5628,6 +5640,24 @@ private fun UpChordApp(
             // Rename is a text field and a keyboard, which have no place on a menu
             // floating over the page: the menu hands it on, and the form comes up
             // here on a sheet of its own.
+            if (showShazamSheet) {
+                ShazamSheet(
+                    onPlaySong = { matchedSong ->
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        playerController()?.playSongs(listOf(matchedSong), 0)
+                    },
+                    onAddToQueue = addToQueue,
+                    onSearchPhrase = { phrase ->
+                        navigator.clear()
+                        viewModel.closeMoodGenre()
+                        selectedTab = TAB_SEARCH
+                        viewModel.searchFor(phrase)
+                    },
+                    onDismiss = { showShazamSheet = false },
+                )
+            }
+
             trackShareSong?.let { shareTarget ->
                 AndroidTrackShareSheet(
                     song = shareTarget,

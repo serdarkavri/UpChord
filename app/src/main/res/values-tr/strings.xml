@@ -1795,4 +1795,20 @@
     <string name="ai_lyrics_auto_generate_title">Söz yoksa otomatik oluştur</string>
     <string name="ai_lyrics_auto_generate_subtitle">Çevrimiçi kaynaklarda söz bulunamadığında ve model indirilmişse otomatik dinler</string>
     <string name="ai_lyrics_clear_cache">Önbellekteki AI sözlerini temizle</string>
+    <string name="shazam_title">Şarkı Tanı (Rust Shazam)</string>
+    <string name="shazam_subtitle">Çalan müziği Rust FFT akustik parmak izi ve Whisper söz analiziyle tespit eder.</string>
+    <string name="shazam_listening">Ses dinleniyor…</string>
+    <string name="shazam_matching">Akustik parmak izi eşleştiriliyor…</string>
+    <string name="shazam_whisper_listening">Rust Whisper ile sözler çözümleniyor…</string>
+    <string name="shazam_rust_unavailable">Rust DSP kütüphanesi yüklenemedi</string>
+    <string name="shazam_mic_init_failed">Mikrofon başlatılamadı</string>
+    <string name="shazam_permission_needed">Çalan şarkıyı dinlemek için mikrofon izni gerekli.</string>
+    <string name="shazam_grant_permission">Mikrofon İzni Ver</string>
+    <string name="shazam_source_fingerprint">Rust Akustik Parmak İzi</string>
+    <string name="shazam_source_whisper">Rust Whisper + UpChord</string>
+    <string name="shazam_no_match">Eşleşme bulunamadı. Telefonu sese yaklaştırın veya önbellekteki şarkıları indeksleyin.</string>
+    <string name="shazam_search_heard">Ara: %1$s</string>
+    <string name="shazam_listen_again">Tekrar Dinle</string>
+    <string name="shazam_index_cache">Önbelleği İndeksle (%1$d)</string>
+    <string name="shazam_indexing">İndeksleniyor…</string>
 </resources>

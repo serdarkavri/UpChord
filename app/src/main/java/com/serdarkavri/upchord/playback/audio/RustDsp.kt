@@ -495,6 +495,65 @@ internal object RustDsp {
     private external fun nativeBeamDecode(packet: ByteArray): String?
 
 
+
+    data class ShazamMatch(
+        val trackId: String,
+        val offsetMs: Long,
+        val score: Int,
+        val confidence: Float,
+    )
+
+    fun shazamIndexTrack(
+        trackId: String,
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): Int {
+        if (!available || trackId.isBlank() || samples.isEmpty()) return 0
+        return runCatching {
+            nativeShazamIndexTrack(trackId, samples, sampleRate, channels)
+        }.getOrDefault(0)
+    }
+
+    fun shazamHasTrack(trackId: String): Boolean {
+        if (!available || trackId.isBlank()) return false
+        return runCatching { nativeShazamHasTrack(trackId) }.getOrDefault(false)
+    }
+
+    fun shazamMatchSnippet(
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): ShazamMatch? {
+        if (!available || samples.isEmpty()) return null
+        val raw = runCatching {
+            nativeShazamMatchSnippet(samples, sampleRate, channels)
+        }.getOrNull() ?: return null
+        val parts = raw.split('\t')
+        if (parts.size < 4) return null
+        return ShazamMatch(
+            trackId = parts[0],
+            offsetMs = parts[1].toLongOrNull() ?: 0L,
+            score = parts[2].toIntOrNull() ?: 0,
+            confidence = parts[3].toFloatOrNull() ?: 0f,
+        )
+    }
+
+    fun shazamSaveIndex(path: String): Boolean {
+        if (!available || path.isBlank()) return false
+        return runCatching { nativeShazamSaveIndex(path) }.getOrDefault(false)
+    }
+
+    fun shazamLoadIndex(path: String): Int {
+        if (!available || path.isBlank()) return -1
+        return runCatching { nativeShazamLoadIndex(path) }.getOrDefault(-1)
+    }
+
+    fun shazamIndexCount(): Int {
+        if (!available) return 0
+        return runCatching { nativeShazamIndexCount() }.getOrDefault(0)
+    }
+
     @JvmStatic
     private external fun nativeAiLyricsTranscribeChunk(
         modelPath: String,
@@ -507,6 +566,34 @@ internal object RustDsp {
 
     @JvmStatic
     private external fun nativeAiLyricsClearModel()
+
+
+    @JvmStatic
+    private external fun nativeShazamIndexTrack(
+        trackId: String,
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): Int
+
+    @JvmStatic
+    private external fun nativeShazamHasTrack(trackId: String): Boolean
+
+    @JvmStatic
+    private external fun nativeShazamMatchSnippet(
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeShazamSaveIndex(path: String): Boolean
+
+    @JvmStatic
+    private external fun nativeShazamLoadIndex(path: String): Int
+
+    @JvmStatic
+    private external fun nativeShazamIndexCount(): Int
 
     @JvmStatic
     private external fun nativeVersion(): String

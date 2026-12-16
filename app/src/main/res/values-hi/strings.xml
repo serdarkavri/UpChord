@@ -1838,4 +1838,20 @@
     <string name="ai_lyrics_auto_generate_title">Auto-generate when lyrics missing</string>
     <string name="ai_lyrics_auto_generate_subtitle">Automatically transcribe when online sources return nothing and a model is downloaded</string>
     <string name="ai_lyrics_clear_cache">Clear cached AI lyrics</string>
+    <string name="shazam_title">Recognize Song (Rust Shazam)</string>
+    <string name="shazam_subtitle">Identifies playing music via Rust FFT acoustic fingerprinting and Whisper lyrics.</string>
+    <string name="shazam_listening">Listening to audio…</string>
+    <string name="shazam_matching">Matching acoustic constellation…</string>
+    <string name="shazam_whisper_listening">Recognizing lyrics with Rust Whisper…</string>
+    <string name="shazam_rust_unavailable">Rust DSP library unavailable</string>
+    <string name="shazam_mic_init_failed">Could not start microphone</string>
+    <string name="shazam_permission_needed">Microphone permission is required to listen for music.</string>
+    <string name="shazam_grant_permission">Allow Microphone</string>
+    <string name="shazam_source_fingerprint">Rust Acoustic Fingerprint</string>
+    <string name="shazam_source_whisper">Rust Whisper + UpChord</string>
+    <string name="shazam_no_match">No match found. Try holding the phone closer or index your cached tracks.</string>
+    <string name="shazam_search_heard">Search: %1$s</string>
+    <string name="shazam_listen_again">Listen Again</string>
+    <string name="shazam_index_cache">Index Cache (%1$d)</string>
+    <string name="shazam_indexing">Indexing…</string>
 </resources>
