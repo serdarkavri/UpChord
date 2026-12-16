@@ -27,13 +27,17 @@ internal object AiSongGuard {
     const val CHANNEL_SCORE = 93
     const val DESCRIPTION_SCORE = 92
 
-    const val GEN_THRESHOLD_BALANCED = 82
-    const val GEN_THRESHOLD_STRICT = 68
-    const val COVER_THRESHOLD_BALANCED = 78
-    const val COVER_THRESHOLD_STRICT = 62
-    const val COVER_SUSPICIOUS_THRESHOLD_BALANCED = 66
-    const val COVER_SUSPICIOUS_THRESHOLD_STRICT = 52
-    const val MIN_VOCAL_WINDOWS_FOR_COVER = 40
+    const val GEN_THRESHOLD_BALANCED = 85
+    const val GEN_THRESHOLD_STRICT = 76
+    const val GEN_THRESHOLD_OFFICIAL_BALANCED = 92
+    const val GEN_THRESHOLD_OFFICIAL_STRICT = 86
+    const val COVER_THRESHOLD_BALANCED = 82
+    const val COVER_THRESHOLD_STRICT = 76
+    const val COVER_THRESHOLD_OFFICIAL_BALANCED = 90
+    const val COVER_THRESHOLD_OFFICIAL_STRICT = 84
+    const val COVER_SUSPICIOUS_THRESHOLD_BALANCED = 72
+    const val COVER_SUSPICIOUS_THRESHOLD_STRICT = 66
+    const val MIN_VOCAL_WINDOWS_FOR_COVER = 160
 
     private const val MAX_CONSECUTIVE_SKIPS = 5
     private const val ACTION_DEBOUNCE_MS = 1_500L
@@ -58,6 +62,10 @@ internal object AiSongGuard {
         pattern = """(?i)\b(?:acoustic\s+cover|akustik\s+cover|live\s+cover|canlı\s+cover|canli\s+cover|piano\s+cover|piyano\s+cover|guitar\s+cover|gitar\s+cover|violin\s+cover|keman\s+cover|drum\s+cover|bass\s+cover|cello\s+cover|flute\s+cover|ney\s+cover|bağlama\s+cover|baglama\s+cover|fingerstyle|unplugged|orchestral\s+cover|instrumental\s+cover)\b""",
     )
 
+    private val OFFICIAL_LABEL_RELEASE_REGEX = Regex(
+        pattern = """(?i)(?:provided\s+to\s+youtube\s+by|auto-generated\s+by\s+youtube)""",
+    )
+
     data class Verdict(
         val reason: String,
         val score: Int,
@@ -76,6 +84,8 @@ internal object AiSongGuard {
     private val lastActionVideoId = AtomicReference<String?>(null)
     private val lastActionAtMs = AtomicLong(0L)
     private val sessionBlockedTracks = ConcurrentHashMap<String, Verdict>()
+    private val userAllowedTracks = ConcurrentHashMap.newKeySet<String>()
+    private val verifiedOfficialTracks = ConcurrentHashMap.newKeySet<String>()
     private val watchChecked = ConcurrentHashMap.newKeySet<String>()
     private val watchVerdicts = ConcurrentHashMap<String, Verdict>()
 
@@ -166,7 +176,16 @@ internal object AiSongGuard {
             isAiChannelName(signals.author) ->
                 Verdict(reason = "ai-channel", score = CHANNEL_SCORE)
             else -> null
-        } ?: return null
+        }
+        if (verdict == null) {
+            if (!signals.description.isNullOrBlank() &&
+                OFFICIAL_LABEL_RELEASE_REGEX.containsMatchIn(signals.description)
+            ) {
+                if (verifiedOfficialTracks.size >= 512) verifiedOfficialTracks.clear()
+                verifiedOfficialTracks.add(videoId)
+            }
+            return null
+        }
 
         watchVerdicts[videoId] = verdict
         sessionBlockedTracks[videoId] = verdict
@@ -228,9 +247,28 @@ internal object AiSongGuard {
         consecutiveSkips.set(0)
     }
 
+    /**
+     * When the listener explicitly re-selects a track that was skipped ONLY by
+     * heuristic Rust audio analysis, treat that as a manual false-positive
+     * override and allow it for the rest of the session. Explicit metadata /
+     * YouTube synthetic disclosures remain blocked.
+     */
+    fun onUserSelectedTrack(videoId: String?) {
+        if (videoId.isNullOrBlank()) return
+        val existing = sessionBlockedTracks[videoId]
+        if (existing != null && existing.reason.startsWith("rust-")) {
+            sessionBlockedTracks.remove(videoId)
+            AiBlockStore.removeVideo(videoId)
+            userAllowedTracks.add(videoId)
+            consecutiveSkips.set(0)
+        }
+    }
+
     /** Test-only / settings clear reset for in-memory session caches. */
     fun clearSessionState() {
         sessionBlockedTracks.clear()
+        userAllowedTracks.clear()
+        verifiedOfficialTracks.clear()
         watchChecked.clear()
         watchVerdicts.clear()
         latestMetrics.set(AudioMetrics())
@@ -251,6 +289,7 @@ internal object AiSongGuard {
         positionMs: Long,
         strict: Boolean = false,
         artistId: String? = null,
+        isVideo: Boolean = false,
     ): Verdict? {
         if (videoId.isBlank()) return null
         val now = runCatching { SystemClock.elapsedRealtime() }.getOrDefault(System.currentTimeMillis())
@@ -259,7 +298,11 @@ internal object AiSongGuard {
         }
         if (consecutiveSkips.get() >= MAX_CONSECUTIVE_SKIPS) return null
 
-        sessionBlockedTracks[videoId]?.let { return it }
+        sessionBlockedTracks[videoId]?.let { cached ->
+            if (!cached.reason.startsWith("rust-") || videoId !in userAllowedTracks) {
+                return cached
+            }
+        }
         AiBlockStore.getBlockedVideo(videoId)?.let { stored ->
             return Verdict(reason = stored.reason, score = stored.score)
         }
@@ -275,18 +318,33 @@ internal object AiSongGuard {
 
         watchVerdicts[videoId]?.let { return it }
 
+        if (videoId in userAllowedTracks) return null
+
         if (currentTrackId.get() == videoId) {
             val metrics = latestMetrics.get()
             val suspiciousCover = isSuspiciousCoverCandidate(title, artist)
-            val genThreshold = if (strict) GEN_THRESHOLD_STRICT else GEN_THRESHOLD_BALANCED
+            val isOfficialAlbumTrack = !album.isNullOrBlank() && !isVideo && !suspiciousCover
+            val isVerifiedLabel = videoId in verifiedOfficialTracks
+
+            val genThreshold = when {
+                isOfficialAlbumTrack && strict -> GEN_THRESHOLD_OFFICIAL_STRICT
+                isOfficialAlbumTrack -> GEN_THRESHOLD_OFFICIAL_BALANCED
+                strict -> GEN_THRESHOLD_STRICT
+                else -> GEN_THRESHOLD_BALANCED
+            }
             val coverThreshold = when {
                 suspiciousCover && strict -> COVER_SUSPICIOUS_THRESHOLD_STRICT
                 suspiciousCover -> COVER_SUSPICIOUS_THRESHOLD_BALANCED
+                isOfficialAlbumTrack && strict -> COVER_THRESHOLD_OFFICIAL_STRICT
+                isOfficialAlbumTrack -> COVER_THRESHOLD_OFFICIAL_BALANCED
                 strict -> COVER_THRESHOLD_STRICT
                 else -> COVER_THRESHOLD_BALANCED
             }
 
-            if (metrics.vocalWindows >= MIN_VOCAL_WINDOWS_FOR_COVER && metrics.cover >= coverThreshold) {
+            if (!isVerifiedLabel &&
+                metrics.vocalWindows >= MIN_VOCAL_WINDOWS_FOR_COVER &&
+                metrics.cover >= coverThreshold
+            ) {
                 return Verdict(reason = "rust-ai-cover", score = metrics.cover)
             }
             if (metrics.generative >= genThreshold) {

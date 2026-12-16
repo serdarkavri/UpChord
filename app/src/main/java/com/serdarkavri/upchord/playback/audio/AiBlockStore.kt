@@ -69,8 +69,17 @@ internal object AiBlockStore {
     fun init(context: Context) {
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
-        loadFromPrefs(store)
+        val purged = loadFromPrefs(store)
         publishStats()
+        if (purged) persist()
+    }
+
+    fun removeVideo(videoId: String) {
+        if (videoId.isBlank()) return
+        if (blockedVideos.remove(videoId) != null) {
+            publishStats()
+            persist()
+        }
     }
 
     fun getBlockedVideo(videoId: String): StoredVideo? {
@@ -101,6 +110,9 @@ internal object AiBlockStore {
         immediateChannelBlock: Boolean = false,
     ) {
         if (videoId.isBlank()) return
+        // Only persist explicit metadata / YouTube disclosure blocks to disk so
+        // pure heuristic audio false positives never permanently lock out a song.
+        if (!isExplicitOrDisclosure) return
         if (blockedVideos.size >= MAX_BLOCKED_VIDEOS && !blockedVideos.containsKey(videoId)) {
             evictOldestVideos()
         }
@@ -192,20 +204,26 @@ internal object AiBlockStore {
         )
     }
 
-    private fun loadFromPrefs(store: SharedPreferences) {
+    private fun loadFromPrefs(store: SharedPreferences): Boolean {
         blockedVideos.clear()
         blockedChannelIds.clear()
         blockedChannelNames.clear()
         explicitStrikes.clear()
         audioStrikes.clear()
+        var purgedLegacyHeuristic = false
 
         runCatching {
             val arr = JSONArray(store.getString(KEY_VIDEOS, "[]"))
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val id = obj.optString("id").takeIf { it.isNotBlank() } ?: continue
+                val reason = obj.optString("r", "cached")
+                if (reason.startsWith("rust-")) {
+                    purgedLegacyHeuristic = true
+                    continue
+                }
                 blockedVideos[id] = StoredVideo(
-                    reason = obj.optString("r", "cached"),
+                    reason = reason,
                     score = obj.optInt("s", 90),
                     updatedAtMs = obj.optLong("t", 0L),
                 )
@@ -225,6 +243,7 @@ internal object AiBlockStore {
         }
         loadStrikes(store.getString(KEY_EXPLICIT_STRIKES, "{}"), explicitStrikes)
         loadStrikes(store.getString(KEY_AUDIO_STRIKES, "{}"), audioStrikes)
+        return purgedLegacyHeuristic
     }
 
     private fun loadStrikes(raw: String?, dest: ConcurrentHashMap<String, MutableSet<String>>) {

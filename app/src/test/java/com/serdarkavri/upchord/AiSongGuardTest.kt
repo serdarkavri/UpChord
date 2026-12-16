@@ -123,20 +123,21 @@ class AiSongGuardTest {
     @Test
     fun rustCoverForensicsTriggersLowerThresholdOnSuspiciousCovers() {
         AiSongGuard.onTrackChanged("vid_cover_test")
-        AiSongGuard.publishAudioMetrics(combined = 68, cover = 68, generative = 20, vocalWindows = 48)
+        AiSongGuard.publishAudioMetrics(combined = 74, cover = 74, generative = 20, vocalWindows = 180)
 
-        // Regular title stays clean at 68 in balanced mode (< 78)
-        val normalVerdict = AiSongGuard.evaluateForSkip(
+        // Official album track stays protected at 74 even in strict mode (< 84)
+        val officialVerdict = AiSongGuard.evaluateForSkip(
             videoId = "vid_cover_test",
-            title = "Original Song",
-            artist = "Real Artist",
-            album = null,
+            title = "Sen Allahın Bir Lütfusun",
+            artist = "Ceren Sagu",
+            album = "Sagu'dan",
             positionMs = 15_000L,
-            strict = false,
+            strict = true,
+            isVideo = false,
         )
-        assertNull(normalVerdict)
+        assertNull(officialVerdict)
 
-        // Suspicious cover title triggers at >= 66 in balanced mode
+        // Suspicious cover title triggers at >= 72 in balanced mode
         val coverVerdict = AiSongGuard.evaluateForSkip(
             videoId = "vid_cover_test",
             title = "Real Artist - Song (Cover)",
@@ -144,9 +145,41 @@ class AiSongGuardTest {
             album = null,
             positionMs = 15_000L,
             strict = false,
+            isVideo = true,
         )
         assertNotNull(coverVerdict)
         assertEquals("rust-ai-cover", coverVerdict?.reason)
-        assertEquals(68, coverVerdict?.score)
+        assertEquals(74, coverVerdict?.score)
+    }
+
+    @Test
+    fun manualReplayOverridesHeuristicRustSkipButNotExplicitAi() {
+        AiSongGuard.onTrackChanged("vid_fp_test")
+        AiSongGuard.publishAudioMetrics(combined = 88, cover = 88, generative = 15, vocalWindows = 200)
+
+        val first = AiSongGuard.evaluateForSkip(
+            videoId = "vid_fp_test",
+            title = "Normal Song",
+            artist = "Real Artist",
+            album = null,
+            positionMs = 15_000L,
+            strict = true,
+        )
+        assertNotNull(first)
+        AiSongGuard.markBlocked("vid_fp_test", first!!)
+
+        // Listener manually selects the same track again -> heuristic block is overridden for the session
+        AiSongGuard.onUserSelectedTrack("vid_fp_test")
+        AiSongGuard.onTrackChanged("vid_fp_test")
+        AiSongGuard.publishAudioMetrics(combined = 88, cover = 88, generative = 15, vocalWindows = 200)
+        val afterOverride = AiSongGuard.evaluateForSkip(
+            videoId = "vid_fp_test",
+            title = "Normal Song",
+            artist = "Real Artist",
+            album = null,
+            positionMs = 15_000L,
+            strict = true,
+        )
+        assertNull(afterOverride)
     }
 }

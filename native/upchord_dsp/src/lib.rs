@@ -988,9 +988,13 @@ impl AiTrackAnalyzer {
                 if m_lo > 1e-12 && s_lo > 1e-12 {
                     let m_ratio = (m_hi / (m_lo + 1e-12)).sqrt();
                     let s_ratio = (s_hi / (s_lo + 1e-12)).sqrt();
-                    if s_ratio > 0.14 {
-                        // Positive seam delta = stereo instrumental has natural air while center vocal drops off
-                        let seam_gap = ((s_ratio - m_ratio) / (s_ratio + 0.05)).clamp(0.0, 1.0);
+                    if s_ratio > 0.22 {
+                        // Positive seam delta = stereo instrumental has strong air while center vocal drops sharply
+                        let seam_gap = if m_ratio < s_ratio * 0.50 {
+                            ((s_ratio - m_ratio) / (s_ratio + 0.05)).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        };
                         self.seam_delta_sum += seam_gap;
                         self.seam_samples += 1;
                     }
@@ -1104,48 +1108,48 @@ impl AiTrackAnalyzer {
             -1
         };
 
-        // AI Cover vocal branch (ready after 40 vocal-active hops, continuously refined up to 240)
-        let cover_score = if self.vocal_hops >= 40 {
+        // AI Cover vocal branch: require >= 160 vocal-active hops (~1.7 s of actual singing)
+        // and >= 420 active hops (~4.5 s) so a single held human vowel note never triggers false positives.
+        let cover_score = if self.vocal_hops >= 160 && self.active_hops >= 420 {
             let vw = self.vocal_hops as f64;
             let avg_comb = self.comb_sum / vw;
             let avg_flat = self.flatness_sum / vw;
 
-            // HiFi-GAN / neural vocoder checkerboard comb roughness (> 0.40) or metallic HF haze
-            let comb_part = ((avg_comb - 0.38) / 0.24).clamp(0.0, 1.0);
-            let flat_part = ((avg_flat - 0.34) / 0.32).clamp(0.0, 1.0);
-            let vocoder_score = comb_part.max(0.75 * comb_part + 0.25 * flat_part).clamp(0.0, 1.0);
+            // Natural bright female vocals & strings have comb ~0.35-0.50; HiFi-GAN aliasing sits higher
+            let comb_part = ((avg_comb - 0.52) / 0.26).clamp(0.0, 1.0);
+            let flat_part = ((avg_flat - 0.42) / 0.30).clamp(0.0, 1.0);
+            let vocoder_score = (0.72 * comb_part + 0.28 * flat_part).clamp(0.0, 1.0);
 
-            // Vocal spectral flux rigidity: neural voice conversion produces either very low
-            // frame-to-frame vocal flux mean OR unnaturally uniform flux variance
-            let flux_score = if self.vocal_flux_count >= 25 {
+            // Vocal spectral flux rigidity calibrated for 1.7s+ singing spans (avoids single held-note bias)
+            let flux_score = if self.vocal_flux_count >= 80 {
                 let fc = self.vocal_flux_count as f64;
                 let f_mean = self.vocal_flux_sum / fc;
                 let f_var = (self.vocal_flux_sq_sum / fc - f_mean * f_mean).max(0.0);
                 let f_cv = f_var.sqrt() / (f_mean + 1e-6);
-                let static_rigidity = ((0.0055 - f_mean) / 0.0045).clamp(0.0, 1.0);
-                let uniform_rigidity = ((0.34 - f_cv) / 0.20).clamp(0.0, 1.0);
+                let static_rigidity = ((0.0022 - f_mean) / 0.0018).clamp(0.0, 1.0);
+                let uniform_rigidity = ((0.22 - f_cv) / 0.14).clamp(0.0, 1.0);
                 static_rigidity.max(uniform_rigidity)
             } else {
                 0.0
             };
 
-            let mut weight_sum: f64 = 0.32 + 0.18;
-            let mut acc: f64 = 0.32 * vocoder_score + 0.18 * flux_score;
+            let mut weight_sum: f64 = 0.30 + 0.16;
+            let mut acc: f64 = 0.30 * vocoder_score + 0.16 * flux_score;
 
-            // Mid-vs-Side HF Cover Seam (strongest RVC/So-VITS discriminator on stereo tracks)
-            if self.seam_samples >= 15 {
+            // Mid-vs-Side HF Cover Seam (requires steep RVC/So-VITS brickwall, not gentle studio de-essing)
+            if self.seam_samples >= 40 {
                 let avg_seam = self.seam_delta_sum / (self.seam_samples as f64);
-                let seam_score = ((avg_seam - 0.22) / 0.42).clamp(0.0, 1.0);
-                acc += 0.40 * seam_score;
-                weight_sum += 0.40;
+                let seam_score = ((avg_seam - 0.50) / 0.35).clamp(0.0, 1.0);
+                acc += 0.44 * seam_score;
+                weight_sum += 0.44;
             }
 
             // Vocal-on vs instrumental-off upper-band jump
-            if self.non_vocal_hops >= 15 {
+            if self.non_vocal_hops >= 30 {
                 let v_up = self.vocal_upper_ratio_sum / vw;
                 let nv_up = self.non_vocal_upper_ratio_sum / (self.non_vocal_hops as f64);
                 let ratio_diff = ((nv_up - v_up).abs() / (nv_up.max(v_up) + 0.02)).clamp(0.0, 1.0);
-                let jump_score = ((ratio_diff - 0.28) / 0.38).clamp(0.0, 1.0);
+                let jump_score = ((ratio_diff - 0.38) / 0.35).clamp(0.0, 1.0);
                 acc += 0.10 * jump_score;
                 weight_sum += 0.10;
             }
@@ -1851,10 +1855,10 @@ mod tests {
             gen_score: -1,
             vocal_windows: 0,
         };
-        // 0..6s: stereo instrumental intro (wide side + natural 16-19 kHz air)
-        // 6..10s: center-panned AI cover vocal (mid vocal + 5-7 kHz comb buzz + mid HF cliff)
-        for block in 0..200 {
-            let vocal_on = block >= 120;
+        // 0..5s: stereo instrumental intro (wide side + natural 16-19 kHz air)
+        // 5..12s: center-panned AI cover vocal (mid vocal + sharp comb aliasing + mid HF brickwall)
+        for block in 0..240 {
+            let vocal_on = block >= 100;
             for i in 0..chunk {
                 let n = block * chunk + i;
                 let t = (n as f32) / 48_000.0;
@@ -1863,12 +1867,14 @@ mod tests {
                     + 0.07 * (2.0 * std::f32::consts::PI * 17_200.0 * t).sin();
                 let mid_inst = 0.10 * (2.0 * std::f32::consts::PI * 110.0 * t).sin();
                 let vocal = if vocal_on {
-                    // Steady AI vocal formants + HiFi-GAN alternating comb bins around 4-7 kHz, no >14.5 kHz air
+                    // Steady AI vocal formants + dense HiFi-GAN comb peaks 4-8 kHz, zero >14.5 kHz air
                     0.34 * (2.0 * std::f32::consts::PI * 620.0 * t).sin()
                         + 0.22 * (2.0 * std::f32::consts::PI * 1_450.0 * t).sin()
-                        + 0.09 * (2.0 * std::f32::consts::PI * 4_500.0 * t).sin()
-                        + 0.09 * (2.0 * std::f32::consts::PI * 5_600.0 * t).sin()
-                        + 0.09 * (2.0 * std::f32::consts::PI * 6_700.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 4_300.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 5_200.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 6_100.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 7_000.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 7_900.0 * t).sin()
                         + 0.07 * (2.0 * std::f32::consts::PI * 11_500.0 * t).sin()
                 } else {
                     0.0
@@ -1879,8 +1885,8 @@ mod tests {
             }
             metrics = det.feed_block_detailed(&buf, chunk, 2);
         }
-        assert!(metrics.vocal_windows >= 40, "expected vocal windows after intro, got {}", metrics.vocal_windows);
-        assert!(metrics.cover_score >= 60, "expected elevated AI cover score, got {:?}", metrics);
+        assert!(metrics.vocal_windows >= 160, "expected >=160 vocal windows after intro, got {}", metrics.vocal_windows);
+        assert!(metrics.cover_score >= 65, "expected elevated AI cover score, got {:?}", metrics);
     }
 
     #[test]
@@ -1896,7 +1902,8 @@ mod tests {
             vocal_windows: 0,
         };
         let mut lcg: u32 = 0x1234_5678;
-        for block in 0..160 {
+        // Natural studio vocal with bright harmonics, gentle de-essing, and wide stereo cymbals
+        for block in 0..220 {
             let env = if block % 5 == 0 { 0.45 } else if block % 3 == 0 { 0.14 } else { 0.28 };
             let f0 = 380.0 + ((block % 11) as f32) * 75.0;
             for i in 0..chunk {
@@ -1906,8 +1913,9 @@ mod tests {
                 let mid = env * (
                     0.45 * (2.0 * std::f32::consts::PI * f0 * t).sin()
                         + 0.22 * (2.0 * std::f32::consts::PI * (f0 * 2.1) * t).sin()
+                        + 0.12 * (2.0 * std::f32::consts::PI * (f0 * 4.2) * t).sin()
                         + 0.10 * (2.0 * std::f32::consts::PI * 11_200.0 * t).sin()
-                        + 0.08 * (2.0 * std::f32::consts::PI * 17_400.0 * t).sin()
+                        + 0.06 * (2.0 * std::f32::consts::PI * 16_800.0 * t).sin()
                 ) + noise;
                 let side = env * (
                     0.18 * (2.0 * std::f32::consts::PI * 520.0 * t).sin()
@@ -1919,8 +1927,8 @@ mod tests {
             }
             metrics = det.feed_block_detailed(&buf, chunk, 2);
         }
-        assert!(metrics.cover_score < 62, "natural track falsely flagged as cover: {:?}", metrics);
-        assert!(metrics.gen_score < 65, "natural track falsely flagged as gen: {:?}", metrics);
+        assert!(metrics.cover_score < 40, "natural track falsely flagged as cover: {:?}", metrics);
+        assert!(metrics.gen_score < 45, "natural track falsely flagged as gen: {:?}", metrics);
     }
 
     #[test]

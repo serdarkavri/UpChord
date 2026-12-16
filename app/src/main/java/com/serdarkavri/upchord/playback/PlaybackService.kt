@@ -1149,10 +1149,13 @@ class PlaybackService : MediaLibraryService() {
             // *first* item of the other player — so it is booked by
             // [adoptPlayer] instead, and what is left arriving here is only ever
             // ExoPlayer moving the queue on by itself, a repeat, or a skip.
-            AiSongGuard.onTrackChanged(mediaItem?.mediaId)
-            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
+            ) {
+                AiSongGuard.onUserSelectedTrack(mediaItem?.mediaId)
                 AiSongGuard.resetSkipStreak()
             }
+            AiSongGuard.onTrackChanged(mediaItem?.mediaId)
             onTrackBecameCurrent(
                 mediaItem,
                 previousEnded = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
@@ -7202,6 +7205,7 @@ class PlaybackService : MediaLibraryService() {
             positionMs = exoPlayer.currentPosition,
             strict = AppSettings.rustAiBlockStrict.value,
             artistId = song.artistId,
+            isVideo = song.isVideo,
         ) ?: return
         AiSongGuard.markBlocked(
             videoId = song.videoId,
@@ -7209,10 +7213,11 @@ class PlaybackService : MediaLibraryService() {
             channelId = song.artistId,
             channelName = song.artist,
         )
+        val metrics = AiSongGuard.currentAudioMetrics()
         val hasNext = exoPlayer.hasNextMediaItem()
         TrackLog.d(
             "UpChord",
-            "AiSongGuard: ${if (hasNext) "skipping" else "pausing"} '${song.title}' (reason=${verdict.reason}, score=${verdict.score}%)",
+            "AiSongGuard: ${if (hasNext) "skipping" else "pausing"} '${song.title}' (reason=${verdict.reason}, score=${verdict.score}%, cover=${metrics.cover}, gen=${metrics.generative}, vWin=${metrics.vocalWindows})",
             about = song.videoId,
         )
         runCatching {
