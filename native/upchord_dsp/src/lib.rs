@@ -1129,8 +1129,8 @@ impl AiTrackAnalyzer {
                 0.0
             };
 
-            let mut weight_sum = 0.32 + 0.18;
-            let mut acc = 0.32 * vocoder_score + 0.18 * flux_score;
+            let mut weight_sum: f64 = 0.32 + 0.18;
+            let mut acc: f64 = 0.32 * vocoder_score + 0.18 * flux_score;
 
             // Mid-vs-Side HF Cover Seam (strongest RVC/So-VITS discriminator on stereo tracks)
             if self.seam_samples >= 15 {
