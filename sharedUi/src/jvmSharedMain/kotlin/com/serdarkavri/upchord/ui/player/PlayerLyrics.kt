@@ -3135,26 +3135,109 @@ private fun CurrentLyricLine(
  */
 @Composable
 private fun LyricsUnavailableLine(trackKey: Any, modifier: Modifier = Modifier) {
+    val host = PlayerPlatform.host
+    val aiState by host.aiLyricsState.collectAsStateWithLifecycle()
     var visible by remember(trackKey) { mutableStateOf(true) }
     LaunchedEffect(trackKey) {
         delay(LYRICS_UNAVAILABLE_HOLD_MS)
         visible = false
     }
+    val keepVisible = host.aiLyricsSupported || aiState !is AiLyricsUiState.Idle
     val alpha by animateFloatAsState(
-        targetValue = if (visible) 0.55f else 0f,
+        targetValue = if (visible || keepVisible) 0.85f else 0f,
         animationSpec = tween(durationMillis = LYRICS_UNAVAILABLE_FADE_MS),
         label = "lyricsUnavailableAlpha",
     )
-    Text(
-        text = stringResource(Res.string.lyrics_not_available),
-        style = MaterialTheme.typography.titleMedium,
-        color = Color.White,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .padding(vertical = 4.dp)
             .graphicsLayer { this.alpha = alpha },
-    )
+    ) {
+        Text(
+            text = stringResource(Res.string.lyrics_not_available),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White.copy(alpha = 0.65f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (host.aiLyricsSupported) {
+            when (val st = aiState) {
+                is AiLyricsUiState.DownloadingModel -> {
+                    val pct = (st.progress * 100f).toInt().coerceIn(0, 100)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(Res.string.ai_lyrics_downloading_model, pct),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                is AiLyricsUiState.Generating -> {
+                    val pct = (st.progress * 100f).toInt().coerceIn(0, 100)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(Res.string.ai_lyrics_generating, pct),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                is AiLyricsUiState.Failed, AiLyricsUiState.Idle -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.18f))
+                            .clickable { host.onGenerateAiLyrics() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.ai_lyrics_generate_button),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Stands in for [CurrentLyricLine] while a lookup is still in flight. */

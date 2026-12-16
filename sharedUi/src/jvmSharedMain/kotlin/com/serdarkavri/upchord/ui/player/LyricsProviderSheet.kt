@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -77,6 +78,39 @@ internal fun LyricsProviderSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            val host = PlayerPlatform.host
+            if (host.aiLyricsSupported) {
+                val haptics = rememberHaptics()
+                val aiState by host.aiLyricsState.collectAsStateWithLifecycle()
+                val busy = aiState is AiLyricsUiState.DownloadingModel || aiState is AiLyricsUiState.Generating
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ROW_SHAPE)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable(enabled = !busy) {
+                            haptics.play(Haptic.Select)
+                            host.onGenerateAiLyrics()
+                            onDismiss()
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.ai_lyrics_generate_button),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
             sources.forEach { source ->
                 LyricsProviderRow(
                     source = source,
