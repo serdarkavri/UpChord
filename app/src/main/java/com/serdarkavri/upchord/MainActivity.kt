@@ -5645,7 +5645,7 @@ private fun UpChordApp(
                     onPlaySong = { matchedSong ->
                         navigator.clear()
                         viewModel.closeMoodGenre()
-                        controller?.playSongs(listOf(matchedSong), 0)
+                        scope.launch { controller?.playSongs(listOf(matchedSong), 0) }
                     },
                     onAddToQueue = addToQueue,
                     onSearchPhrase = { phrase ->
