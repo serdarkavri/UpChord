@@ -5237,6 +5237,7 @@ private fun UpChordApp(
             }
         }
 
+        Isolated {
         // ---- Add to playlist / new playlist ----
         // One sheet for both, because they are one decision: the list of
         // playlists with a way to make another. `creatingPlaylist` opens it
@@ -5689,6 +5690,9 @@ private fun UpChordApp(
             }
         }
 
+        }
+
+        Isolated {
         // ---- Welcome (once; under the sign-in WebView it can open) ----
         // There from the first frame, so no way in; on the way out it drops
         // like a dismissed sheet onto the app it was standing in front of.
@@ -6286,6 +6290,7 @@ private fun UpChordApp(
                 // here, the alert opened behind whichever it was.
                 inOwnWindow = playerRaised || songActions != null || browseActions != null,
             )
+        }
         }
 
     }
