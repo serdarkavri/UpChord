@@ -1,5 +1,8 @@
 # Memory.md — UpChord project memory
 
+## v2.0.91 — Dinamik Ada Kapanışta Sola Sıçrama (Resize Jump) Düzeltmesi
+- **Dinamik Ada (`DynamicIsland.kt`, `IslandPill.kt`)**: Açık Dinamik Ada kapanırken tek pencerenin genişliğini küçültmek Android/One UI SurfaceFlinger'da kapsülün 1–2 kareliğine ekranın sol üst kenarına sıçrayıp merkeze dönmesine yol açıyordu. Sabit boyutlu iki ayrı overlay penceresi (`compactView` + `expandedView`) ile sıfır-boyutlandırmalı devir (handoff) mimarisine geçildi; böylece kapanışta ve açılışta ada yerinden hiç kıpırdamadan sabit kalır. Ayrıca `dynamicIslandBarAnim` değişikliği canlı yeniden yerleşim (`relayout`) listesine eklendi.
+
 ## v2.0.90 — Dinamik Ada iOS Dalga & Yan Animasyonlar, Sesli/Gradyan Söz Videosu, İçerik Tercihleri & Özel Video Kategorileri, Ayrı Müzik/Video MiniPlayer Hafızası
 - **Dinamik Ada (`IslandPill.kt`, `IslandConfig.kt`, `IslandSetupActivity.kt`, `SettingsSheet.kt`)**: Kamera kapsülüne ince koyu-cam dış çerçeve ve ortalanmış **6 çubuklu iOS dalga animasyonu** (`•|‖|••`) eklendi; **iOS Dalga (6 çubuk)**, **Klasik (3 çubuk)**, **Nabız Noktaları** ve **Parıltı Halkası** yan animasyon stilleri (canlı Rust 16-bant spektrum desteğiyle) seçilebilir hale getirildi.
 - **Şarkı Sözü Video Paylaşımı (`AndroidLyricsShareSheet.kt`, `LyricsShareVideo.kt`)**: Video modu tüm şarkılar için (senkron söz veya Canvas klibi olmasa bile) aktif edildi; **Sesli / Sessiz** ses anahtarı eklendi (Sesli açıkken şarkının gerçek sesi MP4 içine aktarılır); klibi olmayan şarkılarda hem canlı önizlemede hem de dışa aktarılan MP4 videoda **akıcı animasyonlu bulanık gradyan arka plan** üretilir.

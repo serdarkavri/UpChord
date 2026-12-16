@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -384,34 +386,38 @@ private class IslandHost(
     private val windowManager: WindowManager = windowContext.getSystemService(WindowManager::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val geo = MutableStateFlow(readIslandGeo(windowContext, windowManager))
-    private var view: ComposeView? = null
+    private var compactView: ComposeView? = null
+    private var expandedView: ComposeView? = null
+    private var closeHandoffJob: Job? = null
     private var attachedAt = 0L
-    private var windowExpanded = false
-    // Explicit pixel dimensions instead of WRAP_CONTENT: Android's ViewRootImpl caps
-    // WRAP_CONTENT overlay windows at config_prefDialogWidth (320 dp) because ComposeView
-    // never sets MEASURED_STATE_TOO_SMALL, which sliced the left and right edges off the
-    // expanded island and caused a sideways jump while the window resized.
-    private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        windowType,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-        PixelFormat.TRANSLUCENT,
-    ).apply {
-        title = "UpChord Dynamic Island"
-        windowAnimations = 0
-        // Without this the window is kept out of the camera cut-out, which is
-        // exactly where the island is meant to sit.
-        if (Build.VERSION.SDK_INT >= 30) {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        } else if (Build.VERSION.SDK_INT >= 28) {
-            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+
+    private fun createWindowParams(titleSuffix: String): WindowManager.LayoutParams =
+        WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            title = "UpChord Dynamic Island$titleSuffix"
+            windowAnimations = 0
+            // Without this the window is kept out of the camera cut-out, which is
+            // exactly where the island is meant to sit.
+            if (Build.VERSION.SDK_INT >= 30) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
-    }
+
+    // Two dedicated fixed-size windows (compact + expanded) so neither window ever
+    // shrinks while visible — eliminating Android's SurfaceFlinger left-edge resize jump.
+    private val compactParams = createWindowParams("")
+    private val expandedParams = createWindowParams(" Expanded")
 
     override val lifecycle: Lifecycle get() = registry
     override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
@@ -427,12 +433,12 @@ private class IslandHost(
      * tearing down an island that is only just appearing.
      */
     fun isShowing(): Boolean {
-        val current = view ?: return false
+        val current = compactView ?: return false
         return current.isAttachedToWindow || SystemClock.elapsedRealtime() - attachedAt < ATTACH_GRACE_MS
     }
 
     fun attach() {
-        applyPlacement()
+        applyPlacement(compactParams, forExpanded = false)
         val compose = ComposeView(windowContext).apply {
             setViewTreeLifecycleOwner(this@IslandHost)
             setViewTreeSavedStateRegistryOwner(this@IslandHost)
@@ -440,17 +446,17 @@ private class IslandHost(
             setContent {
                 val track by DynamicIsland.shownTrack.collectAsState()
                 val screen by geo.collectAsState()
-                OverlayIsland(
+                OverlayIslandCompact(
                     track = track,
                     geo = screen,
                     belowStatusBar = windowType != WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                    onWindowExpandedChange = ::setWindowExpanded,
+                    onRequestExpand = ::openExpandedWindow,
                 )
             }
         }
         registry.currentState = Lifecycle.State.RESUMED
-        windowManager.addView(compose, params)
-        view = compose
+        windowManager.addView(compose, compactParams)
+        compactView = compose
         attachedAt = SystemClock.elapsedRealtime()
         // Placement and window size can change while the island is up: the setup screen saves.
         scope.launch {
@@ -466,6 +472,7 @@ private class IslandHost(
                     AppSettings.dynamicIslandWindow,
                     AppSettings.dynamicIslandRadius,
                     AppSettings.dynamicIslandCapsule,
+                    AppSettings.dynamicIslandBarAnim,
                 ),
             ) { values -> values.toList() }
                 .distinctUntilChanged()
@@ -479,22 +486,70 @@ private class IslandHost(
         relayout()
     }
 
-    private fun setWindowExpanded(big: Boolean) {
-        if (windowExpanded == big) return
-        windowExpanded = big
-        relayout()
+    private fun openExpandedWindow() {
+        if (compactView == null) return
+        if (closeHandoffJob != null) {
+            closeHandoffJob?.cancel()
+            closeHandoffJob = null
+            removeExpandedView()
+        }
+        if (expandedView != null) return
+        applyPlacement(expandedParams, forExpanded = true)
+        val compose = ComposeView(windowContext).apply {
+            setViewTreeLifecycleOwner(this@IslandHost)
+            setViewTreeSavedStateRegistryOwner(this@IslandHost)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setContent {
+                val track by DynamicIsland.shownTrack.collectAsState()
+                val screen by geo.collectAsState()
+                OverlayIslandExpanded(
+                    track = track,
+                    geo = screen,
+                    onSurfaceReady = { compactView?.visibility = View.INVISIBLE },
+                    onCollapseSettled = ::closeExpandedWindow,
+                )
+            }
+        }
+        expandedView = compose
+        runCatching { windowManager.addView(compose, expandedParams) }.onFailure {
+            expandedView = null
+            compactView?.visibility = View.VISIBLE
+        }
+    }
+
+    private fun closeExpandedWindow() {
+        // Show the untouched, pre-centered compact window first, wait ~3 frames so it is
+        // guaranteed composited, then remove the expanded window with zero resize flicker.
+        compactView?.visibility = View.VISIBLE
+        closeHandoffJob?.cancel()
+        closeHandoffJob = scope.launch {
+            delay(HANDOFF_SETTLE_MS)
+            removeExpandedView()
+        }
+    }
+
+    private fun removeExpandedView() {
+        expandedView?.let { runCatching { windowManager.removeView(it) } }
+        expandedView = null
     }
 
     fun detach() {
+        closeHandoffJob?.cancel()
+        closeHandoffJob = null
         scope.cancel()
-        view?.let { runCatching { windowManager.removeView(it) } }
-        view = null
+        removeExpandedView()
+        compactView?.let { runCatching { windowManager.removeView(it) } }
+        compactView = null
         registry.currentState = Lifecycle.State.DESTROYED
     }
 
     private fun relayout() {
-        applyPlacement()
-        view?.let { runCatching { windowManager.updateViewLayout(it, params) } }
+        applyPlacement(compactParams, forExpanded = false)
+        compactView?.let { runCatching { windowManager.updateViewLayout(it, compactParams) } }
+        if (expandedView != null) {
+            applyPlacement(expandedParams, forExpanded = true)
+            expandedView?.let { runCatching { windowManager.updateViewLayout(it, expandedParams) } }
+        }
     }
 
     private fun density(): Float = windowContext.resources.displayMetrics.density
@@ -503,13 +558,13 @@ private class IslandHost(
 
     private fun pxCeil(dp: Float): Int = ceil(dp * density()).toInt().coerceAtLeast(1)
 
-    /** Puts the window where the island belongs; the island grows from the window's anchored edge. */
-    private fun applyPlacement() {
+    /** Puts [target] where the island belongs; the island grows from the window's anchored edge. */
+    private fun applyPlacement(target: WindowManager.LayoutParams, forExpanded: Boolean) {
         val config = AppSettings.islandConfig()
         val screen = geo.value
         val metrics = islandMetrics(config, screen)
         val layout = metrics.layout
-        val winWidthDp = if (windowExpanded) {
+        val winWidthDp = if (forExpanded) {
             if (screen.screenWidthDp > 0f) {
                 min(screen.screenWidthDp, islandWindowWidth(metrics))
             } else {
@@ -519,34 +574,34 @@ private class IslandHost(
             metrics.compactW + COMPACT_WINDOW_PAD_DP
         }
         val belowStatusBar = windowType != WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        val touchPadBottom = if (!windowExpanded && belowStatusBar && layout != IslandConfig.LAYOUT_CORNER) {
+        val touchPadBottom = if (!forExpanded && belowStatusBar && layout != IslandConfig.LAYOUT_CORNER) {
             COMPACT_TOUCH_PAD_BOTTOM_DP
         } else {
             0f
         }
-        val winHeightDp = if (windowExpanded) {
+        val winHeightDp = if (forExpanded) {
             islandWindowHeight(metrics)
         } else {
             metrics.compactH + COMPACT_WINDOW_PAD_DP + touchPadBottom
         }
-        params.width = pxCeil(winWidthDp)
-        params.height = pxCeil(winHeightDp)
+        target.width = pxCeil(winWidthDp)
+        target.height = pxCeil(winHeightDp)
         when (layout) {
             IslandConfig.LAYOUT_CAMERA -> {
                 // Centred on the hole itself, so the camera sits in the middle of the capsule.
-                // While open, clamp horizontal offset; OverlayIsland compensates with translationX
-                // so the closed pill never jumps horizontally when the window widens.
+                // While open, clamp horizontal offset; OverlayIslandExpanded compensates with
+                // translationX so the closed pill never jumps horizontally.
                 val (rawX, clampedX) = islandHorizontalOffsets(config, screen, metrics.expandedW, layout)
-                params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                params.x = px(if (windowExpanded) clampedX else rawX)
-                params.y = px(islandTopDp(config, screen, metrics.compactH, layout))
+                target.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                target.x = px(if (forExpanded) clampedX else rawX)
+                target.y = px(islandTopDp(config, screen, metrics.compactH, layout))
             }
             IslandConfig.LAYOUT_CORNER -> {
                 // From the bottom-right corner, above the navigation bar. A positive
                 // nudge moves right and down, so it takes away from the margins.
-                params.gravity = Gravity.BOTTOM or Gravity.END
-                params.x = px(max(0f, CORNER_MARGIN_DP - config.offsetX))
-                params.y = px(max(0f, screen.navBarDp + CORNER_MARGIN_DP - config.offsetY))
+                target.gravity = Gravity.BOTTOM or Gravity.END
+                target.x = px(max(0f, CORNER_MARGIN_DP - config.offsetX))
+                target.y = px(max(0f, screen.navBarDp + CORNER_MARGIN_DP - config.offsetY))
             }
             else -> {
                 val horizontal = when (config.align) {
@@ -554,23 +609,25 @@ private class IslandHost(
                     2 -> Gravity.END
                     else -> Gravity.CENTER_HORIZONTAL
                 }
-                params.gravity = Gravity.TOP or horizontal
-                params.x = when (horizontal) {
+                target.gravity = Gravity.TOP or horizontal
+                target.x = when (horizontal) {
                     Gravity.CENTER_HORIZONTAL -> {
                         val (rawX, clampedX) = islandHorizontalOffsets(config, screen, metrics.expandedW, layout)
-                        px(if (windowExpanded) clampedX else rawX)
+                        px(if (forExpanded) clampedX else rawX)
                     }
                     // From the left edge a positive nudge moves right; from the right edge it moves left.
                     Gravity.START -> px(SIDE_MARGIN_DP + config.offsetX)
                     else -> px(SIDE_MARGIN_DP - config.offsetX)
                 }
-                params.y = px(islandTopDp(config, screen, 0f, layout))
+                target.y = px(islandTopDp(config, screen, 0f, layout))
             }
         }
     }
 
     private companion object {
         const val ATTACH_GRACE_MS = 1_500L
+        /** Time to let the visible compact window composite before removing the expanded window. */
+        const val HANDOFF_SETTLE_MS = 48L
         /** Extra room around the resting capsule so its glass rim and anti-aliasing never clip. */
         const val COMPACT_WINDOW_PAD_DP = 4f
         /** Extra touch strip below the status bar when running without Accessibility overlay. */

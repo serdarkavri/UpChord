@@ -768,6 +768,118 @@ internal fun OverlayIsland(
     }
 }
 
+/**
+ * Resting compact capsule inside its dedicated fixed-size compact window.
+ * Because this window never resizes when the island opens or closes, Android's
+ * WindowManager/SurfaceFlinger can never flash it at the left edge during a shrink.
+ */
+@Composable
+internal fun OverlayIslandCompact(
+    track: MediaWidgetSnapshot,
+    geo: IslandGeo,
+    belowStatusBar: Boolean = false,
+    onRequestExpand: () -> Unit,
+) {
+    val context = LocalContext.current
+    val config = rememberIslandConfig()
+    val metrics = remember(config, geo) { islandMetrics(config, geo) }
+    val appForeground by DynamicIsland.inForeground.collectAsState()
+    LaunchedEffect(track.mediaId) {
+        if (config.autoExpand && track.hasTrack && !appForeground) onRequestExpand()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (belowStatusBar) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onRequestExpand,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = anchorOf(metrics.layout, config.align),
+    ) {
+        IslandPill(
+            track = track,
+            config = config,
+            metrics = metrics,
+            expanded = false,
+            controls = IslandPlayer,
+            onToggle = onRequestExpand,
+            onLongPress = { openPlayer(context) },
+            onInteract = {},
+            collapsedShiftX = 0f,
+        )
+    }
+}
+
+/**
+ * Expanding/collapsing island inside its dedicated fixed-size expanded window.
+ * Starts at `open = 0f` pixel-aligned over the compact window, notifies [onSurfaceReady]
+ * so the compact window can hide, animates open, and after collapsing back to `0f`
+ * invokes [onCollapseSettled] so the compact window reappears seamlessly underneath.
+ */
+@Composable
+internal fun OverlayIslandExpanded(
+    track: MediaWidgetSnapshot,
+    geo: IslandGeo,
+    onSurfaceReady: () -> Unit,
+    onCollapseSettled: () -> Unit,
+) {
+    val context = LocalContext.current
+    val config = rememberIslandConfig()
+    val metrics = remember(config, geo) { islandMetrics(config, geo) }
+    val (rawX, clampedX) = remember(config, geo, metrics) {
+        islandHorizontalOffsets(config, geo, metrics.expandedW, metrics.layout)
+    }
+    var expanded by remember { mutableStateOf(false) }
+    var everOpened by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    val k = config.speed / 100f
+
+    LaunchedEffect(Unit) {
+        delay(WINDOW_SETTLE_MS)
+        onSurfaceReady()
+        everOpened = true
+        expanded = true
+    }
+
+    LaunchedEffect(expanded, touches, everOpened) {
+        if (!everOpened) return@LaunchedEffect
+        if (expanded) {
+            delay(config.autoCollapseSec.coerceIn(1, 10) * 1_000L)
+            expanded = false
+        } else {
+            delay((700f / k).toLong())
+            onCollapseSettled()
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = anchorOf(metrics.layout, config.align),
+    ) {
+        IslandPill(
+            track = track,
+            config = config,
+            metrics = metrics,
+            expanded = expanded,
+            controls = IslandPlayer,
+            onToggle = {
+                touches++
+                expanded = !expanded
+            },
+            onLongPress = { openPlayer(context) },
+            onInteract = { touches++ },
+            collapsedShiftX = rawX - clampedX,
+        )
+    }
+}
+
 /** The overlay window's size while the island is open, with room for the spring's overshoot. */
 internal fun islandWindowWidth(metrics: IslandMetrics): Float = metrics.expandedW + 24f
 
