@@ -1696,4 +1696,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Quanto resta aperta l\'isola prima di tornare a capsula (1–10 s)</string>
     <string name="island_system_show_timer">Mostra tempo rimanente nell\'isola di sistema</string>
     <string name="island_system_show_timer_desc">Se disattivato, mostra barre equalizzatore discrete al posto del conto alla rovescia</string>
+    <string name="agsl_mesh_shader">Shader mesh GPU AGSL</string>
+    <string name="agsl_mesh_shader_subtitle">Disegna lo sfondo del lettore in un solo passaggio GPU anziché sfocatura a schermo intero (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Richiede Android 13 o successivo</string>
+    <string name="baseline_profile_optimization">Profilo base ART</string>
+    <string name="baseline_profile_subtitle">Installa il profilo ART integrato per un avvio a freddo più rapido e uno scorrimento iniziale più fluido</string>
+    <string name="baseline_profile_running">Installazione profilo ART…</string>
+    <string name="baseline_profile_applied">Profilo ART attivo per avvio più rapido e scorrimento più fluido</string>
+    <string name="limit_haze_blur">Limita sfocatura Haze</string>
+    <string name="limit_haze_blur_subtitle">Mantiene il vetro satinato riducendo scala di campionamento e raggio di sfocatura Haze durante lo scorrimento</string>
+    <string name="rust_ai_block_clear_cache">Cancella blocchi IA memorizzati</string>
+    <string name="rust_ai_block_cache_summary">%1$d brani e %2$d canali in cache</string>
+    <string name="rust_ai_block_cache_empty">Nessun brano o canale IA ancora in cache</string>
 </resources>

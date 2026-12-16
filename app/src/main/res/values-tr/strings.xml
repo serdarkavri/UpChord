@@ -1709,4 +1709,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Açılan Dinamik Ada\'nın kapsül haline dönmeden önce açık kalma süresi (1–10 sn)</string>
     <string name="island_system_show_timer">Sistem adasında kalan süreyi göster</string>
     <string name="island_system_show_timer_desc">Kapalıyken şarkı süresi yerine ufak ekolayzır çubukları gösterilir</string>
+    <string name="agsl_mesh_shader">AGSL GPU mesh gölgelendirici</string>
+    <string name="agsl_mesh_shader_subtitle">Oynatıcı arka planını tam ekran bulanıklık yerine tek GPU shader geçişinde çizer (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Android 13 veya üzeri gerekir</string>
+    <string name="baseline_profile_optimization">ART profil optimizasyonu</string>
+    <string name="baseline_profile_subtitle">Daha hızlı soğuk açılış ve akıcı ilk kaydırma için yerleşik ART profilini yükler</string>
+    <string name="baseline_profile_running">ART profili yükleniyor…</string>
+    <string name="baseline_profile_applied">Daha hızlı açılış ve akıcı kaydırma için ART profili etkin</string>
+    <string name="limit_haze_blur">Haze bulanıklığını sınırla</string>
+    <string name="limit_haze_blur_subtitle">Buzlu cam görünümünü korurken kaydırmada Haze örnekleme ölçeğini ve bulanıklık yarıçapını düşürür</string>
+    <string name="rust_ai_block_clear_cache">Öğrenilen AI engellerini temizle</string>
+    <string name="rust_ai_block_cache_summary">%1$d şarkı ve %2$d kanal önbellekte</string>
+    <string name="rust_ai_block_cache_empty">Henüz önbelleğe alınmış AI şarkı veya kanal yok</string>
 </resources>

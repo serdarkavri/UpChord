@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.playback
 
 import com.serdarkavri.upchord.data.YtMusicRepository
 import com.serdarkavri.upchord.data.blocklist.Blocklist
+import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.data.model.SearchFilter
 import com.serdarkavri.upchord.data.model.SearchResult
 import com.serdarkavri.upchord.data.model.QueueTier
@@ -67,6 +68,7 @@ suspend fun loadAutoplayTracks(
     val related = YtMusicRepository.radio(seed, preferVideo = videos).getOrElse { return Result.failure(it) }
         // Songs and artists the listener hid never come back by way of a station.
         .filterNot(Blocklist::blocks)
+        .filterNot(AiSongGuard::shouldHideFromDiscovery)
     val extra = QueueBuilder.extend(existing, related, limit, preferVideos = videos)
     if (extra.isEmpty()) return Result.success(emptyList())
 

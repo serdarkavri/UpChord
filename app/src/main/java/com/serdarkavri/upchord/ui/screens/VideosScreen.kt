@@ -30,17 +30,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.serdarkavri.upchord.R
+import com.serdarkavri.upchord.data.SongInfoRepository
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.model.UiState
 import com.serdarkavri.upchord.data.model.playingRowMatcher
+import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.data.videos.YoutubeVideos
+import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.ui.components.MessageState
 import com.serdarkavri.upchord.ui.components.ROW_DIVIDER_INSET
 import com.serdarkavri.upchord.ui.components.SongRow
 import com.serdarkavri.upchord.ui.components.songListSkeleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * What the Videos tab is showing and how to get more of it.
@@ -71,6 +77,7 @@ class VideosState(private val scope: CoroutineScope) {
     private var continuation: String? = null
     private var moreFailed = false
     private var job: Job? = null
+    private var aiVerifyJob: Job? = null
 
     /**
      * Replaces the list with the results for [query]. A search in flight is
@@ -80,6 +87,7 @@ class VideosState(private val scope: CoroutineScope) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         job?.cancel()
+        aiVerifyJob?.cancel()
         shown = trimmed
         list = UiState.Loading
         loadingMore = false
@@ -89,7 +97,9 @@ class VideosState(private val scope: CoroutineScope) {
             YoutubeVideos.search(trimmed).fold(
                 onSuccess = { page ->
                     continuation = page.continuation
-                    list = UiState.Success(page.videos)
+                    val filtered = page.videos.filterNot(AiSongGuard::shouldHideFromDiscovery)
+                    list = UiState.Success(filtered)
+                    verifySuspiciousVideos(trimmed, filtered)
                 },
                 onFailure = { list = UiState.Error(it.message.orEmpty()) },
             )
@@ -119,11 +129,48 @@ class VideosState(private val scope: CoroutineScope) {
                     if (shown != query) return@fold
                     continuation = page.continuation
                     val known = current.mapTo(HashSet()) { it.videoId }
-                    list = UiState.Success(current + page.videos.filter { known.add(it.videoId) })
+                    val added = page.videos
+                        .filter { known.add(it.videoId) }
+                        .filterNot(AiSongGuard::shouldHideFromDiscovery)
+                    list = UiState.Success(current + added)
+                    if (query != null) verifySuspiciousVideos(query, added)
                 },
                 onFailure = { moreFailed = true },
             )
             loadingMore = false
+        }
+    }
+
+    private fun verifySuspiciousVideos(query: String, videos: List<Song>) {
+        if (!AppSettings.rustAiBlockEnabled.value) return
+        val strict = AppSettings.rustAiBlockStrict.value
+        val candidates = videos.filter { song ->
+            AiSongGuard.isSuspiciousCoverCandidate(song.title, song.artist) || strict
+        }.take(6)
+        if (candidates.isEmpty()) return
+
+        aiVerifyJob?.cancel()
+        aiVerifyJob = scope.launch {
+            val gate = Semaphore(3)
+            val flagged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            coroutineScope {
+                for (song in candidates) {
+                    launch {
+                        gate.withPermit {
+                            val signals = SongInfoRepository.fetchAiSignals(song.videoId)
+                            if (AiSongGuard.evaluateWatchSignals(song.videoId, signals) != null) {
+                                flagged.add(song.videoId)
+                            }
+                        }
+                    }
+                }
+            }
+            if (flagged.isEmpty() || shown != query) return@launch
+            val current = (list as? UiState.Success)?.data ?: return@launch
+            val cleaned = current.filterNot { it.videoId in flagged || AiSongGuard.shouldHideFromDiscovery(it) }
+            if (cleaned.size != current.size) {
+                list = UiState.Success(cleaned)
+            }
         }
     }
 }

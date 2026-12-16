@@ -1758,4 +1758,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Durée d\'ouverture de l\'îlot avant de revenir en capsule (1–10 s)</string>
     <string name="island_system_show_timer">Afficher le temps restant dans l\'île système</string>
     <string name="island_system_show_timer_desc">Désactivé : affiche de petites barres d\'égaliseur au lieu du compte à rebours</string>
+    <string name="agsl_mesh_shader">Shader GPU AGSL de maillage</string>
+    <string name="agsl_mesh_shader_subtitle">Dessine le fond du lecteur en une seule passe GPU au lieu du flou plein écran (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Nécessite Android 13 ou plus récent</string>
+    <string name="baseline_profile_optimization">Profil de base ART</string>
+    <string name="baseline_profile_subtitle">Installe le profil ART intégré pour un démarrage à froid plus rapide et un premier défilement plus fluide</string>
+    <string name="baseline_profile_running">Installation du profil ART…</string>
+    <string name="baseline_profile_applied">Profil ART actif pour un démarrage plus rapide et un défilement plus fluide</string>
+    <string name="limit_haze_blur">Limiter le flou Haze</string>
+    <string name="limit_haze_blur_subtitle">Conserve le verre dépoli tout en réduisant la résolution et le rayon du flou Haze au défilement</string>
+    <string name="rust_ai_block_clear_cache">Effacer les blocages IA appris</string>
+    <string name="rust_ai_block_cache_summary">%1$d titres et %2$d chaînes en cache</string>
+    <string name="rust_ai_block_cache_empty">Aucun titre ni chaîne IA en cache pour le moment</string>
 </resources>

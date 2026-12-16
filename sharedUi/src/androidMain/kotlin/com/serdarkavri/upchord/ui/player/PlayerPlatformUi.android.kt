@@ -1,5 +1,6 @@
 package com.serdarkavri.upchord.ui.player
 
+import android.graphics.RuntimeShader
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -8,10 +9,13 @@ import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +25,21 @@ internal actual fun uptimeMillis(): Long = SystemClock.uptimeMillis()
 // RenderEffect, API 31+; `Modifier.blur` is a no-op below it.
 internal actual val renderEffectBlurSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+actual val agslMeshShaderSupported: Boolean
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+actual fun warmAgslMeshShader() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        AgslMeshShaderSupport.warmUp()
+    }
+}
+
+@Composable
+internal actual fun rememberAgslMeshPainter(): AgslMeshPainter? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+    return remember { AgslMeshShaderSupport.createPainter() }
+}
 
 @Composable
 internal actual fun KeepScreenOn(enabled: Boolean) {
@@ -116,5 +135,108 @@ internal actual fun DrawScope.clipShiftedDown(
 ) {
     clipRect(left = left, top = top, right = right, bottom = bottom) {
         translate(top = dy) { block() }
+    }
+}
+
+/**
+ * Isolated API 33+ holder for the single-pass AGSL mesh shader so Android 8–12
+ * runtimes never resolve [RuntimeShader].
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object AgslMeshShaderSupport {
+    private const val MESH_GRADIENT_AGSL = """
+uniform float2 iResolution;
+uniform float iDrift;
+uniform float iBlurExpand;
+uniform float4 uBase;
+uniform float4 uC0;
+uniform float4 uC1;
+uniform float4 uC2;
+uniform float4 uC3;
+
+float smootherStep(float t) {
+    float x = clamp(t, 0.0, 1.0);
+    return x * x * x * (x * (x * 6.0 - 15.0) + 10.0);
+}
+
+float3 blendBlob(float3 dst, float3 src, float2 pos, float2 center, float invRadius) {
+    float t = length(pos - center) * invRadius;
+    float a = 0.85 * (1.0 - smootherStep(t));
+    return mix(dst, src, a);
+}
+
+half4 main(float2 fragCoord) {
+    float2 res = max(iResolution, float2(1.0, 1.0));
+    float2 scaledPos = ((fragCoord / res - float2(0.5, 0.5)) / 1.3 + float2(0.5, 0.5)) * res;
+    float maxDim = max(res.x, res.y);
+    float radius = maxDim * (0.62 + iBlurExpand);
+    float invRadius = 1.0 / max(radius, 1.0);
+
+    float3 col = uBase.rgb;
+
+    float2 c0 = float2(
+        0.20 + 0.16 * cos(iDrift * 1.0),
+        0.25 + 0.16 * sin(iDrift * 0.9)
+    ) * res;
+    col = blendBlob(col, uC0.rgb, scaledPos, c0, invRadius);
+
+    float2 c1 = float2(
+        0.80 + 0.16 * cos(iDrift * -0.7 + 1.7),
+        0.20 + 0.16 * sin(iDrift * -0.63 + 2.3)
+    ) * res;
+    col = blendBlob(col, uC1.rgb, scaledPos, c1, invRadius);
+
+    float2 c2 = float2(
+        0.75 + 0.16 * cos(iDrift * 0.85 + 3.4),
+        0.80 + 0.16 * sin(iDrift * 0.765 + 4.6)
+    ) * res;
+    col = blendBlob(col, uC2.rgb, scaledPos, c2, invRadius);
+
+    float2 c3 = float2(
+        0.25 + 0.16 * cos(iDrift * -1.15 + 5.1),
+        0.75 + 0.16 * sin(iDrift * -1.035 + 6.9)
+    ) * res;
+    col = blendBlob(col, uC3.rgb, scaledPos, c3, invRadius);
+
+    float v = clamp(fragCoord.y / res.y, 0.0, 1.0);
+    float scrim = mix(0.10, 0.38, v);
+    col *= (1.0 - scrim);
+
+    return half4(col, 1.0);
+}
+"""
+
+    fun warmUp() {
+        runCatching { RuntimeShader(MESH_GRADIENT_AGSL) }
+    }
+
+    fun createPainter(): AgslMeshPainter? {
+        val shader = runCatching { RuntimeShader(MESH_GRADIENT_AGSL) }.getOrNull() ?: return null
+        return object : AgslMeshPainter {
+            override fun draw(
+                scope: DrawScope,
+                baseColor: Color,
+                c0: Color,
+                c1: Color,
+                c2: Color,
+                c3: Color,
+                drift: Float,
+                blurExpand: Float,
+            ): Boolean {
+                val w = scope.size.width
+                val h = scope.size.height
+                if (w <= 0f || h <= 0f) return true
+                shader.setFloatUniform("iResolution", w, h)
+                shader.setFloatUniform("iDrift", drift)
+                shader.setFloatUniform("iBlurExpand", blurExpand)
+                shader.setFloatUniform("uBase", baseColor.red, baseColor.green, baseColor.blue, baseColor.alpha)
+                shader.setFloatUniform("uC0", c0.red, c0.green, c0.blue, c0.alpha)
+                shader.setFloatUniform("uC1", c1.red, c1.green, c1.blue, c1.alpha)
+                shader.setFloatUniform("uC2", c2.red, c2.green, c2.blue, c2.alpha)
+                shader.setFloatUniform("uC3", c3.red, c3.green, c3.blue, c3.alpha)
+                scope.drawRect(brush = ShaderBrush(shader))
+                return true
+            }
+        }
     }
 }

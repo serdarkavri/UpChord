@@ -1,6 +1,7 @@
 package com.serdarkavri.upchord.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 
 /** Milliseconds on the clock `SystemClock.uptimeMillis` reads on the phone. */
@@ -8,6 +9,28 @@ internal expect fun uptimeMillis(): Long
 
 /** Whether `Modifier.blur` actually blurs here, rather than being a no-op. */
 internal expect val renderEffectBlurSupported: Boolean
+
+/** Whether a single-pass AGSL GPU RuntimeShader is available (Android 13+). */
+expect val agslMeshShaderSupported: Boolean
+
+/** Pre-compiles the AGSL mesh shader program when supported so first frame skips compilation hitch. */
+expect fun warmAgslMeshShader()
+
+internal interface AgslMeshPainter {
+    fun draw(
+        scope: DrawScope,
+        baseColor: Color,
+        c0: Color,
+        c1: Color,
+        c2: Color,
+        c3: Color,
+        drift: Float,
+        blurExpand: Float,
+    ): Boolean
+}
+
+@Composable
+internal expect fun rememberAgslMeshPainter(): AgslMeshPainter?
 
 /** Holds off the display's idle timeout for as long as [enabled]. */
 @Composable

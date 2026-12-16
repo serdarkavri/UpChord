@@ -631,6 +631,15 @@ object AppSettings {
     /** Preferred UI refresh rate while [highPerformanceMode] is enabled. */
     val performanceRefreshRate = MutableStateFlow(DEFAULT_PERFORMANCE_REFRESH_RATE)
 
+    /** Renders [MeshGradientBackground] in one AGSL GPU shader pass on Android 13+ instead of full-screen RenderEffect blur. */
+    val agslMeshShader = MutableStateFlow(false)
+
+    /** Installs the bundled ART baseline profile via ProfileInstaller on startup and warms shader paths. */
+    val baselineProfileOptimization = MutableStateFlow(true)
+
+    /** Caps Haze live blur sampling scale and blur radius during scrolling while keeping frosted glass enabled. */
+    val limitHazeBlur = MutableStateFlow(false)
+
     /** Stop playback when the app is swiped away from the recent apps screen. */
     val stopOnTaskRemoved = MutableStateFlow(true)
 
@@ -1318,6 +1327,10 @@ object AppSettings {
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
         )
+        agslMeshShader.value = prefs.getBoolean(KEY_AGSL_MESH_SHADER, false)
+        baselineProfileOptimization.value = prefs.getBoolean(KEY_BASELINE_PROFILE_OPTIMIZATION, true)
+        limitHazeBlur.value = prefs.getBoolean(KEY_LIMIT_HAZE_BLUR, false)
+        com.serdarkavri.upchord.ui.components.HazePerformance.limitBlur = limitHazeBlur.value
         stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
@@ -2039,6 +2052,22 @@ object AppSettings {
         val normalized = normalizePerformanceRefreshRate(value)
         performanceRefreshRate.value = normalized
         prefs.edit().putInt(KEY_PERFORMANCE_REFRESH_RATE, normalized).apply()
+    }
+
+    fun setAgslMeshShader(value: Boolean) {
+        agslMeshShader.value = value
+        prefs.edit().putBoolean(KEY_AGSL_MESH_SHADER, value).apply()
+    }
+
+    fun setBaselineProfileOptimization(value: Boolean) {
+        baselineProfileOptimization.value = value
+        prefs.edit().putBoolean(KEY_BASELINE_PROFILE_OPTIMIZATION, value).apply()
+    }
+
+    fun setLimitHazeBlur(value: Boolean) {
+        limitHazeBlur.value = value
+        com.serdarkavri.upchord.ui.components.HazePerformance.limitBlur = value
+        prefs.edit().putBoolean(KEY_LIMIT_HAZE_BLUR, value).apply()
     }
 
     fun setLyricsBlur(value: Boolean) {
@@ -3084,6 +3113,9 @@ object AppSettings {
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
+    private const val KEY_AGSL_MESH_SHADER = "agsl_mesh_shader"
+    private const val KEY_BASELINE_PROFILE_OPTIMIZATION = "baseline_profile_optimization"
+    private const val KEY_LIMIT_HAZE_BLUR = "limit_haze_blur"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
     private const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"

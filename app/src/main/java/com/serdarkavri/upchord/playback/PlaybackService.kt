@@ -7188,10 +7188,10 @@ class PlaybackService : MediaLibraryService() {
         if (!exoPlayer.isPlaying || crossfade?.isTransitioning() == true) return
         val song = item.toSong()
         AiSongGuard.onTrackChanged(song.videoId)
-        if (song.localUri == null && AiSongGuard.claimDescriptionCheck(song.videoId)) {
+        if (song.localUri == null && AiSongGuard.claimWatchCheck(song.videoId)) {
             scope.launch {
-                val desc = SongInfoRepository.fetchDescription(song.videoId)
-                AiSongGuard.publishDescription(song.videoId, desc)
+                val signals = SongInfoRepository.fetchAiSignals(song.videoId)
+                AiSongGuard.publishWatchSignals(song.videoId, signals)
             }
         }
         val verdict = AiSongGuard.evaluateForSkip(
@@ -7201,8 +7201,14 @@ class PlaybackService : MediaLibraryService() {
             album = song.albumName,
             positionMs = exoPlayer.currentPosition,
             strict = AppSettings.rustAiBlockStrict.value,
+            artistId = song.artistId,
         ) ?: return
-        AiSongGuard.markBlocked(song.videoId, verdict)
+        AiSongGuard.markBlocked(
+            videoId = song.videoId,
+            verdict = verdict,
+            channelId = song.artistId,
+            channelName = song.artist,
+        )
         val hasNext = exoPlayer.hasNextMediaItem()
         TrackLog.d(
             "UpChord",

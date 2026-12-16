@@ -1723,4 +1723,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">展开的灵动岛恢复为胶囊前的停留时间（1–10 秒）</string>
     <string name="island_system_show_timer">在系统灵动岛显示剩余时间</string>
     <string name="island_system_show_timer_desc">关闭后将显示精巧的均衡器律动条，代替歌曲倒计时</string>
+    <string name="agsl_mesh_shader">AGSL GPU 网格着色器</string>
+    <string name="agsl_mesh_shader_subtitle">使用单次 GPU 着色器绘制播放器背景，替代全屏模糊（Android 13+）</string>
+    <string name="agsl_mesh_shader_unsupported">需要 Android 13 或更高版本</string>
+    <string name="baseline_profile_optimization">ART 基准配置文件</string>
+    <string name="baseline_profile_subtitle">安装内置 ART 配置文件，加快冷启动并提升首次滚动流畅度</string>
+    <string name="baseline_profile_running">正在安装 ART 配置文件…</string>
+    <string name="baseline_profile_applied">ART 配置文件已启用，启动更快、滚动更流畅</string>
+    <string name="limit_haze_blur">限制 Haze 模糊</string>
+    <string name="limit_haze_blur_subtitle">保留磨砂玻璃效果，同时在滚动时降低 Haze 采样比例和模糊半径</string>
+    <string name="rust_ai_block_clear_cache">清除已学习的 AI 屏蔽记录</string>
+    <string name="rust_ai_block_cache_summary">已缓存 %1$d 首歌曲和 %2$d 个频道</string>
+    <string name="rust_ai_block_cache_empty">尚未缓存任何 AI 歌曲或频道</string>
 </resources>

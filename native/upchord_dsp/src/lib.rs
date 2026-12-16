@@ -662,59 +662,190 @@ impl AudioEnhancerState {
 
 
 /// Lightweight pure-Rust real-time AI track forensics analyzer.
-/// Evaluates the first ~5 seconds of active audio (100 x 50 ms windows) for:
-/// 1) Micro-dynamic envelope uniformity (over-homogenized AI stem dynamics)
-/// 2) Ultrasonic vocoder cliff / ringing ratio (12-16 kHz vs 16+ kHz)
-/// 3) Short-time high-frequency slope steadiness (unnatural timbre modulation)
-/// 4) Stereo phase-coherence extremes (hyper-mono or vocoder out-of-phase shimmer)
+const AI_FFT_SIZE: usize = 1024;
+const AI_FFT_HOP: usize = 512;
+const AI_FFT_BINS: usize = AI_FFT_SIZE / 2 + 1;
+
+struct AiFftTables {
+    hann: [f32; AI_FFT_SIZE],
+    bitrev: [u16; AI_FFT_SIZE],
+    cos: [f32; AI_FFT_SIZE / 2],
+    sin: [f32; AI_FFT_SIZE / 2],
+}
+
+static AI_FFT_TABLES: OnceLock<AiFftTables> = OnceLock::new();
+
+fn ai_fft_tables() -> &'static AiFftTables {
+    AI_FFT_TABLES.get_or_init(|| {
+        let mut hann = [0.0f32; AI_FFT_SIZE];
+        let mut bitrev = [0u16; AI_FFT_SIZE];
+        let mut cos = [0.0f32; AI_FFT_SIZE / 2];
+        let mut sin = [0.0f32; AI_FFT_SIZE / 2];
+        let bits = AI_FFT_SIZE.trailing_zeros();
+        for i in 0..AI_FFT_SIZE {
+            hann[i] = (0.5 - 0.5 * (2.0 * PI * i as f64 / AI_FFT_SIZE as f64).cos()) as f32;
+            let mut r = 0usize;
+            let mut x = i;
+            for _ in 0..bits {
+                r = (r << 1) | (x & 1);
+                x >>= 1;
+            }
+            bitrev[i] = r as u16;
+        }
+        for k in 0..(AI_FFT_SIZE / 2) {
+            let angle = -2.0 * PI * k as f64 / AI_FFT_SIZE as f64;
+            cos[k] = angle.cos() as f32;
+            sin[k] = angle.sin() as f32;
+        }
+        AiFftTables { hann, bitrev, cos, sin }
+    })
+}
+
+fn fft_1024_magnitudes(
+    ring: &[f32; AI_FFT_SIZE],
+    write_pos: usize,
+    out_mag: &mut [f32; AI_FFT_BINS],
+) {
+    let tbl = ai_fft_tables();
+    let mut re = [0.0f32; AI_FFT_SIZE];
+    let mut im = [0.0f32; AI_FFT_SIZE];
+
+    for i in 0..AI_FFT_SIZE {
+        let src = (write_pos + i) & (AI_FFT_SIZE - 1);
+        let dst = tbl.bitrev[i] as usize;
+        re[dst] = ring[src] * tbl.hann[i];
+    }
+
+    let mut len = 2usize;
+    while len <= AI_FFT_SIZE {
+        let half = len >> 1;
+        let step = AI_FFT_SIZE / len;
+        let mut i = 0usize;
+        while i < AI_FFT_SIZE {
+            for j in 0..half {
+                let tw = j * step;
+                let wr = tbl.cos[tw];
+                let wi = tbl.sin[tw];
+                let u_re = re[i + j];
+                let u_im = im[i + j];
+                let t_re = re[i + j + half];
+                let t_im = im[i + j + half];
+                let v_re = t_re * wr - t_im * wi;
+                let v_im = t_re * wi + t_im * wr;
+                re[i + j] = u_re + v_re;
+                im[i + j] = u_im + v_im;
+                re[i + j + half] = u_re - v_re;
+                im[i + j + half] = u_im - v_im;
+            }
+            i += len;
+        }
+        len <<= 1;
+    }
+
+    let norm = 1.0 / (AI_FFT_SIZE as f32);
+    for k in 0..AI_FFT_BINS {
+        out_mag[k] = (re[k] * re[k] + im[k] * im[k]).sqrt() * norm;
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AiForensicsMetrics {
+    pub combined_score: i32,
+    pub cover_score: i32,
+    pub gen_score: i32,
+    pub vocal_windows: i32,
+}
+
+/// Dual-channel (Mid/Side) 1024-pt FFT real-time AI & AI Cover forensics analyzer.
 ///
-/// Returns `-1` while still gathering windows, or a latched `0..=100` AI score.
+/// Tracks two independent branches across up to ~40 seconds of active audio so
+/// instrumental intros never blind the detector:
+///
+/// 1) **AI Cover Vocal Branch (`cover_score`)** — runs strictly on vocal-active
+///    center-dominant windows (`300–3400 Hz`, `Mid > Side * 1.15`):
+///    - Mid-vs-Side HF Cover Seam (`14.5–20 kHz` vs `9–14.5 kHz` mismatch between
+///      the RVC/SVC center vocal and the real stereo instrumental)
+///    - HiFi-GAN / neural vocoder checkerboard comb roughness & metallic flatness (`3.5–8.5 kHz`)
+///    - Vocal formant / spectral-flux rigidity (`300–3400 Hz`)
+///    - Vocal-on vs instrumental-only upper-band (`10–15 kHz`) discontinuity
+///
+/// 2) **Full Generative Branch (`gen_score` — Suno / Udio / Riffusion)**:
+///    - Micro-dynamic envelope flatness (`rms_cv`)
+///    - Spectral centroid steadiness (`centroid_cv`)
+///    - Sharp FFT ultrasonic brickwall (`15.5–20.5 kHz` vs `10.5–15 kHz`)
+///    - Stereo phase / side-energy extremes
 pub struct AiTrackAnalyzer {
     sample_rate: f32,
-    lp12: f32,
-    lp16: f32,
-    prev_mono: f32,
-    win_count: usize,
-    sum_sq: f32,
-    sum_diff_sq: f32,
-    sum_hi12_sq: f32,
-    sum_hi16_sq: f32,
-    sum_mid_sq: f32,
-    sum_side_sq: f32,
-    active_windows: u32,
+    mid_ring: [f32; AI_FFT_SIZE],
+    side_ring: [f32; AI_FFT_SIZE],
+    prev_vocal_spec: [f32; 96],
+    has_prev_vocal_spec: bool,
+    ring_pos: usize,
+    filled: usize,
+    hop_accum: usize,
+    had_stereo: bool,
+
+    // Whole-mix generative stats
+    active_hops: u32,
     rms_sum: f64,
     rms_sq_sum: f64,
-    slope_sum: f64,
-    slope_sq_sum: f64,
-    cliff_sum: f64,
-    side_sum: f64,
-    had_stereo: bool,
-    final_score: i32,
+    centroid_sum: f64,
+    centroid_sq_sum: f64,
+    gen_cliff_sum: f64,
+    side_ratio_sum: f64,
+
+    // Vocal-active AI cover stats
+    vocal_hops: u32,
+    non_vocal_hops: u32,
+    seam_delta_sum: f64,
+    seam_samples: u32,
+    comb_sum: f64,
+    flatness_sum: f64,
+    vocal_flux_sum: f64,
+    vocal_flux_sq_sum: f64,
+    vocal_flux_count: u32,
+    vocal_upper_ratio_sum: f64,
+    non_vocal_upper_ratio_sum: f64,
+
+    latest_metrics: AiForensicsMetrics,
 }
 
 impl AiTrackAnalyzer {
     pub fn new() -> Self {
         Self {
             sample_rate: 48_000.0,
-            lp12: 0.0,
-            lp16: 0.0,
-            prev_mono: 0.0,
-            win_count: 0,
-            sum_sq: 0.0,
-            sum_diff_sq: 0.0,
-            sum_hi12_sq: 0.0,
-            sum_hi16_sq: 0.0,
-            sum_mid_sq: 0.0,
-            sum_side_sq: 0.0,
-            active_windows: 0,
+            mid_ring: [0.0; AI_FFT_SIZE],
+            side_ring: [0.0; AI_FFT_SIZE],
+            prev_vocal_spec: [0.0; 96],
+            has_prev_vocal_spec: false,
+            ring_pos: 0,
+            filled: 0,
+            hop_accum: 0,
+            had_stereo: false,
+            active_hops: 0,
             rms_sum: 0.0,
             rms_sq_sum: 0.0,
-            slope_sum: 0.0,
-            slope_sq_sum: 0.0,
-            cliff_sum: 0.0,
-            side_sum: 0.0,
-            had_stereo: false,
-            final_score: -1,
+            centroid_sum: 0.0,
+            centroid_sq_sum: 0.0,
+            gen_cliff_sum: 0.0,
+            side_ratio_sum: 0.0,
+            vocal_hops: 0,
+            non_vocal_hops: 0,
+            seam_delta_sum: 0.0,
+            seam_samples: 0,
+            comb_sum: 0.0,
+            flatness_sum: 0.0,
+            vocal_flux_sum: 0.0,
+            vocal_flux_sq_sum: 0.0,
+            vocal_flux_count: 0,
+            vocal_upper_ratio_sum: 0.0,
+            non_vocal_upper_ratio_sum: 0.0,
+            latest_metrics: AiForensicsMetrics {
+                combined_score: -1,
+                cover_score: -1,
+                gen_score: -1,
+                vocal_windows: 0,
+            },
         }
     }
 
@@ -727,22 +858,335 @@ impl AiTrackAnalyzer {
         };
     }
 
-    pub fn feed_block(&mut self, samples: &[f32], frame_count: usize, channels: usize) -> i32 {
-        if self.final_score >= 0 || frame_count == 0 || channels == 0 {
-            return self.final_score;
-        }
-        let sr = self.sample_rate.max(8_000.0);
-        let win_target = ((sr * 0.05).round() as usize).max(256);
-        let alpha12 = (1.0 - (-2.0 * std::f32::consts::PI * 12_000.0 / sr).exp()).clamp(0.05, 0.99);
-        let alpha16 = (1.0 - (-2.0 * std::f32::consts::PI * 16_000.0 / sr).exp()).clamp(0.05, 0.99);
+    #[inline]
+    fn freq_to_bin(freq_hz: f32, sr: f32) -> usize {
+        (((freq_hz * AI_FFT_SIZE as f32) / sr).round() as usize).clamp(1, AI_FFT_BINS - 1)
+    }
 
+    fn analyze_hop(&mut self) {
+        const MAX_ACTIVE_HOPS: u32 = 3_800; // ~40 s at 48 kHz
+        const MAX_VOCAL_HOPS: u32 = 240;
+        if self.active_hops >= MAX_ACTIVE_HOPS || (self.active_hops >= 600 && self.vocal_hops >= MAX_VOCAL_HOPS) {
+            return;
+        }
+
+        let sr = self.sample_rate.max(8_000.0);
+
+        // Compute time-domain RMS for Mid & Side over the current 1024-sample window
+        let mut mid_sq = 0.0f64;
+        let mut side_sq = 0.0f64;
+        for i in 0..AI_FFT_SIZE {
+            let m = self.mid_ring[i] as f64;
+            let s = self.side_ring[i] as f64;
+            mid_sq += m * m;
+            side_sq += s * s;
+        }
+        let mid_rms = (mid_sq / AI_FFT_SIZE as f64).sqrt();
+        if mid_rms <= 0.012 {
+            return;
+        }
+        let side_rms = (side_sq / AI_FFT_SIZE as f64).sqrt();
+        let side_ratio = side_rms / (mid_rms + 1e-9);
+
+        let mut mid_mag = [0.0f32; AI_FFT_BINS];
+        fft_1024_magnitudes(&self.mid_ring, self.ring_pos, &mut mid_mag);
+
+        let mut side_mag = [0.0f32; AI_FFT_BINS];
+        if self.had_stereo {
+            fft_1024_magnitudes(&self.side_ring, self.ring_pos, &mut side_mag);
+        }
+
+        let b_300 = Self::freq_to_bin(300.0, sr);
+        let b_3400 = Self::freq_to_bin(3_400.0, sr).max(b_300 + 2);
+        let b_3500 = Self::freq_to_bin(3_500.0, sr);
+        let b_8500 = Self::freq_to_bin(8_500.0, sr).max(b_3500 + 4);
+        let b_9000 = Self::freq_to_bin(9_000.0, sr);
+        let b_10500 = Self::freq_to_bin(10_500.0, sr);
+        let b_14500 = Self::freq_to_bin(14_500.0, sr).max(b_9000 + 2);
+        let b_15000 = Self::freq_to_bin(15_000.0, sr).max(b_10500 + 2);
+        let b_15500 = Self::freq_to_bin(15_500.0, sr);
+        let b_20000 = Self::freq_to_bin(20_000.0, sr).max(b_15500 + 1);
+
+        let mut total_e = 0.0f64;
+        let mut weighted_freq = 0.0f64;
+        let mut vocal_mid_e = 0.0f64;
+        let mut vocal_side_e = 0.0f64;
+        for k in 1..AI_FFT_BINS {
+            let p = (mid_mag[k] as f64) * (mid_mag[k] as f64);
+            total_e += p;
+            weighted_freq += (k as f64) * p;
+            if k >= b_300 && k <= b_3400 {
+                vocal_mid_e += p;
+                if self.had_stereo {
+                    let sp = (side_mag[k] as f64) * (side_mag[k] as f64);
+                    vocal_side_e += sp;
+                }
+            }
+        }
+        if total_e <= 1e-12 {
+            return;
+        }
+        let centroid_norm = (weighted_freq / total_e) / (AI_FFT_BINS as f64);
+
+        // Generative HF brickwall ratio (15.5-20 kHz vs 10.5-15 kHz)
+        let mut e_105_150 = 0.0f64;
+        let mut e_155_200 = 0.0f64;
+        if sr >= 44_000.0 {
+            for k in b_10500..=b_15000 {
+                let p = mid_mag[k] as f64;
+                e_105_150 += p * p;
+            }
+            for k in b_15500..=b_20000 {
+                let p = mid_mag[k] as f64;
+                e_155_200 += p * p;
+            }
+        }
+        let gen_cliff = if e_105_150 > 1e-12 {
+            (e_155_200 / (e_105_150 + 1e-12)).sqrt()
+        } else {
+            0.5
+        };
+
+        self.active_hops += 1;
+        self.rms_sum += mid_rms;
+        self.rms_sq_sum += mid_rms * mid_rms;
+        self.centroid_sum += centroid_norm;
+        self.centroid_sq_sum += centroid_norm * centroid_norm;
+        self.gen_cliff_sum += gen_cliff;
+        self.side_ratio_sum += side_ratio;
+
+        // Upper-band mid ratio (10-15 kHz vs total) for vocal-on vs vocal-off delta
+        let upper_ratio = (e_105_150 / (total_e + 1e-12)).sqrt();
+
+        // Vocal activity gate: center-dominant vocal band energy
+        let vocal_share = vocal_mid_e / total_e;
+        let center_dominant = !self.had_stereo || vocal_mid_e > vocal_side_e * 1.15;
+        let is_vocal_hop = vocal_share > 0.22 && center_dominant;
+
+        if is_vocal_hop && self.vocal_hops < MAX_VOCAL_HOPS {
+            self.vocal_hops += 1;
+            self.vocal_upper_ratio_sum += upper_ratio;
+
+            // 1) Mid-vs-Side HF Cover Seam (14.5-20 kHz vs 9-14.5 kHz)
+            if self.had_stereo && sr >= 44_000.0 {
+                let mut m_lo = 0.0f64;
+                let mut m_hi = 0.0f64;
+                let mut s_lo = 0.0f64;
+                let mut s_hi = 0.0f64;
+                for k in b_9000..=b_14500 {
+                    let mp = mid_mag[k] as f64;
+                    let sp = side_mag[k] as f64;
+                    m_lo += mp * mp;
+                    s_lo += sp * sp;
+                }
+                for k in (b_14500 + 1)..=b_20000 {
+                    let mp = mid_mag[k] as f64;
+                    let sp = side_mag[k] as f64;
+                    m_hi += mp * mp;
+                    s_hi += sp * sp;
+                }
+                if m_lo > 1e-12 && s_lo > 1e-12 {
+                    let m_ratio = (m_hi / (m_lo + 1e-12)).sqrt();
+                    let s_ratio = (s_hi / (s_lo + 1e-12)).sqrt();
+                    if s_ratio > 0.14 {
+                        // Positive seam delta = stereo instrumental has natural air while center vocal drops off
+                        let seam_gap = ((s_ratio - m_ratio) / (s_ratio + 0.05)).clamp(0.0, 1.0);
+                        self.seam_delta_sum += seam_gap;
+                        self.seam_samples += 1;
+                    }
+                }
+            }
+
+            // 2) HiFi-GAN checkerboard comb roughness + sibilance flatness in 3.5-8.5 kHz
+            let mut comb_num = 0.0f64;
+            let mut comb_den = 0.0f64;
+            let mut log_sum = 0.0f64;
+            let mut lin_sum = 0.0f64;
+            let mut band_n = 0u32;
+            let start = b_3500.max(2);
+            let end = b_8500.min(AI_FFT_BINS - 2);
+            for k in start..=end {
+                let c = mid_mag[k] as f64;
+                let avg_neighbors = 0.5 * ((mid_mag[k - 1] as f64) + (mid_mag[k + 1] as f64));
+                comb_num += (c - avg_neighbors).abs();
+                comb_den += c;
+                let p = c * c + 1e-14;
+                log_sum += p.ln();
+                lin_sum += p;
+                band_n += 1;
+            }
+            if band_n > 4 && comb_den > 1e-9 {
+                let comb = (comb_num / comb_den).clamp(0.0, 2.0);
+                let geo = (log_sum / band_n as f64).exp();
+                let arith = lin_sum / band_n as f64;
+                let flatness = (geo / (arith + 1e-14)).clamp(0.0, 1.0);
+                self.comb_sum += comb;
+                self.flatness_sum += flatness;
+            }
+
+            // 3) Vocal-band normalized spectral flux rigidity (300-3400 Hz compressed into 96 bins)
+            let span = (b_3400 - b_300 + 1).min(96);
+            let inv_v = 1.0 / (vocal_mid_e.sqrt() as f32 + 1e-7);
+            if self.has_prev_vocal_spec {
+                let mut flux = 0.0f64;
+                for i in 0..span {
+                    let cur = mid_mag[b_300 + i] * inv_v;
+                    let diff = (cur - self.prev_vocal_spec[i]).abs() as f64;
+                    flux += diff;
+                    self.prev_vocal_spec[i] = cur;
+                }
+                let flux_norm = flux / (span as f64);
+                self.vocal_flux_sum += flux_norm;
+                self.vocal_flux_sq_sum += flux_norm * flux_norm;
+                self.vocal_flux_count += 1;
+            } else {
+                for i in 0..span {
+                    self.prev_vocal_spec[i] = mid_mag[b_300 + i] * inv_v;
+                }
+                self.has_prev_vocal_spec = true;
+            }
+        } else if !is_vocal_hop && self.non_vocal_hops < 600 {
+            self.non_vocal_hops += 1;
+            self.non_vocal_upper_ratio_sum += upper_ratio;
+        }
+
+        self.recompute_metrics();
+    }
+
+    fn recompute_metrics(&mut self) {
+        let sr = self.sample_rate.max(8_000.0);
+
+        // Full generative branch (ready after ~3.4 s of active audio = 320 hops)
+        let gen_score = if self.active_hops >= 320 {
+            let w = self.active_hops as f64;
+            let rms_mean = self.rms_sum / w;
+            let rms_var = (self.rms_sq_sum / w - rms_mean * rms_mean).max(0.0);
+            let rms_cv = rms_var.sqrt() / (rms_mean + 1e-6);
+
+            let c_mean = self.centroid_sum / w;
+            let c_var = (self.centroid_sq_sum / w - c_mean * c_mean).max(0.0);
+            let c_cv = c_var.sqrt() / (c_mean + 1e-6);
+
+            let avg_cliff = self.gen_cliff_sum / w;
+            let avg_side = self.side_ratio_sum / w;
+
+            let flat_score = ((0.24 - rms_cv) / 0.14).clamp(0.0, 1.0);
+            let steady_score = ((0.22 - c_cv) / 0.14).clamp(0.0, 1.0);
+            let cliff_score = if sr >= 44_000.0 {
+                if avg_cliff < 0.28 {
+                    ((0.28 - avg_cliff) / 0.22).clamp(0.0, 1.0)
+                } else if avg_cliff > 0.90 {
+                    ((avg_cliff - 0.90) / 0.12).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+            let stereo_score = if self.had_stereo {
+                if avg_side < 0.04 {
+                    ((0.04 - avg_side) / 0.035).clamp(0.0, 1.0)
+                } else if avg_side > 0.72 {
+                    ((avg_side - 0.72) / 0.20).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+
+            let combined = 0.32 * flat_score
+                + 0.26 * steady_score
+                + 0.28 * cliff_score
+                + 0.14 * stereo_score;
+            (combined * 100.0).round().clamp(0.0, 100.0) as i32
+        } else {
+            -1
+        };
+
+        // AI Cover vocal branch (ready after 40 vocal-active hops, continuously refined up to 240)
+        let cover_score = if self.vocal_hops >= 40 {
+            let vw = self.vocal_hops as f64;
+            let avg_comb = self.comb_sum / vw;
+            let avg_flat = self.flatness_sum / vw;
+
+            // HiFi-GAN / neural vocoder checkerboard comb roughness (> 0.40) or metallic HF haze
+            let comb_part = ((avg_comb - 0.38) / 0.24).clamp(0.0, 1.0);
+            let flat_part = ((avg_flat - 0.34) / 0.32).clamp(0.0, 1.0);
+            let vocoder_score = comb_part.max(0.75 * comb_part + 0.25 * flat_part).clamp(0.0, 1.0);
+
+            // Vocal spectral flux rigidity: neural voice conversion produces either very low
+            // frame-to-frame vocal flux mean OR unnaturally uniform flux variance
+            let flux_score = if self.vocal_flux_count >= 25 {
+                let fc = self.vocal_flux_count as f64;
+                let f_mean = self.vocal_flux_sum / fc;
+                let f_var = (self.vocal_flux_sq_sum / fc - f_mean * f_mean).max(0.0);
+                let f_cv = f_var.sqrt() / (f_mean + 1e-6);
+                let static_rigidity = ((0.0055 - f_mean) / 0.0045).clamp(0.0, 1.0);
+                let uniform_rigidity = ((0.34 - f_cv) / 0.20).clamp(0.0, 1.0);
+                static_rigidity.max(uniform_rigidity)
+            } else {
+                0.0
+            };
+
+            let mut weight_sum = 0.32 + 0.18;
+            let mut acc = 0.32 * vocoder_score + 0.18 * flux_score;
+
+            // Mid-vs-Side HF Cover Seam (strongest RVC/So-VITS discriminator on stereo tracks)
+            if self.seam_samples >= 15 {
+                let avg_seam = self.seam_delta_sum / (self.seam_samples as f64);
+                let seam_score = ((avg_seam - 0.22) / 0.42).clamp(0.0, 1.0);
+                acc += 0.40 * seam_score;
+                weight_sum += 0.40;
+            }
+
+            // Vocal-on vs instrumental-off upper-band jump
+            if self.non_vocal_hops >= 15 {
+                let v_up = self.vocal_upper_ratio_sum / vw;
+                let nv_up = self.non_vocal_upper_ratio_sum / (self.non_vocal_hops as f64);
+                let ratio_diff = ((nv_up - v_up).abs() / (nv_up.max(v_up) + 0.02)).clamp(0.0, 1.0);
+                let jump_score = ((ratio_diff - 0.28) / 0.38).clamp(0.0, 1.0);
+                acc += 0.10 * jump_score;
+                weight_sum += 0.10;
+            }
+
+            let normalized = (acc / weight_sum.max(1e-6)).clamp(0.0, 1.0);
+            (normalized * 100.0).round().clamp(0.0, 100.0) as i32
+        } else {
+            -1
+        };
+
+        let combined_score = match (gen_score >= 0, cover_score >= 0) {
+            (false, false) => -1,
+            (true, false) => gen_score,
+            (false, true) => cover_score,
+            (true, true) => gen_score.max(cover_score),
+        };
+
+        self.latest_metrics = AiForensicsMetrics {
+            combined_score,
+            cover_score,
+            gen_score,
+            vocal_windows: self.vocal_hops as i32,
+        };
+    }
+
+    pub fn feed_block_detailed(
+        &mut self,
+        samples: &[f32],
+        frame_count: usize,
+        channels: usize,
+    ) -> AiForensicsMetrics {
+        if frame_count == 0 || channels == 0 {
+            return self.latest_metrics;
+        }
         if channels >= 2 {
             self.had_stereo = true;
         }
 
         for frame in 0..frame_count {
             let base = frame * channels;
-            let (mono, side) = if channels >= 2 {
+            let (mid, side) = if channels >= 2 {
                 let l = samples[base];
                 let r = samples[base + 1];
                 (0.5 * (l + r), 0.5 * (l - r))
@@ -750,104 +1194,24 @@ impl AiTrackAnalyzer {
                 (samples[base], 0.0)
             };
 
-            let lp12 = self.lp12 + alpha12 * (mono - self.lp12);
-            self.lp12 = if lp12.abs() < DENORMAL_FLOOR { 0.0 } else { lp12 };
-            let hi12 = mono - lp12;
-
-            let lp16 = self.lp16 + alpha16 * (mono - self.lp16);
-            self.lp16 = if lp16.abs() < DENORMAL_FLOOR { 0.0 } else { lp16 };
-            let hi16 = mono - lp16;
-
-            let diff = mono - self.prev_mono;
-            self.prev_mono = mono;
-
-            self.sum_sq += mono * mono;
-            self.sum_diff_sq += diff * diff;
-            self.sum_hi12_sq += hi12 * hi12;
-            self.sum_hi16_sq += hi16 * hi16;
-            self.sum_mid_sq += mono * mono;
-            self.sum_side_sq += side * side;
-            self.win_count += 1;
-
-            if self.win_count >= win_target {
-                let n = self.win_count as f32;
-                let rms = (self.sum_sq / n).sqrt();
-                if rms > 0.015 {
-                    let slope = (self.sum_diff_sq / (self.sum_sq + 1e-12)).sqrt() as f64;
-                    let cliff = (self.sum_hi16_sq / (self.sum_hi12_sq + 1e-12)).sqrt() as f64;
-                    let side_r = (self.sum_side_sq / (self.sum_mid_sq + 1e-12)).sqrt() as f64;
-                    let rms_d = rms as f64;
-
-                    self.active_windows += 1;
-                    self.rms_sum += rms_d;
-                    self.rms_sq_sum += rms_d * rms_d;
-                    self.slope_sum += slope;
-                    self.slope_sq_sum += slope * slope;
-                    self.cliff_sum += cliff;
-                    self.side_sum += side_r;
-                }
-
-                self.win_count = 0;
-                self.sum_sq = 0.0;
-                self.sum_diff_sq = 0.0;
-                self.sum_hi12_sq = 0.0;
-                self.sum_hi16_sq = 0.0;
-                self.sum_mid_sq = 0.0;
-                self.sum_side_sq = 0.0;
-
-                if self.active_windows >= 100 {
-                    let w = self.active_windows as f64;
-                    let rms_mean = self.rms_sum / w;
-                    let rms_var = (self.rms_sq_sum / w - rms_mean * rms_mean).max(0.0);
-                    let rms_cv = rms_var.sqrt() / (rms_mean + 1e-6);
-
-                    let slope_mean = self.slope_sum / w;
-                    let slope_var = (self.slope_sq_sum / w - slope_mean * slope_mean).max(0.0);
-                    let slope_cv = slope_var.sqrt() / (slope_mean + 1e-6);
-
-                    let avg_cliff = self.cliff_sum / w;
-                    let avg_side = self.side_sum / w;
-
-                    // 1) Micro-dynamic flatness: natural tracks typically > 0.22; uniform AI < 0.14
-                    let flat_score = ((0.22 - rms_cv) / 0.12).clamp(0.0, 1.0);
-                    // 2) Spectral slope steadiness: synthetic timbre tends to have low modulation variance
-                    let steady_score = ((0.18 - slope_cv) / 0.11).clamp(0.0, 1.0);
-                    // 3) Ultrasonic brickwall / vocoder ratio (active at >= 44.1 kHz)
-                    let cliff_score = if sr >= 44_000.0 {
-                        if avg_cliff < 0.42 {
-                            ((0.42 - avg_cliff) / 0.22).clamp(0.0, 1.0)
-                        } else if avg_cliff > 0.86 {
-                            ((avg_cliff - 0.86) / 0.12).clamp(0.0, 1.0)
-                        } else {
-                            0.0
-                        }
-                    } else {
-                        0.0
-                    };
-                    // 4) Stereo phase-coherence anomaly
-                    let stereo_score = if self.had_stereo {
-                        if avg_side < 0.05 {
-                            ((0.05 - avg_side) / 0.04).clamp(0.0, 1.0)
-                        } else if avg_side > 0.68 {
-                            ((avg_side - 0.68) / 0.22).clamp(0.0, 1.0)
-                        } else {
-                            0.0
-                        }
-                    } else {
-                        0.0
-                    };
-
-                    let combined = 0.34 * flat_score
-                        + 0.30 * steady_score
-                        + 0.22 * cliff_score
-                        + 0.14 * stereo_score;
-                    self.final_score = (combined * 100.0).round().clamp(0.0, 100.0) as i32;
-                    return self.final_score;
-                }
+            self.mid_ring[self.ring_pos] = mid;
+            self.side_ring[self.ring_pos] = side;
+            self.ring_pos = (self.ring_pos + 1) & (AI_FFT_SIZE - 1);
+            if self.filled < AI_FFT_SIZE {
+                self.filled += 1;
+            }
+            self.hop_accum += 1;
+            if self.filled >= AI_FFT_SIZE && self.hop_accum >= AI_FFT_HOP {
+                self.hop_accum = 0;
+                self.analyze_hop();
             }
         }
 
-        self.final_score
+        self.latest_metrics
+    }
+
+    pub fn feed_block(&mut self, samples: &[f32], frame_count: usize, channels: usize) -> i32 {
+        self.feed_block_detailed(samples, frame_count, channels).combined_score
     }
 }
 
@@ -1165,6 +1529,48 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     state.feed_block(slice, frames, ch)
 }
 
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAiDetectorFeedDetailed<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+    out_metrics: JIntArray<'local>,
+) -> jboolean {
+    if handle == 0 || frame_count <= 0 || channels <= 0 {
+        return JNI_FALSE;
+    }
+    let frames = frame_count as usize;
+    let ch = channels as usize;
+    let Some(needed) = frames.checked_mul(ch) else {
+        return JNI_FALSE;
+    };
+    let guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    let out_guard = match unsafe { env.get_array_elements(&out_metrics, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    if guard.len() < needed || out_guard.len() < 4 {
+        return JNI_FALSE;
+    }
+    let state = unsafe { &mut *(handle as *mut AiTrackAnalyzer) };
+    let slice = unsafe { core::slice::from_raw_parts(guard.as_ptr(), needed) };
+    let metrics = state.feed_block_detailed(slice, frames, ch);
+    let out_slice = unsafe { core::slice::from_raw_parts_mut(out_guard.as_ptr(), 4) };
+    out_slice[0] = metrics.combined_score;
+    out_slice[1] = metrics.cover_score;
+    out_slice[2] = metrics.gen_score;
+    out_slice[3] = metrics.vocal_windows;
+    JNI_TRUE
+}
+
 
 const BEAM_MAGIC: [u8; 4] = *b"UCRD";
 const BEAM_VERSION: u8 = 1;
@@ -1316,7 +1722,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.5.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-guard + nfc-beam)") {
+    match env.new_string("upchord_dsp 0.6.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + nfc-beam)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -1431,6 +1837,90 @@ mod tests {
             score = det.feed_block(&buf, chunk, 2);
         }
         assert!((0..=100).contains(&score), "unexpected ai detector score: {score}");
+    }
+
+    #[test]
+    fn ai_detector_catches_ai_cover_after_instrumental_intro() {
+        let mut det = AiTrackAnalyzer::new();
+        det.reset(48_000);
+        let chunk = 2400usize; // 50 ms
+        let mut buf = vec![0.0f32; chunk * 2];
+        let mut metrics = AiForensicsMetrics {
+            combined_score: -1,
+            cover_score: -1,
+            gen_score: -1,
+            vocal_windows: 0,
+        };
+        // 0..6s: stereo instrumental intro (wide side + natural 16-19 kHz air)
+        // 6..10s: center-panned AI cover vocal (mid vocal + 5-7 kHz comb buzz + mid HF cliff)
+        for block in 0..200 {
+            let vocal_on = block >= 120;
+            for i in 0..chunk {
+                let n = block * chunk + i;
+                let t = (n as f32) / 48_000.0;
+                let side_inst = 0.18 * (2.0 * std::f32::consts::PI * 160.0 * t).sin()
+                    + 0.08 * (2.0 * std::f32::consts::PI * 11_000.0 * t).sin()
+                    + 0.07 * (2.0 * std::f32::consts::PI * 17_200.0 * t).sin();
+                let mid_inst = 0.10 * (2.0 * std::f32::consts::PI * 110.0 * t).sin();
+                let vocal = if vocal_on {
+                    // Steady AI vocal formants + HiFi-GAN alternating comb bins around 4-7 kHz, no >14.5 kHz air
+                    0.34 * (2.0 * std::f32::consts::PI * 620.0 * t).sin()
+                        + 0.22 * (2.0 * std::f32::consts::PI * 1_450.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 4_500.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 5_600.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 6_700.0 * t).sin()
+                        + 0.07 * (2.0 * std::f32::consts::PI * 11_500.0 * t).sin()
+                } else {
+                    0.0
+                };
+                let mid = mid_inst + vocal;
+                buf[i * 2] = mid + side_inst;
+                buf[i * 2 + 1] = mid - side_inst;
+            }
+            metrics = det.feed_block_detailed(&buf, chunk, 2);
+        }
+        assert!(metrics.vocal_windows >= 40, "expected vocal windows after intro, got {}", metrics.vocal_windows);
+        assert!(metrics.cover_score >= 60, "expected elevated AI cover score, got {:?}", metrics);
+    }
+
+    #[test]
+    fn ai_detector_keeps_natural_dynamic_stereo_track_low() {
+        let mut det = AiTrackAnalyzer::new();
+        det.reset(48_000);
+        let chunk = 2400usize;
+        let mut buf = vec![0.0f32; chunk * 2];
+        let mut metrics = AiForensicsMetrics {
+            combined_score: -1,
+            cover_score: -1,
+            gen_score: -1,
+            vocal_windows: 0,
+        };
+        let mut lcg: u32 = 0x1234_5678;
+        for block in 0..160 {
+            let env = if block % 5 == 0 { 0.45 } else if block % 3 == 0 { 0.14 } else { 0.28 };
+            let f0 = 380.0 + ((block % 11) as f32) * 75.0;
+            for i in 0..chunk {
+                let t = ((block * chunk + i) as f32) / 48_000.0;
+                lcg = lcg.wrapping_mul(1664525).wrapping_add(1013904223);
+                let noise = (((lcg >> 16) as f32) / 32768.0 - 1.0) * 0.04;
+                let mid = env * (
+                    0.45 * (2.0 * std::f32::consts::PI * f0 * t).sin()
+                        + 0.22 * (2.0 * std::f32::consts::PI * (f0 * 2.1) * t).sin()
+                        + 0.10 * (2.0 * std::f32::consts::PI * 11_200.0 * t).sin()
+                        + 0.08 * (2.0 * std::f32::consts::PI * 17_400.0 * t).sin()
+                ) + noise;
+                let side = env * (
+                    0.18 * (2.0 * std::f32::consts::PI * 520.0 * t).sin()
+                        + 0.09 * (2.0 * std::f32::consts::PI * 11_800.0 * t).sin()
+                        + 0.07 * (2.0 * std::f32::consts::PI * 17_800.0 * t).sin()
+                );
+                buf[i * 2] = mid + side;
+                buf[i * 2 + 1] = mid - side;
+            }
+            metrics = det.feed_block_detailed(&buf, chunk, 2);
+        }
+        assert!(metrics.cover_score < 62, "natural track falsely flagged as cover: {:?}", metrics);
+        assert!(metrics.gen_score < 65, "natural track falsely flagged as gen: {:?}", metrics);
     }
 
     #[test]

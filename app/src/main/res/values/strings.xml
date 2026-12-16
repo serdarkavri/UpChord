@@ -1634,4 +1634,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">How long the expanded island stays open before returning to its capsule (tap to adjust)</string>
     <string name="island_system_show_timer">Show remaining time in System Island</string>
     <string name="island_system_show_timer_desc">When off, displays subtle equalizer bars instead of the song countdown timer</string>
+    <string name="agsl_mesh_shader">AGSL GPU mesh shader</string>
+    <string name="agsl_mesh_shader_subtitle">Draws the player backdrop in one GPU shader pass instead of full-screen blur (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Requires Android 13 or newer</string>
+    <string name="baseline_profile_optimization">ART baseline profile</string>
+    <string name="baseline_profile_subtitle">Installs the bundled ART profile for faster cold start and smoother first scrolling</string>
+    <string name="baseline_profile_running">Installing ART profile…</string>
+    <string name="baseline_profile_applied">ART profile active for faster startup and smoother scrolling</string>
+    <string name="limit_haze_blur">Limit Haze blur</string>
+    <string name="limit_haze_blur_subtitle">Keeps frosted glass while lowering Haze sampling scale and blur radius during scrolling</string>
+    <string name="rust_ai_block_clear_cache">Clear learned AI blocks</string>
+    <string name="rust_ai_block_cache_summary">%1$d tracks and %2$d channels cached</string>
+    <string name="rust_ai_block_cache_empty">No cached AI tracks or channels yet</string>
 </resources>

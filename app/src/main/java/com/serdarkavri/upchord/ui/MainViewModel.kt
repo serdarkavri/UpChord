@@ -39,6 +39,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsRepository
 import com.serdarkavri.upchord.data.lyrics.LyricsSource
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.data.SongInfoRepository
 import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.ui.navigation.AppNavigator
 import com.serdarkavri.upchord.data.innertube.Innertube
@@ -264,6 +265,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     val spotifyResults: StateFlow<UiState<List<Song>>?> = _spotifyResults.asStateFlow()
     private var spotifySearchJob: Job? = null
+    private var searchAiVerifyJob: Job? = null
 
     /** The words typed into the Addons search before, newest first. */
     val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
@@ -2366,10 +2368,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _spotifyResults.value = UiState.Error(error.message ?: text(R.string.failed))
                 return@launch
             }
-            _spotifyResults.value = UiState.Success(tracks.map { it.asPendingSong() })
+            val pendingPairs = tracks.map { it to it.asPendingSong() }
+                .filterNot { (_, song) -> AiSongGuard.shouldHideFromDiscovery(song) }
+            if (pendingPairs.isEmpty()) {
+                _spotifyResults.value = UiState.Error(text(R.string.no_results))
+                return@launch
+            }
+            _spotifyResults.value = UiState.Success(pendingPairs.map { it.second })
             val gate = Semaphore(SPOTIFY_MATCH_PARALLELISM)
             coroutineScope {
-                tracks.forEachIndexed { index, track ->
+                pendingPairs.forEach { (track, pending) ->
                     launch {
                         gate.withPermit {
                             val match = runCatching { SpotifyImporter.matchTrack(track) }.getOrNull()
@@ -2377,10 +2385,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             // the listener picked, and a song's YouTube picture
                             // is as often a video frame.
                             val found = match?.copy(thumbnailUrl = track.imageUrl ?: match.thumbnailUrl)
-                                ?: track.asPendingSong().let { it.copy(videoId = SPOTIFY_MISSING_PREFIX + track.id) }
+                                ?: pending.copy(videoId = SPOTIFY_MISSING_PREFIX + track.id)
                             val list = (_spotifyResults.value as? UiState.Success<List<Song>>)?.data
-                            if (list != null && index < list.size) {
-                                _spotifyResults.value = UiState.Success(list.toMutableList().also { it[index] = found })
+                            if (list != null) {
+                                val idx = list.indexOfFirst { it.videoId == pending.videoId }
+                                if (idx >= 0) {
+                                    val updated = list.toMutableList()
+                                    if (match != null && AiSongGuard.shouldHideFromDiscovery(found)) {
+                                        updated.removeAt(idx)
+                                    } else {
+                                        updated[idx] = found
+                                    }
+                                    _spotifyResults.value = if (updated.isEmpty()) {
+                                        UiState.Error(text(R.string.no_results))
+                                    } else {
+                                        UiState.Success(updated)
+                                    }
+                                }
                             }
                         }
                     }
@@ -2422,7 +2443,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val merged = buildList {
                 val longest = perAddon.maxOfOrNull { it.size } ?: 0
                 for (i in 0 until longest) perAddon.forEach { rows -> rows.getOrNull(i)?.let(::add) }
-            }
+            }.filterNot(AiSongGuard::shouldHideFromDiscovery)
             _addonResults.value = UiState.Success(merged)
         }
     }
@@ -2613,10 +2634,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (stillCurrent) {
                 next.onSuccess { page ->
                     val current = (_results.value as? UiState.Success)?.data.orEmpty()
-                    val merged = (current + filterAiSearchRows(page.rows)).distinctBy(::searchResultKey)
+                    val added = filterAiSearchRows(page.rows)
+                    val merged = (current + added).distinctBy(::searchResultKey)
                     searchCache.put(session.key, SearchCacheEntry(merged, page.continuation))
                     searchSession = session.copy(continuation = page.continuation)
                     _results.value = UiState.Success(merged)
+                    verifySuspiciousSearchRows(added, session.key, session.requestId)
                 }
                 _searchLoadingMore.value = false
             }
@@ -2658,7 +2681,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Asked again on the way back; the field is live throughout.
                 if (!stillWanted(input)) return@collectLatest
                 _suggestions.value = listOf(input) +
-                    fetched.filterNot { it.equals(input, ignoreCase = true) }
+                    fetched.filterNot {
+                        it.equals(input, ignoreCase = true) || AiSongGuard.shouldHideSuggestion(it)
+                    }
             }
     }
 
@@ -2692,7 +2717,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     return@collectLatest
                 }
                 // Cap results so the dropdown doesn't grow unbounded.
-                _typeaheadResults.value = result?.rows.orEmpty().take(TYPEAHEAD_MAX_RESULTS)
+                _typeaheadResults.value = filterAiSearchRows(result?.rows.orEmpty())
+                    .take(TYPEAHEAD_MAX_RESULTS)
             }
     }
 
@@ -2701,9 +2727,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!AppSettings.rustAiBlockEnabled.value) return rows
         return rows.filterNot { row ->
             when (row) {
-                is SearchResult.TopTrack -> AiSongGuard.isExplicitAiText(row.song.title, row.song.artist, row.song.albumName)
-                is SearchResult.Track -> AiSongGuard.isExplicitAiText(row.song.title, row.song.artist, row.song.albumName)
-                is SearchResult.Browse -> AiSongGuard.isExplicitAiText(row.item.title, row.item.subtitle)
+                is SearchResult.TopTrack -> AiSongGuard.shouldHideFromSearch(
+                    videoId = row.song.videoId,
+                    title = row.song.title,
+                    artist = row.song.artist,
+                    album = row.song.albumName,
+                    artistId = row.song.artistId,
+                )
+                is SearchResult.Track -> AiSongGuard.shouldHideFromSearch(
+                    videoId = row.song.videoId,
+                    title = row.song.title,
+                    artist = row.song.artist,
+                    album = row.song.albumName,
+                    artistId = row.song.artistId,
+                )
+                is SearchResult.Browse -> AiSongGuard.shouldHideFromSearch(
+                    videoId = null,
+                    title = row.item.title,
+                    artist = row.item.subtitle,
+                    artistId = row.item.browseId,
+                )
+            }
+        }
+    }
+
+    /**
+     * Background deep verification for suspicious cover/UGC search rows whose
+     * titles omit "AI" but disclose Suno/RVC/synthetic media in hidden YouTube
+     * keywords, descriptions, or the official Altered/Synthetic Content badge.
+     */
+    private fun verifySuspiciousSearchRows(
+        rows: List<SearchResult>,
+        cacheKey: String,
+        requestId: Long,
+    ) {
+        if (!AppSettings.rustAiBlockEnabled.value) return
+        val strict = AppSettings.rustAiBlockStrict.value
+        val candidates = rows.mapNotNull { row ->
+            when (row) {
+                is SearchResult.TopTrack -> row.song
+                is SearchResult.Track -> row.song
+                is SearchResult.Browse -> null
+            }
+        }.filter { song ->
+            song.localUri == null && (
+                AiSongGuard.isSuspiciousCoverCandidate(song.title, song.artist) ||
+                    (strict && song.isVideo)
+                )
+        }.distinctBy { it.videoId }.take(6)
+        if (candidates.isEmpty()) return
+
+        searchAiVerifyJob?.cancel()
+        searchAiVerifyJob = viewModelScope.launch {
+            val gate = Semaphore(3)
+            val flagged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            coroutineScope {
+                for (song in candidates) {
+                    launch {
+                        gate.withPermit {
+                            val signals = SongInfoRepository.fetchAiSignals(song.videoId)
+                            if (AiSongGuard.evaluateWatchSignals(song.videoId, signals) != null) {
+                                flagged.add(song.videoId)
+                            }
+                        }
+                    }
+                }
+            }
+            if (flagged.isEmpty() || requestId != newestRequestId.get()) return@launch
+            val current = (_results.value as? UiState.Success)?.data ?: return@launch
+            val cleaned = current.filterNot { row ->
+                val vid = when (row) {
+                    is SearchResult.TopTrack -> row.song.videoId
+                    is SearchResult.Track -> row.song.videoId
+                    is SearchResult.Browse -> null
+                }
+                vid != null && vid in flagged
+            }.let(::filterAiSearchRows)
+            if (cleaned.size == current.size) return@launch
+            val cached = searchCache.get(cacheKey)
+            if (cached != null) {
+                searchCache.put(cacheKey, cached.copy(rows = cleaned))
+            }
+            _results.value = if (cleaned.isEmpty()) {
+                UiState.Error(text(R.string.no_results))
+            } else {
+                UiState.Success(cleaned)
             }
         }
     }
@@ -2718,6 +2826,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchCache.put(key, SearchCacheEntry(rows, page.continuation))
         searchSession = SearchSession(key, requestId, _filter.value, page.continuation)
         prefetchTopResult(rows)
+        verifySuspiciousSearchRows(rows, key, requestId)
         return UiState.Success(rows)
     }
 

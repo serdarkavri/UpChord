@@ -54,19 +54,38 @@ fun compactCount(raw: String): String {
     return if (tenth == 0L) "$whole$suffix" else "$whole$separator$tenth$suffix"
 }
 
+/**
+ * AI disclosure signals scraped from a YouTube watch page:
+ * - [description]: video `shortDescription`
+ * - [keywords]: hidden YouTube video tags (`videoDetails.keywords`), where AI cover
+ *   uploaders frequently tag `ai cover`, `rvc`, `suno`, `yapay zeka` even when omitted from titles
+ * - [channelId] / [author]: uploader identity for channel reputation tracking
+ * - [syntheticContentDisclosed]: YouTube's official "Altered or synthetic content" label
+ */
+data class VideoAiSignals(
+    val description: String? = null,
+    val keywords: List<String> = emptyList(),
+    val channelId: String? = null,
+    val author: String? = null,
+    val syntheticContentDisclosed: Boolean = false,
+)
+
 /** Loaded only when requested. Counts belong to this exact upload, never a search match. */
 object SongInfoRepository {
-    private val descriptionCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val aiSignalsCache = java.util.concurrent.ConcurrentHashMap<String, VideoAiSignals>()
+    private val emptySignals = VideoAiSignals()
 
     private val client = HttpClient(OkHttp) {
         engine { preconfigured = Http.client }
         install(HttpTimeout) { requestTimeoutMillis = 15_000 }
     }
 
-    /** Lightweight cached YouTube description lookup for AI disclosure checks. */
-    suspend fun fetchDescription(videoId: String): String? = withContext(Dispatchers.IO) {
+    /** Lightweight cached YouTube watch-page lookup for AI disclosures, tags, and uploader identity. */
+    suspend fun fetchAiSignals(videoId: String): VideoAiSignals? = withContext(Dispatchers.IO) {
         if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return@withContext null
-        descriptionCache[videoId]?.let { return@withContext it.ifEmpty { null } }
+        aiSignalsCache[videoId]?.let { cached ->
+            return@withContext if (cached === emptySignals) null else cached
+        }
         val fetched = attempt {
             val response = client.get("https://www.youtube.com/watch") {
                 header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -75,14 +94,18 @@ object SongInfoRepository {
                 parameter("hl", Innertube.currentLanguage)
             }
             check(response.status.value == 200)
-            SongInfoParser.parseDescription(response.bodyAsText(), videoId)
+            SongInfoParser.parseAiSignals(response.bodyAsText(), videoId)
         }.getOrNull()
-        if (descriptionCache.size >= 128) {
-            descriptionCache.keys.firstOrNull()?.let { descriptionCache.remove(it) }
+        if (aiSignalsCache.size >= 256) {
+            aiSignalsCache.keys.firstOrNull()?.let { aiSignalsCache.remove(it) }
         }
-        descriptionCache[videoId] = fetched.orEmpty()
+        aiSignalsCache[videoId] = fetched ?: emptySignals
         fetched
     }
+
+    /** Lightweight cached YouTube description lookup for AI disclosure checks. */
+    suspend fun fetchDescription(videoId: String): String? =
+        fetchAiSignals(videoId)?.description
 
     suspend fun load(song: Song): SongInfo = withContext(Dispatchers.IO) {
         if (song.localUri != null || !Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
@@ -257,13 +280,48 @@ object SongInfoRepository {
 }
 
 internal object SongInfoParser {
-    fun parseDescription(html: String, videoId: String): String? {
+    private val SYNTHETIC_DISCLOSURE_REGEX = Regex(
+        pattern = """(?i)(?:altered\s+or\s+synthetic\s+content|sound\s+or\s+visuals\s+were\s+significantly\s+edited\s+or\s+digitally\s+generated|değiştirilmiş\s+veya\s+sentetik\s+içerik|ses\s+veya\s+görseller\s+önemli\s+ölçüde\s+düzenlendi|dijital\s+olarak\s+oluşturuldu|veränderte\s+oder\s+synthetische\s+inhalte|contenido\s+alterado\s+o\s+sintético|contenu\s+modifié\s+ou\s+synthétique|измененный\s+или\s+синтетический\s+контент)""",
+    )
+
+    fun parseDescription(html: String, videoId: String): String? =
+        parseAiSignals(html, videoId)?.description
+
+    fun parseAiSignals(html: String, videoId: String): VideoAiSignals? {
         val scripts = Jsoup.parse(html).select("script").map { it.data() }
         val player = scripts.firstNotNullOfOrNull { extract(it, "ytInitialPlayerResponse") }
             ?: return null
         val details = player.obj("videoDetails")
         if (details.str("videoId") != videoId) return null
-        return details.str("shortDescription")?.takeIf { it.isNotBlank() }
+
+        val description = details.str("shortDescription")?.takeIf { it.isNotBlank() }
+        val keywords = (details["keywords"] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank) }
+            .orEmpty()
+        val channelId = details.str("channelId")?.takeIf { it.isNotBlank() }
+        val author = details.str("author")?.takeIf { it.isNotBlank() }
+
+        val data = scripts.firstNotNullOfOrNull { extract(it, "ytInitialData") }
+        val syntheticDisclosed = detectSyntheticDisclosure(data)
+
+        return VideoAiSignals(
+            description = description,
+            keywords = keywords,
+            channelId = channelId,
+            author = author,
+            syntheticContentDisclosed = syntheticDisclosed,
+        )
+    }
+
+    private fun detectSyntheticDisclosure(data: JsonObject?): Boolean {
+        if (data == null) return false
+        val sections = data.find("howThisWasMadeSectionViewModel") +
+            data.find("videoDescriptionSyntheticMediaSectionRenderer")
+        if (sections.isNotEmpty()) return true
+        val descriptions = data.find("structuredDescriptionContentRenderer")
+        return descriptions.any { section ->
+            SYNTHETIC_DISCLOSURE_REGEX.containsMatchIn(section.toString())
+        }
     }
 
     fun parse(html: String, videoId: String): SongInfo {

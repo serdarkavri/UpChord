@@ -1804,4 +1804,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Jak długo rozwinięta wyspa pozostaje otwarta przed powrotem do kapsuły (1–10 s)</string>
     <string name="island_system_show_timer">Pokaż pozostały czas na wyspie systemowej</string>
     <string name="island_system_show_timer_desc">Po wyłączeniu zamiast odliczania wyświetla subtelne słupki korektora</string>
+    <string name="agsl_mesh_shader">Shader siatki GPU AGSL</string>
+    <string name="agsl_mesh_shader_subtitle">Rysuje tło odtwarzacza w jednym przebiegu GPU zamiast pełnoekranowego rozmycia (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Wymaga Androida 13 lub nowszego</string>
+    <string name="baseline_profile_optimization">Profil bazowy ART</string>
+    <string name="baseline_profile_subtitle">Instaluje wbudowany profil ART dla szybszego uruchamiania i płynniejszego pierwszego przewijania</string>
+    <string name="baseline_profile_running">Instalowanie profilu ART…</string>
+    <string name="baseline_profile_applied">Profil ART aktywny dla szybszego startu i płynniejszego przewijania</string>
+    <string name="limit_haze_blur">Ogranicz rozmycie Haze</string>
+    <string name="limit_haze_blur_subtitle">Zachowuje efekt matowego szkła, obniżając skalę próbkowania i promień rozmycia Haze podczas przewijania</string>
+    <string name="rust_ai_block_clear_cache">Wyczyść zapamiętane blokady AI</string>
+    <string name="rust_ai_block_cache_summary">Zapisano %1$d utworów i %2$d kanałów</string>
+    <string name="rust_ai_block_cache_empty">Brak zapisanych utworów ani kanałów AI</string>
 </resources>

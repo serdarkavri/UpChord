@@ -1663,4 +1663,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Thời gian đảo mở hiển thị trước khi quay về dạng viên thuốc (1–10 giây)</string>
     <string name="island_system_show_timer">Hiển thị thời gian còn lại trên Đảo hệ thống</string>
     <string name="island_system_show_timer_desc">Khi tắt, hiển thị các thanh bộ cân bằng nhỏ thay cho đồng hồ đếm ngược</string>
+    <string name="agsl_mesh_shader">Shader lưới GPU AGSL</string>
+    <string name="agsl_mesh_shader_subtitle">Vẽ nền trình phát trong một lượt GPU shader thay cho làm mờ toàn màn hình (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Cần Android 13 trở lên</string>
+    <string name="baseline_profile_optimization">Hồ sơ cơ sở ART</string>
+    <string name="baseline_profile_subtitle">Cài hồ sơ ART tích hợp giúp khởi động nhanh hơn và cuộn ban đầu mượt hơn</string>
+    <string name="baseline_profile_running">Đang cài hồ sơ ART…</string>
+    <string name="baseline_profile_applied">Hồ sơ ART đang hoạt động giúp khởi động nhanh và cuộn mượt hơn</string>
+    <string name="limit_haze_blur">Giới hạn làm mờ Haze</string>
+    <string name="limit_haze_blur_subtitle">Giữ hiệu ứng kính mờ đồng thời giảm tỉ lệ lấy mẫu và bán kính mờ của Haze khi cuộn</string>
+    <string name="rust_ai_block_clear_cache">Xóa danh sách chặn AI đã học</string>
+    <string name="rust_ai_block_cache_summary">Đã lưu %1$d bài hát và %2$d kênh</string>
+    <string name="rust_ai_block_cache_empty">Chưa có bài hát hoặc kênh AI nào được lưu</string>
 </resources>

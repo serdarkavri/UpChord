@@ -137,6 +137,8 @@ internal fun MeshGradientBackground(
     directStill: Boolean = false,
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val agslMeshShaderEnabled by PlayerSettings.agslMeshShader.collectAsStateWithLifecycle()
+    val agslPainter = if (agslMeshShaderEnabled && agslMeshShaderSupported) rememberAgslMeshPainter() else null
 
     val lastDrawn = remember { LastLegacyAmbientColors() }
     val held = remember(mix) {
@@ -183,6 +185,45 @@ internal fun MeshGradientBackground(
                 animationSpec = tween(driftMillis, easing = FastOutSlowInEasing),
             )
         }
+    }
+
+    if (agslPainter != null) {
+        Canvas(
+            modifier = modifier
+                .fillMaxSize()
+                .clipToBounds(),
+        ) {
+            val drift = phase.value
+            val e = mix?.ease() ?: 0f
+            val slots = held?.slots ?: if (directStill) tuned else animatedColors.map { it.value }
+            val currentBase = if (held != null && mix != null) {
+                ambientColor(held.base, target?.base, e)
+            } else if (directStill) {
+                tuned.first().dimmed()
+            } else {
+                baseColor.value
+            }
+            if (held == null && trackKey != null) {
+                lastDrawn.colors = LegacyAmbientColors(slots, currentBase)
+            }
+            val c0 = ambientColor(slots[0], target?.slots?.getOrNull(0), e)
+            val c1 = ambientColor(slots[1], target?.slots?.getOrNull(1), e)
+            val c2 = ambientColor(slots[2], target?.slots?.getOrNull(2), e)
+            val c3 = ambientColor(slots[3], target?.slots?.getOrNull(3), e)
+            val maxDim = size.maxDimension.coerceAtLeast(1f)
+            val blurExpand = (blurRadius.toPx() / maxDim).coerceIn(0f, 0.45f)
+            agslPainter.draw(
+                scope = this,
+                baseColor = currentBase,
+                c0 = c0,
+                c1 = c1,
+                c2 = c2,
+                c3 = c3,
+                drift = drift,
+                blurExpand = blurExpand,
+            )
+        }
+        return
     }
 
     // Scale up slightly so the blur's clamped edges never show, then blur the

@@ -1724,4 +1724,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">開いたアイランドがカプセルに戻るまでの待機時間（1〜10秒）</string>
     <string name="island_system_show_timer">システムアイランドに残り時間を表示</string>
     <string name="island_system_show_timer_desc">オフ時は残り時間の代わりに控えめなイコライザーバーを表示します</string>
+    <string name="agsl_mesh_shader">AGSL GPU メッシュシェーダー</string>
+    <string name="agsl_mesh_shader_subtitle">全画面ブラーの代わりに単一の GPU シェーダーパスでプレーヤー背景を描画します (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Android 13 以降が必要です</string>
+    <string name="baseline_profile_optimization">ART ベースラインプロファイル</string>
+    <string name="baseline_profile_subtitle">内蔵 ART プロファイルを適用し、起動と初回スクロールを高速化します</string>
+    <string name="baseline_profile_running">ART プロファイルを適用中…</string>
+    <string name="baseline_profile_applied">起動とスクロール高速化のため ART プロファイルが有効です</string>
+    <string name="limit_haze_blur">Haze ブラーを制限</string>
+    <string name="limit_haze_blur_subtitle">すりガラス効果を維持しつつ、スクロール中の Haze サンプリング解像度とブラー半径を抑えます</string>
+    <string name="rust_ai_block_clear_cache">学習済み AI ブロックを消去</string>
+    <string name="rust_ai_block_cache_summary">%1$d 曲・%2$d チャンネルをキャッシュ済み</string>
+    <string name="rust_ai_block_cache_empty">キャッシュ済みの AI 曲・チャンネルはまだありません</string>
 </resources>

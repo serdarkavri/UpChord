@@ -1752,4 +1752,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">कैप्सूल में लौटने से पहले खुला आइलैंड कितनी देर रहेगा (1–10 सेकंड)</string>
     <string name="island_system_show_timer">सिस्टम आइलैंड में बचा हुआ समय दिखाएं</string>
     <string name="island_system_show_timer_desc">बंद होने पर गाने के टाइमर के बजाय हल्की इक्वलाइज़र बार दिखती हैं</string>
+    <string name="agsl_mesh_shader">AGSL GPU मेश शेडर</string>
+    <string name="agsl_mesh_shader_subtitle">फ़ुल-स्क्रीन ब्लर के बजाय एक GPU शेडर पास में प्लेयर बैकग्राउंड बनाता है (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Android 13 या नया संस्करण आवश्यक है</string>
+    <string name="baseline_profile_optimization">ART बेसलाइन प्रोफ़ाइल</string>
+    <string name="baseline_profile_subtitle">तेज़ कोल्ड स्टार्ट और स्मूद पहली स्क्रॉलिंग के लिए अंतर्निहित ART प्रोफ़ाइल इंस्टॉल करता है</string>
+    <string name="baseline_profile_running">ART प्रोफ़ाइल इंस्टॉल हो रही है…</string>
+    <string name="baseline_profile_applied">तेज़ स्टार्टअप और स्मूद स्क्रॉलिंग के लिए ART प्रोफ़ाइल सक्रिय है</string>
+    <string name="limit_haze_blur">Haze ब्लर सीमित करें</string>
+    <string name="limit_haze_blur_subtitle">स्क्रॉल करते समय फ्रॉस्टेड ग्लास बनाए रखते हुए Haze सैंपलिंग स्केल और ब्लर रेडियस कम करता है</string>
+    <string name="rust_ai_block_clear_cache">सीखे गए AI ब्लॉक साफ़ करें</string>
+    <string name="rust_ai_block_cache_summary">%1$d ट्रैक और %2$d चैनल कैश में हैं</string>
+    <string name="rust_ai_block_cache_empty">अभी तक कोई AI ट्रैक या चैनल कैश में नहीं है</string>
 </resources>

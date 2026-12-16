@@ -135,6 +135,21 @@ internal object RustDsp {
         return nativeAiDetectorFeed(handle, samples, frameCount, channels)
     }
 
+    /**
+     * Feeds PCM into the Rust 1024-pt FFT AI & AI Cover forensics analyzer and writes:
+     * `[0] = combinedScore`, `[1] = coverScore`, `[2] = genScore`, `[3] = vocalWindows`.
+     */
+    fun feedAiDetectorDetailed(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        outMetrics: IntArray,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0 || outMetrics.size < 4) return false
+        return nativeAiDetectorFeedDetailed(handle, samples, frameCount, channels, outMetrics)
+    }
+
     fun encodeBeamPacket(
         videoId: String,
         title: String,
@@ -225,6 +240,15 @@ internal object RustDsp {
         frameCount: Int,
         channels: Int,
     ): Int
+
+    @JvmStatic
+    private external fun nativeAiDetectorFeedDetailed(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        outMetrics: IntArray,
+    ): Boolean
 
     @JvmStatic
     private external fun nativeBeamEncode(

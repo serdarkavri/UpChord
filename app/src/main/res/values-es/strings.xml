@@ -1729,4 +1729,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Cuánto tiempo permanece abierta la isla antes de volver a su cápsula (1–10 s)</string>
     <string name="island_system_show_timer">Mostrar tiempo restante en la isla del sistema</string>
     <string name="island_system_show_timer_desc">Si está desactivado, muestra barras de ecualizador en lugar del temporizador</string>
+    <string name="agsl_mesh_shader">Shader GPU AGSL de malla</string>
+    <string name="agsl_mesh_shader_subtitle">Dibuja el fondo del reproductor en una sola pasada GPU en lugar de desenfoque a pantalla completa (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Requiere Android 13 o posterior</string>
+    <string name="baseline_profile_optimization">Perfil base ART</string>
+    <string name="baseline_profile_subtitle">Instala el perfil ART incluido para un inicio en frío más rápido y un primer desplazamiento más fluido</string>
+    <string name="baseline_profile_running">Instalando perfil ART…</string>
+    <string name="baseline_profile_applied">Perfil ART activo para inicio más rápido y desplazamiento más fluido</string>
+    <string name="limit_haze_blur">Limitar desenfoque Haze</string>
+    <string name="limit_haze_blur_subtitle">Mantiene el vidrio esmerilado reduciendo la escala de muestreo y el radio de desenfoque de Haze al desplazarse</string>
+    <string name="rust_ai_block_clear_cache">Borrar bloqueos de IA aprendidos</string>
+    <string name="rust_ai_block_cache_summary">%1$d pistas y %2$d canales guardados</string>
+    <string name="rust_ai_block_cache_empty">Aún no hay pistas ni canales de IA guardados</string>
 </resources>

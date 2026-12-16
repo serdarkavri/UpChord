@@ -1599,4 +1599,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">열린 아일랜드가 캡슐로 돌아가기 전 유지되는 시간 (1~10초)</string>
     <string name="island_system_show_timer">시스템 아일랜드에 남은 시간 표시</string>
     <string name="island_system_show_timer_desc">끄면 곡 남은 시간 대신 작은 이퀄라이저 막대가 표시됩니다</string>
+    <string name="agsl_mesh_shader">AGSL GPU 메시 셰이더</string>
+    <string name="agsl_mesh_shader_subtitle">전체 화면 블러 대신 단일 GPU 셰이더 패스로 플레이어 배경을 그립니다 (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Android 13 이상이 필요합니다</string>
+    <string name="baseline_profile_optimization">ART 베이스라인 프로필</string>
+    <string name="baseline_profile_subtitle">내장 ART 프로필을 설치해 초기 실행과 첫 스크롤을 더 부드럽게 합니다</string>
+    <string name="baseline_profile_running">ART 프로필 설치 중…</string>
+    <string name="baseline_profile_applied">빠른 실행과 부드러운 스크롤을 위해 ART 프로필이 활성화됨</string>
+    <string name="limit_haze_blur">Haze 블러 제한</string>
+    <string name="limit_haze_blur_subtitle">유리 질감을 유지하면서 스크롤 시 Haze 샘플링 배율과 블러 반경을 낮춥니다</string>
+    <string name="rust_ai_block_clear_cache">학습된 AI 차단 목록 지우기</string>
+    <string name="rust_ai_block_cache_summary">%1$d곡 및 %2$d개 채널 캐시됨</string>
+    <string name="rust_ai_block_cache_empty">캐시된 AI 곡이나 채널이 아직 없습니다</string>
 </resources>

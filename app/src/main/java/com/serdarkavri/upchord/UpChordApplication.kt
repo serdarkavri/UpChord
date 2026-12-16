@@ -158,6 +158,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        com.serdarkavri.upchord.playback.audio.AiBlockStore.init(this)
         LocalTagEdits.init(this)
         Blocklist.init(this)
         SavedSongs.init(this)
@@ -248,6 +249,16 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         CoroutineScope(Dispatchers.IO).launch {
             Downloads.reclaimOrphanedPackages(this@UpChordApplication)
             Downloads.reclaimOrphanedArtwork(this@UpChordApplication)
+        }
+        if (AppSettings.baselineProfileOptimization.value) {
+            com.serdarkavri.upchord.ui.performance.BaselineProfileOptimizer.applyAsync(
+                context = this,
+                warmShaders = AppSettings.agslMeshShader.value,
+            )
+        } else if (AppSettings.agslMeshShader.value) {
+            CoroutineScope(Dispatchers.Default).launch {
+                com.serdarkavri.upchord.ui.player.warmAgslMeshShader()
+            }
         }
         // Listens queued before the app was killed go out now rather than
         // waiting for the next play to trigger a flush. Off the joined thread:

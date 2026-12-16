@@ -16,6 +16,7 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 class AudioEnhancerProcessor : FloatAudioProcessor {
     private var handle: Long = 0L
     private var aiDetectorHandle: Long = 0L
+    private val aiMetrics = IntArray(4)
     private var sampleRate: Int = 0
     private var channelCount: Int = 0
 
@@ -51,14 +52,20 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
                 aiDetectorHandle = RustDsp.createAiDetector()
                 RustDsp.resetAiDetector(aiDetectorHandle, sampleRate)
             }
-            val score = RustDsp.feedAiDetector(
-                handle = aiDetectorHandle,
-                samples = block.samples,
-                frameCount = frames,
-                channels = channelCount,
-            )
-            if (score >= 0) {
-                AiSongGuard.publishAudioScore(score)
+            if (RustDsp.feedAiDetectorDetailed(
+                    handle = aiDetectorHandle,
+                    samples = block.samples,
+                    frameCount = frames,
+                    channels = channelCount,
+                    outMetrics = aiMetrics,
+                )
+            ) {
+                AiSongGuard.publishAudioMetrics(
+                    combined = aiMetrics[0],
+                    cover = aiMetrics[1],
+                    generative = aiMetrics[2],
+                    vocalWindows = aiMetrics[3],
+                )
             }
         }
 

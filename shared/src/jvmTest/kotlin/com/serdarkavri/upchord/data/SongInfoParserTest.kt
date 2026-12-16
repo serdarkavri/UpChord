@@ -72,4 +72,22 @@ class SongInfoParserTest {
         assertEquals("1${sep}5B", compactCount("1500000000"))
         assertEquals("1.2K", compactCount("1.2K"))
     }
+
+    @Test fun extractsAiKeywordsChannelAndSyntheticDisclosure() {
+        val html = """
+            <script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"abcdefghijk","channelId":"UCai123","author":"Cover Bot","shortDescription":"Rendered with RVC v2","keywords":["ai cover","rvc","yapay zeka"]}};</script>
+            <script>var ytInitialData = {"engagementPanels":[{"howThisWasMadeSectionViewModel":{"sectionTitle":{"content":"Altered or synthetic content"}}}]};</script>
+        """.trimIndent()
+        val signals = SongInfoParser.parseAiSignals(html, "abcdefghijk")
+        assertEquals("UCai123", signals?.channelId)
+        assertEquals("Cover Bot", signals?.author)
+        assertEquals(listOf("ai cover", "rvc", "yapay zeka"), signals?.keywords)
+        assertEquals(true, signals?.syntheticContentDisclosed)
+    }
+
+    @Test fun returnsCleanAiSignalsForOrdinaryVideo() {
+        val signals = SongInfoParser.parseAiSignals(page(), "abcdefghijk")
+        assertEquals(emptyList(), signals?.keywords)
+        assertEquals(false, signals?.syntheticContentDisclosed)
+    }
 }

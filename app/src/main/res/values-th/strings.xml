@@ -1729,4 +1729,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">ระยะเวลาที่เกาะเปิดค้างไว้ก่อนกลับเป็นแคปซูล (1–10 วินาที)</string>
     <string name="island_system_show_timer">แสดงเวลาที่เหลือบนเกาะระบบ</string>
     <string name="island_system_show_timer_desc">เมื่อปิด จะแสดงแถบอีควอไลเซอร์ขนาดเล็กแทนตัวนับเวลาถอยหลังของเพลง</string>
+    <string name="agsl_mesh_shader">เชดเดอร์เมช GPU AGSL</string>
+    <string name="agsl_mesh_shader_subtitle">วาดพื้นหลังเครื่องเล่นในรอบ GPU เชดเดอร์เดียวแทนการเบลอเต็มหน้าจอ (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">ต้องใช้ Android 13 ขึ้นไป</string>
+    <string name="baseline_profile_optimization">โปรไฟล์พื้นฐาน ART</string>
+    <string name="baseline_profile_subtitle">ติดตั้งโปรไฟล์ ART ที่มากับแอปเพื่อเปิดแอปเร็วขึ้นและเลื่อนหน้าจอลื่นขึ้น</string>
+    <string name="baseline_profile_running">กำลังติดตั้งโปรไฟล์ ART…</string>
+    <string name="baseline_profile_applied">เปิดใช้งานโปรไฟล์ ART แล้วเพื่อการเปิดแอปและเลื่อนที่ลื่นขึ้น</string>
+    <string name="limit_haze_blur">จำกัดความเบลอของ Haze</string>
+    <string name="limit_haze_blur_subtitle">คงเอฟเฟกต์กระจกฝ้าไว้พร้อมลดความละเอียดการสุ่มและรัศมีความเบลอของ Haze ขณะเลื่อน</string>
+    <string name="rust_ai_block_clear_cache">ล้างรายการบล็อก AI ที่เรียนรู้ไว้</string>
+    <string name="rust_ai_block_cache_summary">บันทึกไว้ %1$d เพลงและ %2$d ช่อง</string>
+    <string name="rust_ai_block_cache_empty">ยังไม่มีเพลงหรือช่อง AI ที่บันทึกไว้</string>
 </resources>

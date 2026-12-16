@@ -1796,4 +1796,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">Сколько секунд открытый остров остаётся на экране до возврата в капсулу (1–10 с)</string>
     <string name="island_system_show_timer">Показывать оставшееся время в системном острове</string>
     <string name="island_system_show_timer_desc">Если выключено, вместо таймера отображаются аккуратные полоски эквалайзера</string>
+    <string name="agsl_mesh_shader">AGSL GPU mesh-шейдер</string>
+    <string name="agsl_mesh_shader_subtitle">Отрисовывает фон плеера за один проход GPU-шейдера вместо полноэкранного размытия (Android 13+)</string>
+    <string name="agsl_mesh_shader_unsupported">Требуется Android 13 или новее</string>
+    <string name="baseline_profile_optimization">Базовый профиль ART</string>
+    <string name="baseline_profile_subtitle">Устанавливает встроенный профиль ART для более быстрого запуска и плавной первой прокрутки</string>
+    <string name="baseline_profile_running">Установка профиля ART…</string>
+    <string name="baseline_profile_applied">Профиль ART активен для ускорения запуска и плавной прокрутки</string>
+    <string name="limit_haze_blur">Ограничить размытие Haze</string>
+    <string name="limit_haze_blur_subtitle">Сохраняет матовое стекло, снижая масштаб выборки и радиус размытия Haze при прокрутке</string>
+    <string name="rust_ai_block_clear_cache">Очистить сохранённые ИИ-блокировки</string>
+    <string name="rust_ai_block_cache_summary">В кэше %1$d треков и %2$d каналов</string>
+    <string name="rust_ai_block_cache_empty">Пока нет сохранённых ИИ-треков или каналов</string>
 </resources>

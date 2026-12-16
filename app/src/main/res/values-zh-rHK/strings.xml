@@ -1723,4 +1723,16 @@
     <string name="dynamic_island_auto_collapse_subtitle">展開的動態島恢復為膠囊前的停留時間（1–10 秒）</string>
     <string name="island_system_show_timer">在系統動態島顯示剩餘時間</string>
     <string name="island_system_show_timer_desc">關閉後將顯示精巧的等化器律動條，代替歌曲倒數計時</string>
+    <string name="agsl_mesh_shader">AGSL GPU 網格著色器</string>
+    <string name="agsl_mesh_shader_subtitle">以單次 GPU 著色器繪製播放器背景，取代全螢幕模糊（Android 13+）</string>
+    <string name="agsl_mesh_shader_unsupported">需要 Android 13 或更新版本</string>
+    <string name="baseline_profile_optimization">ART 基準設定檔</string>
+    <string name="baseline_profile_subtitle">安裝內建 ART 設定檔，加快冷啟動並提升初次捲動流暢度</string>
+    <string name="baseline_profile_running">正在安裝 ART 設定檔…</string>
+    <string name="baseline_profile_applied">ART 設定檔已啟用，啟動更快、捲動更流暢</string>
+    <string name="limit_haze_blur">限制 Haze 模糊</string>
+    <string name="limit_haze_blur_subtitle">保留毛玻璃效果，同時在捲動時降低 Haze 取樣比例與模糊半徑</string>
+    <string name="rust_ai_block_clear_cache">清除已學習的 AI 封鎖記錄</string>
+    <string name="rust_ai_block_cache_summary">已快取 %1$d 首歌曲與 %2$d 個頻道</string>
+    <string name="rust_ai_block_cache_empty">尚未快取任何 AI 歌曲或頻道</string>
 </resources>

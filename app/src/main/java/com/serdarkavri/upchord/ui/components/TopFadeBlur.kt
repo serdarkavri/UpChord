@@ -37,6 +37,9 @@ private val FADE_RUN = 16.dp
  * whatever scrolls under the status bar reads as frosted rather than legible.
  */
 private val BLUR_MAX = 24.dp
+private val BLUR_MAX_LIMITED = 12.dp
+private const val TOP_FADE_INPUT_SCALE = 0.33f
+private const val TOP_FADE_INPUT_SCALE_LIMITED = 0.16f
 
 /**
  * Where down the strip it starts handing over to the page beneath, as a
@@ -82,6 +85,7 @@ fun TopFadeBlur(
     pageColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val limitHazeBlur by AppSettings.limitHazeBlur.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -98,9 +102,11 @@ fun TopFadeBlur(
             .hazeEffect(state = hazeState) {
                 backgroundColor = pageColor
                 tints = emptyList()
-                blurRadius = BLUR_MAX
+                blurRadius = if (limitHazeBlur) BLUR_MAX_LIMITED else BLUR_MAX
                 noiseFactor = 0f
-                inputScale = HazeInputScale.Fixed(0.33f)
+                inputScale = HazeInputScale.Fixed(
+                    if (limitHazeBlur) TOP_FADE_INPUT_SCALE_LIMITED else TOP_FADE_INPUT_SCALE,
+                )
                 progressive = HazeProgressive.verticalGradient(
                     easing = EaseInOut,
                     startIntensity = 1f,

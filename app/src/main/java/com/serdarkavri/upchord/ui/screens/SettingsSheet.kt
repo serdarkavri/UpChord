@@ -165,8 +165,14 @@ import com.serdarkavri.upchord.ui.components.languageDisplayNameRes
 import com.serdarkavri.upchord.ui.components.MessageState
 import com.serdarkavri.upchord.ui.components.SearchField
 import com.serdarkavri.upchord.ui.components.thumbnailBorder
+import com.serdarkavri.upchord.playback.audio.AiBlockStore
+import com.serdarkavri.upchord.playback.audio.AiSongGuard
+import com.serdarkavri.upchord.ui.performance.BaselineProfileOptimizer
+import com.serdarkavri.upchord.ui.performance.BaselineProfileStatus
 import com.serdarkavri.upchord.ui.performance.resolvePerformanceRefreshRate
 import com.serdarkavri.upchord.ui.performance.supportedPerformanceRefreshRates
+import com.serdarkavri.upchord.ui.player.agslMeshShaderSupported
+import com.serdarkavri.upchord.ui.player.warmAgslMeshShader
 import com.serdarkavri.upchord.data.model.Account
 import com.serdarkavri.upchord.data.LocalMediaRepository
 import com.serdarkavri.upchord.data.NerdStats
@@ -318,6 +324,7 @@ fun SettingsScreen(
     val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
     val rustAiBlockEnabled by AppSettings.rustAiBlockEnabled.collectAsStateWithLifecycle()
     val rustAiBlockStrict by AppSettings.rustAiBlockStrict.collectAsStateWithLifecycle()
+    val aiBlockCacheStats by AiBlockStore.stats.collectAsStateWithLifecycle()
     val nfcBeamEnabled by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
@@ -350,6 +357,10 @@ fun SettingsScreen(
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
+    val agslMeshShader by AppSettings.agslMeshShader.collectAsStateWithLifecycle()
+    val baselineProfileOptimization by AppSettings.baselineProfileOptimization.collectAsStateWithLifecycle()
+    val baselineProfileStatus by BaselineProfileOptimizer.status.collectAsStateWithLifecycle()
+    val limitHazeBlur by AppSettings.limitHazeBlur.collectAsStateWithLifecycle()
     val currentDisplay = LocalView.current.display
     val supportedRefreshRates = remember(currentDisplay) {
         currentDisplay.supportedPerformanceRefreshRates()
@@ -933,12 +944,38 @@ fun SettingsScreen(
             }
             if (rustAiBlockEnabled) {
                 val rustAiStrictTitle = stringResource(R.string.rust_ai_block_strict)
-                row(rustAiStrictTitle, "ai", "strict", "hassas", "suno", "udio", "rust") {
+                row(rustAiStrictTitle, "ai", "strict", "hassas", "cover", "suno", "udio", "rvc", "rust") {
                     SettingsSubRow(
                         title = rustAiStrictTitle,
                         subtitle = stringResource(R.string.rust_ai_block_strict_subtitle),
                         checked = rustAiBlockStrict,
                         onCheckedChange = AppSettings::setRustAiBlockStrict,
+                    )
+                }
+                val clearAiCacheTitle = stringResource(R.string.rust_ai_block_clear_cache)
+                val hasCachedBlocks = aiBlockCacheStats.blockedVideoCount > 0 || aiBlockCacheStats.blockedChannelCount > 0
+                row(clearAiCacheTitle, "ai", "cache", "clear", "temizle", "channel", "kanal", "cover") {
+                    SettingsRow(
+                        icon = SfIcons.DeleteSweep,
+                        title = clearAiCacheTitle,
+                        subtitle = if (hasCachedBlocks) {
+                            stringResource(
+                                R.string.rust_ai_block_cache_summary,
+                                aiBlockCacheStats.blockedVideoCount,
+                                aiBlockCacheStats.blockedChannelCount,
+                            )
+                        } else {
+                            stringResource(R.string.rust_ai_block_cache_empty)
+                        },
+                        enabled = hasCachedBlocks,
+                        onClick = if (hasCachedBlocks) {
+                            {
+                                AiBlockStore.clear()
+                                AiSongGuard.clearSessionState()
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }
@@ -1986,6 +2023,85 @@ fun SettingsScreen(
                         ),
                     )
                 }
+            }
+            val agslMeshShaderTitle = stringResource(R.string.agsl_mesh_shader)
+            row(agslMeshShaderTitle, "gpu", "shader", "agsl", "mesh", "blur", "backdrop") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = agslMeshShaderTitle,
+                    subtitle = if (agslMeshShaderSupported) {
+                        stringResource(R.string.agsl_mesh_shader_subtitle)
+                    } else {
+                        stringResource(R.string.agsl_mesh_shader_unsupported)
+                    },
+                    enabled = agslMeshShaderSupported,
+                    trailing = {
+                        IosSwitch(
+                            checked = agslMeshShader && agslMeshShaderSupported,
+                            enabled = agslMeshShaderSupported,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setAgslMeshShader(enabled)
+                                if (enabled) warmAgslMeshShader()
+                            },
+                        )
+                    },
+                    onClick = if (agslMeshShaderSupported) {
+                        {
+                            val next = !agslMeshShader
+                            AppSettings.setAgslMeshShader(next)
+                            if (next) warmAgslMeshShader()
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+            val baselineProfileTitle = stringResource(R.string.baseline_profile_optimization)
+            row(baselineProfileTitle, "art", "aot", "startup", "jank", "profile") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = baselineProfileTitle,
+                    subtitle = when {
+                        baselineProfileOptimization && baselineProfileStatus == BaselineProfileStatus.RUNNING ->
+                            stringResource(R.string.baseline_profile_running)
+                        baselineProfileOptimization && baselineProfileStatus == BaselineProfileStatus.APPLIED ->
+                            stringResource(R.string.baseline_profile_applied)
+                        else -> stringResource(R.string.baseline_profile_subtitle)
+                    },
+                    trailing = {
+                        IosSwitch(
+                            checked = baselineProfileOptimization,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setBaselineProfileOptimization(enabled)
+                                if (enabled) {
+                                    BaselineProfileOptimizer.applyAsync(context, warmShaders = agslMeshShader)
+                                }
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !baselineProfileOptimization
+                        AppSettings.setBaselineProfileOptimization(next)
+                        if (next) {
+                            BaselineProfileOptimizer.applyAsync(context, warmShaders = agslMeshShader)
+                        }
+                    },
+                )
+            }
+            val limitHazeBlurTitle = stringResource(R.string.limit_haze_blur)
+            row(limitHazeBlurTitle, "haze", "blur", "scroll", "glass", "gpu", "smooth") {
+                SettingsRow(
+                    icon = SfIcons.BlurOn,
+                    title = limitHazeBlurTitle,
+                    subtitle = stringResource(R.string.limit_haze_blur_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = limitHazeBlur,
+                            onCheckedChange = AppSettings::setLimitHazeBlur,
+                        )
+                    },
+                    onClick = { AppSettings.setLimitHazeBlur(!limitHazeBlur) },
+                )
             }
         }
 

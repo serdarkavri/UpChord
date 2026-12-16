@@ -1,7 +1,11 @@
 package com.serdarkavri.upchord.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeEffectScope
@@ -10,6 +14,16 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+
+/**
+ * Shared snapshot state controlling the live Haze blur budget across bars,
+ * menus, and scroll overlays. Kept in `sharedUi` so both `:app` and `:sharedUi`
+ * call sites react immediately when toggled under Settings › Performance.
+ */
+object HazePerformance {
+    /** Caps live Haze sampling scale and blur radius while preserving the frosted look. */
+    var limitBlur: Boolean by mutableStateOf(false)
+}
 
 /**
  * Keeps Haze's visual style while allowing it to reduce its sampling resolution.
@@ -30,9 +44,26 @@ fun Modifier.optimizedHazeEffect(
     style: HazeStyle = HazeStyle.Unspecified,
     block: (HazeEffectScope.() -> Unit)? = null,
 ): Modifier = hazeEffect(state, style) {
-    inputScale = HazeInputScale.Fixed(0.33f)
+    val limited = HazePerformance.limitBlur
+    inputScale = HazeInputScale.Fixed(
+        if (limited) LIMITED_HAZE_INPUT_SCALE else DEFAULT_HAZE_INPUT_SCALE,
+    )
+    if (limited) {
+        blurRadius = if (style.blurRadius != Dp.Unspecified && style.blurRadius < LIMITED_HAZE_MAX_BLUR_RADIUS) {
+            style.blurRadius
+        } else {
+            LIMITED_HAZE_MAX_BLUR_RADIUS
+        }
+    }
     block?.invoke(this)
+    if (limited && blurRadius != Dp.Unspecified && blurRadius > LIMITED_HAZE_MAX_BLUR_RADIUS) {
+        blurRadius = LIMITED_HAZE_MAX_BLUR_RADIUS
+    }
 }
+
+private const val DEFAULT_HAZE_INPUT_SCALE = 0.33f
+private const val LIMITED_HAZE_INPUT_SCALE = 0.16f
+private val LIMITED_HAZE_MAX_BLUR_RADIUS = 12.dp
 
 /**
  * The frost of the iOS menu panel: what is behind blurred well past legibility,
