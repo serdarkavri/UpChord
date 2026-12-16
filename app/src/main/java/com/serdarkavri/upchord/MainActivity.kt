@@ -5640,31 +5640,6 @@ private fun UpChordApp(
             // Rename is a text field and a keyboard, which have no place on a menu
             // floating over the page: the menu hands it on, and the form comes up
             // here on a sheet of its own.
-            if (showShazamSheet) {
-                ShazamSheet(
-                    onPlaySong = { matchedSong ->
-                        navigator.clear()
-                        viewModel.closeMoodGenre()
-                        scope.launch { controller?.playSongs(listOf(matchedSong), 0) }
-                    },
-                    onAddToQueue = addToQueue,
-                    onSearchPhrase = { phrase ->
-                        navigator.clear()
-                        viewModel.closeMoodGenre()
-                        selectedTab = TAB_SEARCH
-                        viewModel.searchFor(phrase)
-                    },
-                    onDismiss = { showShazamSheet = false },
-                )
-            }
-
-            trackShareSong?.let { shareTarget ->
-                AndroidTrackShareSheet(
-                    song = shareTarget,
-                    onDismiss = { trackShareSong = null },
-                )
-            }
-
             browseActions?.takeIf { browseRenameInSheet }?.let { target ->
                 ModalBottomSheet(
                     onDismissRequest = { browseActions = null },
@@ -5743,160 +5718,43 @@ private fun UpChordApp(
             InAppTourOverlay(onDismiss = { showInAppTour = false })
         }
 
-        // ---- UpChord NFC Tap-to-Share (Rust UCRD codec + AGSL Liquid Glass) ----
-        val beamSendingState by UpChordBeamState.sendingTrack.collectAsStateWithLifecycle()
-        val nfcBeamSetting by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
-        LaunchedEffect(beamSendingState, nfcBeamSetting) {
-            (context as? android.app.Activity)?.let { act ->
-                UpChordBeamManager.syncReaderMode(act, active = true)
-            }
-        }
-        LaunchedEffect(Unit) {
-            UpChordBeamState.sendRequests.collect {
-                val c = controller
-                val currentSong = c?.currentMediaItem?.toSong()
-                if (currentSong == null) {
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.nfc_beam_no_track),
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                } else {
-                    UpChordBeamManager.startSending(context, currentSong, c?.currentPosition ?: 0L)
-                }
-            }
-        }
-        LiquidGlassBeamOverlay(
-            onAcceptIncoming = { packet ->
-                scope.launch {
-                    if (packet.isLocalFile) {
-                        val localSong = UpChordBeamManager.downloadLocalTrack(context, packet)
-                        if (localSong != null) {
-                            UpChordBeamState.dismissIncoming()
-                            playFrom(
-                                listOf(localSong),
-                                0,
-                                QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, localSong.localUri),
-                            )
-                        } else {
-                            android.widget.Toast.makeText(
-                                context,
-                                context.getString(R.string.nfc_beam_transfer_failed),
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    } else {
-                        UpChordBeamState.dismissIncoming()
-                        val beamed = Song(
-                            videoId = packet.videoId,
-                            title = packet.title,
-                            artist = packet.artist,
-                            thumbnailUrl = packet.artworkUrl.ifBlank { null },
-                        )
-                        playFrom(
-                            listOf(beamed),
-                            0,
-                            QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, beamed.videoId),
-                        )
-                        if (packet.positionMs > 1_000L) {
-                            kotlinx.coroutines.delay(900L)
-                            controller?.seekTo(packet.positionMs)
-                        }
-                    }
-                }
+        // ---- Shazam, Track Share & NFC Tap-to-Share (extracted to keep UpChordApp under JVM 64KB limit) ----
+        UpChordBeamAndShareHost(
+            showShazamSheet = showShazamSheet,
+            onDismissShazam = { showShazamSheet = false },
+            trackShareSong = trackShareSong,
+            onDismissTrackShare = { trackShareSong = null },
+            controller = controller,
+            onPlaySong = { matchedSong ->
+                navigator.clear()
+                viewModel.closeMoodGenre()
+                scope.launch { controller?.playSongs(listOf(matchedSong), 0) }
             },
+            onAddToQueue = addToQueue,
+            onSearchPhrase = { phrase ->
+                navigator.clear()
+                viewModel.closeMoodGenre()
+                selectedTab = TAB_SEARCH
+                viewModel.searchFor(phrase)
+            },
+            onPlayBeamed = { songs, index, source -> playFrom(songs, index, source) },
         )
 
         // ---- Google sign-in (full screen WebView) ----
         webSession?.let { mode ->
-            BackHandler { webSession = null }
-            // Raised by "Use this channel", read by the browser as "take the
-            // session from the page as it now stands". A counter rather than a
-            // flag so a second tap, after a failed first one, is still a new
-            // request rather than a value that was already true.
-            var captureRequest by remember(mode) { mutableIntStateOf(0) }
-            var captureFailed by remember(mode) { mutableStateOf(false) }
-            var pageReady by remember(mode) { mutableStateOf(false) }
-            var confirmingProfile by remember(mode) { mutableStateOf(false) }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { webSession = null }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = when (mode) {
-                                    WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
-                                    WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            if (pageReady) {
-                                Text(
-                                    text = if (captureFailed) {
-                                         stringResource(R.string.profile_unavailable)
-                                     } else {
-                                         stringResource(R.string.switch_profile_hint)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                )
-                            }
-                        }
-                        if (pageReady) {
-                            TextButton(onClick = {
-                                captureFailed = false
-                                confirmingProfile = true
-                                captureRequest++
-                            }, enabled = !confirmingProfile) {
-                                Text(
-                                    if (confirmingProfile) stringResource(R.string.checking)
-                                    else stringResource(R.string.use_this_profile),
-                                )
-                            }
-                        }
-                    }
-                    YtMusicLoginScreen(
-                        mode = mode,
-                        initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
-                            googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
-                        } else null,
-                        captureRequest = captureRequest,
-                        onPageReady = { pageReady = it },
-                        onCaptureUnavailable = {
-                            confirmingProfile = false
-                            captureFailed = true
-                        },
-                        onCaptured = { session ->
-                            viewModel.onWebSession(session, mode) { accepted ->
-                                confirmingProfile = false
-                                if (accepted) {
-                                    webSession = null
-                                    if (mode == WebSessionMode.SIGN_IN) {
-                                        navigator.clear()
-                                        selectedTab = TAB_LIBRARY
-                                    }
-                                } else {
-                                    captureFailed = true
-                                }
-                            }
-                        },
-                    )
-                }
-            }
+            UpChordWebSessionOverlay(
+                mode = mode,
+                initialCookie = if (mode == WebSessionMode.SWITCH_CHANNEL) {
+                    googleAccounts.firstOrNull { it.accountId == activeAccountId }?.cookie
+                } else null,
+                viewModel = viewModel,
+                onDismiss = { webSession = null },
+                onSignedIn = {
+                    webSession = null
+                    navigator.clear()
+                    selectedTab = TAB_LIBRARY
+                },
+            )
         }
 
         // ---- Update available (once per launch; held until the welcome is done) ----
@@ -6430,6 +6288,189 @@ private fun UpChordApp(
             )
         }
 
+    }
+}
+
+@Composable
+private fun UpChordBeamAndShareHost(
+    showShazamSheet: Boolean,
+    onDismissShazam: () -> Unit,
+    trackShareSong: Song?,
+    onDismissTrackShare: () -> Unit,
+    controller: MediaController?,
+    onPlaySong: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
+    onSearchPhrase: (String) -> Unit,
+    onPlayBeamed: (List<Song>, Int, QueueSource) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    if (showShazamSheet) {
+        ShazamSheet(
+            onPlaySong = onPlaySong,
+            onAddToQueue = onAddToQueue,
+            onSearchPhrase = onSearchPhrase,
+            onDismiss = onDismissShazam,
+        )
+    }
+
+    trackShareSong?.let { shareTarget ->
+        AndroidTrackShareSheet(
+            song = shareTarget,
+            onDismiss = onDismissTrackShare,
+        )
+    }
+
+    val beamSendingState by UpChordBeamState.sendingTrack.collectAsStateWithLifecycle()
+    val nfcBeamSetting by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(beamSendingState, nfcBeamSetting) {
+        (context as? android.app.Activity)?.let { act ->
+            UpChordBeamManager.syncReaderMode(act, active = true)
+        }
+    }
+    LaunchedEffect(Unit) {
+        UpChordBeamState.sendRequests.collect {
+            val c = controller
+            val currentSong = c?.currentMediaItem?.toSong()
+            if (currentSong == null) {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.nfc_beam_no_track),
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                UpChordBeamManager.startSending(context, currentSong, c?.currentPosition ?: 0L)
+            }
+        }
+    }
+    LiquidGlassBeamOverlay(
+        onAcceptIncoming = { packet ->
+            scope.launch {
+                if (packet.isLocalFile) {
+                    val localSong = UpChordBeamManager.downloadLocalTrack(context, packet)
+                    if (localSong != null) {
+                        UpChordBeamState.dismissIncoming()
+                        onPlayBeamed(
+                            listOf(localSong),
+                            0,
+                            QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, localSong.localUri),
+                        )
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.nfc_beam_transfer_failed),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    UpChordBeamState.dismissIncoming()
+                    val beamed = Song(
+                        videoId = packet.videoId,
+                        title = packet.title,
+                        artist = packet.artist,
+                        thumbnailUrl = packet.artworkUrl.ifBlank { null },
+                    )
+                    onPlayBeamed(
+                        listOf(beamed),
+                        0,
+                        QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, beamed.videoId),
+                    )
+                    if (packet.positionMs > 1_000L) {
+                        kotlinx.coroutines.delay(900L)
+                        controller?.seekTo(packet.positionMs)
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun UpChordWebSessionOverlay(
+    mode: WebSessionMode,
+    initialCookie: String?,
+    viewModel: MainViewModel,
+    onDismiss: () -> Unit,
+    onSignedIn: () -> Unit,
+) {
+    BackHandler { onDismiss() }
+    var captureRequest by remember(mode) { mutableIntStateOf(0) }
+    var captureFailed by remember(mode) { mutableStateOf(false) }
+    var pageReady by remember(mode) { mutableStateOf(false) }
+    var confirmingProfile by remember(mode) { mutableStateOf(false) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = when (mode) {
+                            WebSessionMode.SIGN_IN -> stringResource(R.string.sign_in_youtube_music)
+                            WebSessionMode.SWITCH_CHANNEL -> stringResource(R.string.choose_profile)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    if (pageReady) {
+                        Text(
+                            text = if (captureFailed) {
+                                stringResource(R.string.profile_unavailable)
+                            } else {
+                                stringResource(R.string.switch_profile_hint)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
+                }
+                if (pageReady) {
+                    TextButton(onClick = {
+                        captureFailed = false
+                        confirmingProfile = true
+                        captureRequest++
+                    }, enabled = !confirmingProfile) {
+                        Text(
+                            if (confirmingProfile) stringResource(R.string.checking)
+                            else stringResource(R.string.use_this_profile),
+                        )
+                    }
+                }
+            }
+            YtMusicLoginScreen(
+                mode = mode,
+                initialCookie = initialCookie,
+                captureRequest = captureRequest,
+                onPageReady = { pageReady = it },
+                onCaptureUnavailable = {
+                    confirmingProfile = false
+                    captureFailed = true
+                },
+                onCaptured = { session ->
+                    viewModel.onWebSession(session, mode) { accepted ->
+                        confirmingProfile = false
+                        if (accepted) {
+                            if (mode == WebSessionMode.SIGN_IN) onSignedIn() else onDismiss()
+                        } else {
+                            captureFailed = true
+                        }
+                    }
+                },
+            )
+        }
     }
 }
 
