@@ -1866,6 +1866,33 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamBuildSignature<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    samples: JFloatArray<'local>,
+    sample_rate: jint,
+    channels: jint,
+) -> jstring {
+    let Ok(elems) = (unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) }) else {
+        return core::ptr::null_mut();
+    };
+    let pcm = unsafe { core::slice::from_raw_parts(elems.as_ptr(), elems.len()) };
+    let Some(uri) = shazam::build_shazam_signature_uri(
+        pcm,
+        sample_rate.max(1) as u32,
+        channels.max(1) as usize,
+    ) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(&uri) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeShazamSaveIndex<
     'local,
 >(

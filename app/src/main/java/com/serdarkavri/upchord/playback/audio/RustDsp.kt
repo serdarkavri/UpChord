@@ -539,6 +539,17 @@ internal object RustDsp {
         )
     }
 
+    fun shazamBuildSignature(
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): String? {
+        if (!available || samples.isEmpty()) return null
+        return runCatching {
+            nativeShazamBuildSignature(samples, sampleRate, channels)
+        }.getOrNull()
+    }
+
     fun shazamSaveIndex(path: String): Boolean {
         if (!available || path.isBlank()) return false
         return runCatching { nativeShazamSaveIndex(path) }.getOrDefault(false)
@@ -581,6 +592,13 @@ internal object RustDsp {
 
     @JvmStatic
     private external fun nativeShazamMatchSnippet(
+        samples: FloatArray,
+        sampleRate: Int,
+        channels: Int,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeShazamBuildSignature(
         samples: FloatArray,
         sampleRate: Int,
         channels: Int,

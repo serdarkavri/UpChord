@@ -17,21 +17,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.io.File
+import java.util.TimeZone
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Pure-Rust acoustic constellation fingerprinting + Whisper lyric fallback
- * ("Rust Shazam") for identifying playing music and opening it in UpChord.
+ * Fast Rust Shazam recognition engine:
+ * 1. Instant local Rust constellation fingerprint match (offline cache).
+ * 2. Pure-Rust Shazam v5 acoustic signature (2048-pt Hann FFT + 4-band peaks)
+ *    sent to Shazam discovery v5 at ~3.2s (and ~6.2s if needed) -> immediate
+ *    YouTube Music track resolution, matching YouTube Music / Shazam speed.
+ * 3. Optional offline Rust Whisper lyric fallback when offline/unmatched.
  */
 object RustShazamEngine {
 
     private const val TAG = "RustShazamEngine"
     private const val SAMPLE_RATE = 16_000
-    private const val LISTEN_SECONDS = 8
+    private const val FAST_CHECK_SAMPLES = SAMPLE_RATE * 3 + (SAMPLE_RATE / 5) // 3.2s
+    private const val MAX_LISTEN_SAMPLES = SAMPLE_RATE * 6 + (SAMPLE_RATE / 2) // 6.5s
     private const val INDEX_FILE = "shazam_index.bin"
     private const val INDEX_CLIP_SECONDS = 75.0
+
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private data class ShazamOnlineHit(
+        val title: String,
+        val artist: String,
+        val artworkUrl: String?,
+        val offsetMs: Long,
+    )
 
     sealed interface Outcome {
         data class Matched(
@@ -91,6 +119,33 @@ object RustShazamEngine {
     }
 
     @SuppressLint("MissingPermission")
+    private fun openBestAudioRecord(bufSize: Int): AudioRecord? {
+        // Prefer UNPROCESSED / VOICE_RECOGNITION so Android speech noise-suppression
+        // does not filter out room music harmonics.
+        val sources = intArrayOf(
+            MediaRecorder.AudioSource.UNPROCESSED,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC,
+        )
+        for (src in sources) {
+            val rec = runCatching {
+                AudioRecord(
+                    src,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufSize,
+                )
+            }.getOrNull() ?: continue
+            if (rec.state == AudioRecord.STATE_INITIALIZED) {
+                return rec
+            }
+            runCatching { rec.release() }
+        }
+        return null
+    }
+
+    @SuppressLint("MissingPermission")
     suspend fun recognizeFromMic(
         context: Context,
         onAmplitude: (Float) -> Unit,
@@ -111,36 +166,21 @@ object RustShazamEngine {
             return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
         }
 
-        val record = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minBuf * 2, SAMPLE_RATE * 2),
-            )
-        } catch (t: Throwable) {
-            return@withContext Outcome.Error(t.message ?: context.getString(R.string.shazam_mic_init_failed))
-        }
+        val record = openBestAudioRecord(maxOf(minBuf * 2, SAMPLE_RATE * 2))
+            ?: return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
 
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            record.release()
-            return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
-        }
-
-        val totalSamples = SAMPLE_RATE * LISTEN_SECONDS
-        val captured = FloatArray(totalSamples)
+        val captured = FloatArray(MAX_LISTEN_SAMPLES)
         val readBuf = ShortArray(1024)
         var offset = 0
+        var checkedFast = false
 
         try {
             onStatus(context.getString(R.string.shazam_listening))
             record.startRecording()
 
-            var checkedMid = false
-            while (offset < totalSamples) {
+            while (offset < MAX_LISTEN_SAMPLES) {
                 currentCoroutineContext().ensureActive()
-                val toRead = min(readBuf.size, totalSamples - offset)
+                val toRead = min(readBuf.size, MAX_LISTEN_SAMPLES - offset)
                 val read = record.read(readBuf, 0, toRead)
                 if (read > 0) {
                     var sumSq = 0.0
@@ -151,28 +191,17 @@ object RustShazamEngine {
                     }
                     offset += read
                     val rms = sqrt(sumSq / read.toDouble()).toFloat()
-                    onAmplitude((rms * 5.5f).coerceIn(0.05f, 1f))
+                    onAmplitude((rms * 6.0f).coerceIn(0.06f, 1f))
 
-                    // Mid-way fast fingerprint check at ~4s
-                    if (!checkedMid && offset >= SAMPLE_RATE * 4 && RustDsp.shazamIndexCount() > 0) {
-                        checkedMid = true
-                        val midMatch = RustDsp.shazamMatchSnippet(
-                            samples = captured.copyOf(offset),
-                            sampleRate = SAMPLE_RATE,
-                            channels = 1,
-                        )
-                        if (midMatch != null && midMatch.score >= 10) {
-                            onStatus(context.getString(R.string.shazam_matching))
-                            val resolved = resolveTrackById(midMatch.trackId)
-                            if (resolved.isNotEmpty()) {
-                                return@withContext Outcome.Matched(
-                                    songs = resolved,
-                                    matchSource = context.getString(R.string.shazam_source_fingerprint),
-                                    confidence = midMatch.confidence,
-                                    offsetMs = midMatch.offsetMs,
-                                )
-                            }
+                    // Fast pass at ~3.2s: local cache + Shazam v5 online signature
+                    if (!checkedFast && offset >= FAST_CHECK_SAMPLES) {
+                        checkedFast = true
+                        val slice = captured.copyOf(offset)
+                        val fastHit = tryMatchSnippet(context, slice, onStatus)
+                        if (fastHit != null) {
+                            return@withContext fastHit
                         }
+                        onStatus(context.getString(R.string.shazam_listening))
                     }
                 } else if (read < 0) {
                     break
@@ -188,41 +217,33 @@ object RustShazamEngine {
             return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
         }
 
-        val snippet = if (offset == captured.size) captured else captured.copyOf(offset)
-        onStatus(context.getString(R.string.shazam_matching))
-
-        // 1. Try offline Rust acoustic constellation fingerprint match
-        if (RustDsp.shazamIndexCount() > 0) {
-            val match = RustDsp.shazamMatchSnippet(snippet, SAMPLE_RATE, 1)
-            if (match != null) {
-                val resolved = resolveTrackById(match.trackId)
-                if (resolved.isNotEmpty()) {
-                    return@withContext Outcome.Matched(
-                        songs = resolved,
-                        matchSource = context.getString(R.string.shazam_source_fingerprint),
-                        confidence = match.confidence,
-                        offsetMs = match.offsetMs,
-                    )
-                }
-            }
+        val fullSnippet = if (offset == captured.size) captured else captured.copyOf(offset)
+        val finalHit = tryMatchSnippet(context, fullSnippet, onStatus)
+        if (finalHit != null) {
+            return@withContext finalHit
         }
 
-        // 2. Fallback: if offline Whisper model is available, transcribe heard lyrics & search UpChord
+        // Offline fallback: Rust Whisper lyric recognition (only if local Whisper model is installed)
         val whisperModel = AiLyricsModels.bestAvailableModel(context)?.second
         var heardPhrase: String? = null
         if (whisperModel != null) {
             onStatus(context.getString(R.string.shazam_whisper_listening))
+            val whisperClip = if (fullSnippet.size > SAMPLE_RATE * 5) {
+                fullSnippet.copyOfRange(fullSnippet.size - SAMPLE_RATE * 5, fullSnippet.size)
+            } else {
+                fullSnippet
+            }
             val raw = RustDsp.aiLyricsTranscribeChunk(
                 modelPath = whisperModel.absolutePath,
-                samples = snippet,
+                samples = whisperClip,
                 sampleRate = SAMPLE_RATE,
                 channels = 1,
                 chunkOffsetMs = 0L,
                 languageCode = "auto",
             )
-            if (!raw.isNullOrBlank() && !raw.startsWith("ERR\t")) {
+            if (!raw.isNullOrBlank() && !raw.startsWith("ERR	")) {
                 heardPhrase = raw.lineSequence()
-                    .mapNotNull { line -> line.split('\t', limit = 3).getOrNull(2)?.trim() }
+                    .mapNotNull { line -> line.split('	', limit = 3).getOrNull(2)?.trim() }
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
                     .trim()
@@ -244,6 +265,117 @@ object RustShazamEngine {
         }
 
         Outcome.NoMatch(heardPhrase = heardPhrase)
+    }
+
+    private suspend fun tryMatchSnippet(
+        context: Context,
+        snippet: FloatArray,
+        onStatus: (String) -> Unit,
+    ): Outcome.Matched? {
+        onStatus(context.getString(R.string.shazam_matching))
+
+        // 1. Instant local offline Rust constellation index
+        if (RustDsp.shazamIndexCount() > 0) {
+            val local = RustDsp.shazamMatchSnippet(snippet, SAMPLE_RATE, 1)
+            if (local != null && local.score >= 8) {
+                val resolved = resolveTrackById(local.trackId)
+                if (resolved.isNotEmpty()) {
+                    return Outcome.Matched(
+                        songs = resolved,
+                        matchSource = context.getString(R.string.shazam_source_fingerprint),
+                        confidence = local.confidence,
+                        offsetMs = local.offsetMs,
+                    )
+                }
+            }
+        }
+
+        // 2. Fast Rust Shazam v5 acoustic signature -> Shazam Discovery API -> YouTube Music
+        val signatureUri = RustDsp.shazamBuildSignature(snippet, SAMPLE_RATE, 1) ?: return null
+        val sampleMs = (snippet.size.toLong() * 1000L / SAMPLE_RATE).coerceAtLeast(1000L)
+        val online = queryShazamDiscovery(signatureUri, sampleMs) ?: return null
+
+        val query = "${online.title} ${online.artist}".trim()
+        val songs = searchTracks(query)
+        if (songs.isNotEmpty()) {
+            return Outcome.Matched(
+                songs = songs,
+                matchSource = context.getString(R.string.shazam_source_fingerprint),
+                confidence = 0.96f,
+                offsetMs = online.offsetMs,
+            )
+        }
+        return null
+    }
+
+    private suspend fun queryShazamDiscovery(
+        signatureUri: String,
+        sampleMs: Long,
+    ): ShazamOnlineHit? = withContext(Dispatchers.IO) {
+        runCatching {
+            val uuid1 = UUID.randomUUID().toString().uppercase()
+            val uuid2 = UUID.randomUUID().toString()
+            val nowMs = System.currentTimeMillis()
+            val tz = TimeZone.getDefault().id.ifBlank { "Europe/Istanbul" }
+
+            val bodyJson = JSONObject().apply {
+                put(
+                    "geolocation",
+                    JSONObject().apply {
+                        put("altitude", 300)
+                        put("latitude", 45)
+                        put("longitude", 2)
+                    },
+                )
+                put(
+                    "signature",
+                    JSONObject().apply {
+                        put("samplems", sampleMs)
+                        put("timestamp", nowMs)
+                        put("uri", signatureUri)
+                    },
+                )
+                put("timestamp", nowMs)
+                put("timezone", tz)
+            }.toString()
+
+            val url = "https://amp.shazam.com/discovery/v5/en/US/android/-/tag/$uuid1/$uuid2" +
+                "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3"
+
+            val req = Request.Builder()
+                .url(url)
+                .post(bodyJson.toByteArray(Charsets.UTF_8).toRequestBody("application/json".toMediaType()))
+                .header("User-Agent", "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP2A.240805.005)")
+                .header("Content-Language", "en_US")
+                .build()
+
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    Log.w(TAG, "Shazam discovery HTTP ${resp.code}")
+                    return@runCatching null
+                }
+                val text = resp.body?.string().orEmpty()
+                if (text.isBlank()) return@runCatching null
+                val root = JSONObject(text)
+                val track = root.optJSONObject("track") ?: return@runCatching null
+                val title = track.optString("title", "").trim()
+                if (title.isBlank()) return@runCatching null
+                val artist = track.optString("subtitle", "").trim()
+                val images = track.optJSONObject("images")
+                val artwork = images?.optString("coverarthq")?.takeIf { it.isNotBlank() }
+                    ?: images?.optString("coverart")?.takeIf { it.isNotBlank() }
+                val matches = root.optJSONArray("matches")
+                val offsetSec = matches?.optJSONObject(0)?.optDouble("offset", 0.0) ?: 0.0
+                ShazamOnlineHit(
+                    title = title,
+                    artist = artist,
+                    artworkUrl = artwork,
+                    offsetMs = (offsetSec * 1000.0).toLong().coerceAtLeast(0L),
+                )
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "Shazam discovery failed: ${err.message}")
+        }.getOrNull()
     }
 
     private suspend fun resolveTrackById(videoId: String): List<Song> {

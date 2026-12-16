@@ -320,3 +320,4 @@ Kullanıcının haberi olmadan değişiklik yapılmaz.
 
 - **Rust AiLyrics (Çevrimdışı Whisper):** `native/upchord_dsp/src/whisper.rs` üzerinden saf Rust GGML Whisper çıkarım motoru (Tiny ~44 MB / Base ~82 MB indirilebilir modeller), `AiLyricsModels`, `AiLyricsEngine`, `AiLyricsCoordinator` ve Ayarlar > Görünüm > AiLyrics yönetim ekranı eklendi.
 - **Rust Shazam (Şarkı Tanıma):** `native/upchord_dsp/src/shazam.rs` ile saf Rust FFT takımyıldızı parmak izi + `RustShazamEngine` (önbellek indeksleme + çevrimdışı Whisper söz arama yedeği) + `ShazamSheet` ve üst çubuk kısayolu eklendi.
+- **Rust Shazam v5 Hızlı Şarkı Tanıma**: `shazam.rs` içine sıfır bağımlılıklı Shazam v5 akustik imza (2048-pt Hann FFT + 4 bant tepe noktası + CRC32/Base64) eklendi; `RustShazamEngine` 3.2 saniyede hızlı eşleşme ve YouTube Music çözümlemesi yapar, `UNPROCESSED`/`VOICE_RECOGNITION` mikrofon kaynağıyla müzik harmoniklerini korur.
