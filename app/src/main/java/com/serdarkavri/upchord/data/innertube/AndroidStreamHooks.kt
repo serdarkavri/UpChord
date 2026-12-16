@@ -50,6 +50,12 @@ object AndroidStreamHooks {
                     boostDb = AppSettings.rustAudioBoostDb.value,
                     aiCleanPunchy = AppSettings.rustAiCleanPunchy.value,
                     aiBlock = AppSettings.rustAiBlockEnabled.value,
+                    liveSpectrum = AppSettings.rustLiveSpectrum.value,
+                    resampler = AppSettings.rustResampler.value,
+                    karaoke = AppSettings.rustKaraokeMode.value,
+                    crossfeed = AppSettings.rustCrossfeed.value,
+                    nightMode = AppSettings.rustNightMode.value,
+                    studioReverb = AppSettings.rustStudioReverb.value,
                 ),
             )
         }

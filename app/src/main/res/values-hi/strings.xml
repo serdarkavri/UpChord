@@ -1764,4 +1764,16 @@
     <string name="rust_ai_block_clear_cache">सीखे गए AI ब्लॉक साफ़ करें</string>
     <string name="rust_ai_block_cache_summary">%1$d ट्रैक और %2$d चैनल कैश में हैं</string>
     <string name="rust_ai_block_cache_empty">अभी तक कोई AI ट्रैक या चैनल कैश में नहीं है</string>
+    <string name="rust_live_spectrum">Rust लाइव FFT स्पेक्ट्रम</string>
+    <string name="rust_live_spectrum_subtitle">16-बैंड रीयल-टाइम Rust FFT ऑडियो से डायनामिक आइलैंड बार और AGSL ग्लो चलाता है</string>
+    <string name="rust_resampler">Rust SIMD रीसैंपलर</string>
+    <string name="rust_resampler_subtitle">128-टैप Kaiser-sinc रीसैंपलर को नेटिव Rust NEON SIMD में चलाता है</string>
+    <string name="rust_karaoke_mode">Rust कराओके / वोकल रिड्यूसर</string>
+    <string name="rust_karaoke_mode_subtitle">बेस और स्टीरियो वाद्ययंत्र सुरक्षित रखते हुए 1024-pt STFT से केंद्र वोकल कम करता है</string>
+    <string name="rust_crossfeed">हेडफ़ोन क्रॉसफ़ीड (Rust)</string>
+    <string name="rust_crossfeed_subtitle">प्राकृतिक स्पीकर-जैसी स्टेजिंग और कम थकान के लिए Bauer/Meier स्टीरियो क्रॉसफ़ीड</string>
+    <string name="rust_night_mode">नाइट मोड (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">रात में कम वॉल्यूम पर स्पष्ट सुनने के लिए शांत ध्वनि बढ़ाता और तेज़ चोटियाँ नरम करता है</string>
+    <string name="rust_studio_reverb">स्टूडियो रिवर्ब (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4-लाइन FDN स्टीरियो स्टूडियो रिवर्ब — धीमी गति के साथ Slowed + Reverb देता है</string>
 </resources>

@@ -413,6 +413,18 @@ object AppSettings {
     val rustAiBlockEnabled = MutableStateFlow(false)
     /** Stricter Rust audio forensics threshold for catching mastered/hybrid AI covers. */
     val rustAiBlockStrict = MutableStateFlow(false)
+    /** Real-time Rust 1024-pt FFT spectrum & beat feed for Dynamic Island and AGSL mesh pulse. */
+    val rustLiveSpectrum = MutableStateFlow(false)
+    /** Delegates 128-tap Kaiser-sinc polyphase resampling to Rust NEON SIMD (`libupchord_dsp.so`). */
+    val rustResampler = MutableStateFlow(false)
+    /** Real-time Rust STFT Karaoke vocal reducer (preserves bass & stereo accompaniment). */
+    val rustKaraokeMode = MutableStateFlow(false)
+    /** Bauer/Meier headphone crossfeed in Rust DSP for fatigue-free speaker-like staging. */
+    val rustCrossfeed = MutableStateFlow(false)
+    /** Rust dynamic-range compressor lifting quiet passages and taming sudden peaks at night. */
+    val rustNightMode = MutableStateFlow(false)
+    /** Rust 4-line Householder FDN studio / slowed reverb. */
+    val rustStudioReverb = MutableStateFlow(false)
     /** NFC Tap-to-Share (HCE + ReaderMode + AGSL Liquid Glass) between two UpChord phones. */
     val nfcBeamEnabled = MutableStateFlow(true)
 
@@ -1276,6 +1288,13 @@ object AppSettings {
         rustAiCleanPunchy.value = prefs.getBoolean(KEY_RUST_AI_CLEAN_PUNCHY, false)
         rustAiBlockEnabled.value = prefs.getBoolean(KEY_RUST_AI_BLOCK, false)
         rustAiBlockStrict.value = prefs.getBoolean(KEY_RUST_AI_BLOCK_STRICT, false)
+        rustLiveSpectrum.value = prefs.getBoolean(KEY_RUST_LIVE_SPECTRUM, false)
+        com.serdarkavri.upchord.ui.player.LiveAudioSpectrum.enabled.value = rustLiveSpectrum.value
+        rustResampler.value = prefs.getBoolean(KEY_RUST_RESAMPLER, false)
+        rustKaraokeMode.value = prefs.getBoolean(KEY_RUST_KARAOKE_MODE, false)
+        rustCrossfeed.value = prefs.getBoolean(KEY_RUST_CROSSFEED, false)
+        rustNightMode.value = prefs.getBoolean(KEY_RUST_NIGHT_MODE, false)
+        rustStudioReverb.value = prefs.getBoolean(KEY_RUST_STUDIO_REVERB, false)
         nfcBeamEnabled.value = prefs.getBoolean(KEY_NFC_BEAM_ENABLED, true)
         dynamicIslandColorMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR_MODE, IslandConfig.COLOR_STYLE).coerceIn(0, 2)
         dynamicIslandColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_COLOR, IslandConfig.DEFAULT_COLOR)
@@ -2419,6 +2438,38 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_RUST_AI_BLOCK_STRICT, value).apply()
     }
 
+    fun setRustLiveSpectrum(value: Boolean) {
+        rustLiveSpectrum.value = value
+        com.serdarkavri.upchord.ui.player.LiveAudioSpectrum.enabled.value = value
+        if (!value) com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.reset()
+        prefs.edit().putBoolean(KEY_RUST_LIVE_SPECTRUM, value).apply()
+    }
+
+    fun setRustResampler(value: Boolean) {
+        rustResampler.value = value
+        prefs.edit().putBoolean(KEY_RUST_RESAMPLER, value).apply()
+    }
+
+    fun setRustKaraokeMode(value: Boolean) {
+        rustKaraokeMode.value = value
+        prefs.edit().putBoolean(KEY_RUST_KARAOKE_MODE, value).apply()
+    }
+
+    fun setRustCrossfeed(value: Boolean) {
+        rustCrossfeed.value = value
+        prefs.edit().putBoolean(KEY_RUST_CROSSFEED, value).apply()
+    }
+
+    fun setRustNightMode(value: Boolean) {
+        rustNightMode.value = value
+        prefs.edit().putBoolean(KEY_RUST_NIGHT_MODE, value).apply()
+    }
+
+    fun setRustStudioReverb(value: Boolean) {
+        rustStudioReverb.value = value
+        prefs.edit().putBoolean(KEY_RUST_STUDIO_REVERB, value).apply()
+    }
+
     fun setNfcBeamEnabled(value: Boolean) {
         nfcBeamEnabled.value = value
         prefs.edit().putBoolean(KEY_NFC_BEAM_ENABLED, value).apply()
@@ -3057,6 +3108,12 @@ object AppSettings {
     private const val KEY_RUST_AI_CLEAN_PUNCHY = "rust_ai_clean_punchy"
     private const val KEY_RUST_AI_BLOCK = "rust_ai_block"
     private const val KEY_RUST_AI_BLOCK_STRICT = "rust_ai_block_strict"
+    private const val KEY_RUST_LIVE_SPECTRUM = "rust_live_spectrum"
+    private const val KEY_RUST_RESAMPLER = "rust_resampler"
+    private const val KEY_RUST_KARAOKE_MODE = "rust_karaoke_mode"
+    private const val KEY_RUST_CROSSFEED = "rust_crossfeed"
+    private const val KEY_RUST_NIGHT_MODE = "rust_night_mode"
+    private const val KEY_RUST_STUDIO_REVERB = "rust_studio_reverb"
     private const val KEY_NFC_BEAM_ENABLED = "nfc_beam_enabled"
     private const val KEY_DYNAMIC_ISLAND_LAYOUT = "dynamic_island_layout"
     private const val KEY_DYNAMIC_ISLAND_COLOR_MODE = "dynamic_island_color_mode"

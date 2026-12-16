@@ -1735,4 +1735,16 @@
     <string name="rust_ai_block_clear_cache">清除已学习的 AI 屏蔽记录</string>
     <string name="rust_ai_block_cache_summary">已缓存 %1$d 首歌曲和 %2$d 个频道</string>
     <string name="rust_ai_block_cache_empty">尚未缓存任何 AI 歌曲或频道</string>
+    <string name="rust_live_spectrum">Rust 实时 FFT 频谱</string>
+    <string name="rust_live_spectrum_subtitle">用实时 16 段 Rust FFT 音频驱动灵动岛柱状条与 AGSL 网格光效</string>
+    <string name="rust_resampler">Rust SIMD 重采样器</string>
+    <string name="rust_resampler_subtitle">使用原生 Rust NEON SIMD 运行 128 抽头 Kaiser-sinc 多相重采样器</string>
+    <string name="rust_karaoke_mode">Rust 卡拉 OK / 人声减弱</string>
+    <string name="rust_karaoke_mode_subtitle">通过 1024 点 STFT 减弱居中人声，同时保留低音与立体声伴奏</string>
+    <string name="rust_crossfeed">耳机交叉馈送 (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Bauer/Meier 立体声交叉馈送，带来自然音箱声场并减轻听觉疲劳</string>
+    <string name="rust_night_mode">夜间模式 (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">提升微弱细节并压制突发峰值，夜间低音量聆听依然清晰</string>
+    <string name="rust_studio_reverb">录音室混响 (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4 路 FDN 立体声混响 — 配合降速即可实现 Slowed + Reverb</string>
 </resources>

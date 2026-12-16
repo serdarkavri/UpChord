@@ -1090,7 +1090,9 @@ private fun IslandButton(
 /** Three bars that move while music plays and rest low when it does not. Drawn, not laid out. */
 @Composable
 private fun EqualizerBars(playing: Boolean, color: Color) {
-    val levels: List<State<Float>>? = if (playing) {
+    val liveSpectrum by com.serdarkavri.upchord.data.settings.AppSettings.rustLiveSpectrum.collectAsState()
+    val liveBars by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.islandBars3.collectAsState()
+    val levels: List<State<Float>>? = if (playing && !liveSpectrum) {
         val transition = rememberInfiniteTransition(label = "bars")
         listOf(380, 520, 440).map { period ->
             transition.animateFloat(
@@ -1110,7 +1112,10 @@ private fun EqualizerBars(playing: Boolean, color: Color) {
                 val barWidth = size.width * 3f / 13f
                 val gap = (size.width - 3f * barWidth) / 2f
                 for (index in 0 until 3) {
-                    val level = levels?.get(index)?.value ?: 0.25f
+                    val level = when {
+                        playing && liveSpectrum -> liveBars.getOrElse(index) { 0.25f }
+                        else -> levels?.get(index)?.value ?: 0.25f
+                    }
                     val barHeight = size.height * level
                     drawRoundRect(
                         color = color,

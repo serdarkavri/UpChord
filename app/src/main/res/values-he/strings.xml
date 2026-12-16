@@ -1774,4 +1774,16 @@
     <string name="rust_ai_block_clear_cache">ניקוי חסימות AI שנלמדו</string>
     <string name="rust_ai_block_cache_summary">%1$d שירים ו-%2$d ערוצים שמורים</string>
     <string name="rust_ai_block_cache_empty">אין עדיין שירים או ערוצי AI שמורים</string>
+    <string name="rust_live_spectrum">ספקטרום FFT חי (Rust)</string>
+    <string name="rust_live_spectrum_subtitle">מניע את עמודות האי הדינמי וזוהר AGSL משמע FFT Rust בן 16 תחומים</string>
+    <string name="rust_resampler">דוגם מחדש SIMD Rust</string>
+    <string name="rust_resampler_subtitle">מריץ דוגם Kaiser-sinc בן 128 נקודות ב-Rust NEON SIMD מקורי</string>
+    <string name="rust_karaoke_mode">קריוקי / הנמכת שירה (Rust)</string>
+    <string name="rust_karaoke_mode_subtitle">מחליש שירה במרכז באמצעות STFT 1024 תוך שמירה על באס וכלי סטריאו</string>
+    <string name="rust_crossfeed">Crossfeed לאוזניות (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Crossfeed מסוג Bauer/Meier לבמת רמקולים טבעית והפחתת עייפות אוזניים</string>
+    <string name="rust_night_mode">מצב לילה (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">מגביר פרטים שקטים ומרכך שיאים חזקים להאזנה לילית ברורה בווליום נמוך</string>
+    <string name="rust_studio_reverb">הדהוד אולפן (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">הדהוד סטריאו FDN בן 4 קווים — משתלב עם מהירות איטית ל-Slowed + Reverb</string>
 </resources>

@@ -1721,4 +1721,16 @@
     <string name="rust_ai_block_clear_cache">Öğrenilen AI engellerini temizle</string>
     <string name="rust_ai_block_cache_summary">%1$d şarkı ve %2$d kanal önbellekte</string>
     <string name="rust_ai_block_cache_empty">Henüz önbelleğe alınmış AI şarkı veya kanal yok</string>
+    <string name="rust_live_spectrum">Rust canlı FFT spektrum</string>
+    <string name="rust_live_spectrum_subtitle">Dinamik Ada çubuklarını ve AGSL mesh parıltısını gerçek 16 bant Rust FFT sesiyle besler</string>
+    <string name="rust_resampler">Rust SIMD yeniden örnekleyici</string>
+    <string name="rust_resampler_subtitle">128-tap Kaiser-sinc yeniden örneklemeyi yerel Rust NEON SIMD ile daha düşük CPU ile çalıştırır</string>
+    <string name="rust_karaoke_mode">Rust Karaoke / vokal azaltıcı</string>
+    <string name="rust_karaoke_mode_subtitle">Bası ve stereo enstrümanları koruyarak merkez vokali 1024-pt STFT ile kısar</string>
+    <string name="rust_crossfeed">Kulaklık Crossfeed (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Uzun kulaklık dinlemesinde yorgunluğu azaltan doğal Bauer/Meier hoparlör sahnesi</string>
+    <string name="rust_night_mode">Gece Modu (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">Düşük seste gece dinlerken sessiz detayları yükseltir, ani patlamaları yumuşatır</string>
+    <string name="rust_studio_reverb">Stüdyo Yankısı / Reverb (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4 hatlı FDN stereo stüdyo yankısı — düşük oynatma hızıyla anında Slowed + Reverb sunar</string>
 </resources>

@@ -211,7 +211,12 @@ internal fun MeshGradientBackground(
             val c2 = ambientColor(slots[2], target?.slots?.getOrNull(2), e)
             val c3 = ambientColor(slots[3], target?.slots?.getOrNull(3), e)
             val maxDim = size.maxDimension.coerceAtLeast(1f)
-            val blurExpand = (blurRadius.toPx() / maxDim).coerceIn(0f, 0.45f)
+            val beatPulse = if (LiveAudioSpectrum.enabled.value && !reduceAnimation && animated && !paused) {
+                LiveAudioSpectrum.bassPulse.value.coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val blurExpand = (blurRadius.toPx() / maxDim + beatPulse * 0.08f).coerceIn(0f, 0.50f)
             agslPainter.draw(
                 scope = this,
                 baseColor = currentBase,
@@ -219,7 +224,7 @@ internal fun MeshGradientBackground(
                 c1 = c1,
                 c2 = c2,
                 c3 = c3,
-                drift = drift,
+                drift = drift + beatPulse * 0.22f,
                 blurExpand = blurExpand,
             )
         }

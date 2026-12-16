@@ -5,6 +5,16 @@ use nnnoiseless::DenoiseState;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
+mod audiophile;
+mod karaoke;
+mod resampler;
+mod spectrum;
+
+use audiophile::AudiophileDspState;
+use karaoke::KaraokeVocalReducer;
+use resampler::RustPolyphaseResampler;
+use spectrum::{LiveSpectrumAnalyzer, SPECTRUM_OUT_LEN};
+
 /// Four phases between each pair of samples (matches TruePeakLimiter.kt).
 const OVERSAMPLE: usize = 4;
 
@@ -12,7 +22,7 @@ const OVERSAMPLE: usize = 4;
 const TAPS: usize = 16;
 const FIRST_TAP: isize = -((TAPS as isize) / 2 - 1); // -7
 const LAST_TAP: isize = FIRST_TAP + (TAPS as isize) - 1; // +8
-const DENORMAL_FLOOR: f32 = 1e-20;
+pub(crate) const DENORMAL_FLOOR: f32 = 1e-20;
 const MAX_CHANNELS: usize = 8;
 const NN_FRAME: usize = DenoiseState::FRAME_SIZE;
 
@@ -662,20 +672,20 @@ impl AudioEnhancerState {
 
 
 /// Lightweight pure-Rust real-time AI track forensics analyzer.
-const AI_FFT_SIZE: usize = 1024;
-const AI_FFT_HOP: usize = 512;
-const AI_FFT_BINS: usize = AI_FFT_SIZE / 2 + 1;
+pub(crate) const AI_FFT_SIZE: usize = 1024;
+pub(crate) const AI_FFT_HOP: usize = 512;
+pub(crate) const AI_FFT_BINS: usize = AI_FFT_SIZE / 2 + 1;
 
-struct AiFftTables {
-    hann: [f32; AI_FFT_SIZE],
-    bitrev: [u16; AI_FFT_SIZE],
-    cos: [f32; AI_FFT_SIZE / 2],
-    sin: [f32; AI_FFT_SIZE / 2],
+pub(crate) struct AiFftTables {
+    pub(crate) hann: [f32; AI_FFT_SIZE],
+    pub(crate) bitrev: [u16; AI_FFT_SIZE],
+    pub(crate) cos: [f32; AI_FFT_SIZE / 2],
+    pub(crate) sin: [f32; AI_FFT_SIZE / 2],
 }
 
 static AI_FFT_TABLES: OnceLock<AiFftTables> = OnceLock::new();
 
-fn ai_fft_tables() -> &'static AiFftTables {
+pub(crate) fn ai_fft_tables() -> &'static AiFftTables {
     AI_FFT_TABLES.get_or_init(|| {
         let mut hann = [0.0f32; AI_FFT_SIZE];
         let mut bitrev = [0u16; AI_FFT_SIZE];
@@ -701,7 +711,7 @@ fn ai_fft_tables() -> &'static AiFftTables {
     })
 }
 
-fn fft_1024_magnitudes(
+pub(crate) fn fft_1024_magnitudes(
     ring: &[f32; AI_FFT_SIZE],
     write_pos: usize,
     out_mag: &mut [f32; AI_FFT_BINS],
@@ -1726,10 +1736,386 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.6.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + nfc-beam)") {
+    match env.new_string("upchord_dsp 0.7.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
+}
+
+// =========================================================================
+// Live FFT Spectrum & Beat Energy JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSpectrumCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jlong {
+    Box::into_raw(Box::new(LiveSpectrumAnalyzer::new())) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSpectrumDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut LiveSpectrumAnalyzer));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSpectrumReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    sample_rate: jint,
+) {
+    if handle != 0 {
+        let st = unsafe { &mut *(handle as *mut LiveSpectrumAnalyzer) };
+        st.reset(sample_rate);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSpectrumFeed<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+    out_bands: JFloatArray<'local>,
+) -> jboolean {
+    if handle == 0 || frame_count <= 0 || channels <= 0 {
+        return JNI_FALSE;
+    }
+    let frames = frame_count as usize;
+    let ch = channels as usize;
+    let Some(needed) = frames.checked_mul(ch) else {
+        return JNI_FALSE;
+    };
+    let in_guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    let out_guard = match unsafe { env.get_array_elements(&out_bands, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    if in_guard.len() < needed || out_guard.len() < SPECTRUM_OUT_LEN {
+        return JNI_FALSE;
+    }
+    let st = unsafe { &mut *(handle as *mut LiveSpectrumAnalyzer) };
+    let in_slice = unsafe { core::slice::from_raw_parts(in_guard.as_ptr(), needed) };
+    let out_slice = unsafe { core::slice::from_raw_parts_mut(out_guard.as_ptr(), SPECTRUM_OUT_LEN) };
+    if st.feed_block(in_slice, frames, ch, out_slice) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+// =========================================================================
+// NEON SIMD 128-Tap Polyphase Resampler JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeResamplerCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    input_rate: jint,
+    output_rate: jint,
+    channels: jint,
+    max_input_frames: jint,
+) -> jlong {
+    if input_rate <= 0 || output_rate <= 0 || channels <= 0 || max_input_frames <= 0 {
+        return 0;
+    }
+    Box::into_raw(Box::new(RustPolyphaseResampler::new(
+        input_rate as usize,
+        output_rate as usize,
+        channels as usize,
+        max_input_frames as usize,
+    ))) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeResamplerDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut RustPolyphaseResampler));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeResamplerReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        let st = unsafe { &mut *(handle as *mut RustPolyphaseResampler) };
+        st.reset();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeResamplerProcess<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    in_samples: JFloatArray<'local>,
+    in_frames: jint,
+    channels: jint,
+    out_samples: JFloatArray<'local>,
+    out_capacity_frames: jint,
+) -> jint {
+    if handle == 0 || in_frames < 0 || channels <= 0 || out_capacity_frames <= 0 {
+        return -1;
+    }
+    let ch = channels as usize;
+    let in_f = in_frames as usize;
+    let out_cap = out_capacity_frames as usize;
+    let Some(in_need) = in_f.checked_mul(ch) else {
+        return -1;
+    };
+    let Some(out_need) = out_cap.checked_mul(ch) else {
+        return -1;
+    };
+    let in_guard = match unsafe { env.get_array_elements(&in_samples, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let out_guard = match unsafe { env.get_array_elements(&out_samples, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    if in_guard.len() < in_need || out_guard.len() < out_need {
+        return -1;
+    }
+    let st = unsafe { &mut *(handle as *mut RustPolyphaseResampler) };
+    let in_slice = unsafe { core::slice::from_raw_parts(in_guard.as_ptr(), in_need) };
+    let out_slice = unsafe { core::slice::from_raw_parts_mut(out_guard.as_ptr(), out_need) };
+    st.process(in_slice, in_f, out_slice, out_cap) as jint
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeResamplerFlush<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    channels: jint,
+    out_samples: JFloatArray<'local>,
+    out_capacity_frames: jint,
+) -> jint {
+    if handle == 0 || channels <= 0 || out_capacity_frames <= 0 {
+        return -1;
+    }
+    let ch = channels as usize;
+    let out_cap = out_capacity_frames as usize;
+    let Some(out_need) = out_cap.checked_mul(ch) else {
+        return -1;
+    };
+    let out_guard = match unsafe { env.get_array_elements(&out_samples, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    if out_guard.len() < out_need {
+        return -1;
+    }
+    let st = unsafe { &mut *(handle as *mut RustPolyphaseResampler) };
+    let out_slice = unsafe { core::slice::from_raw_parts_mut(out_guard.as_ptr(), out_need) };
+    st.flush(out_slice, out_cap) as jint
+}
+
+// =========================================================================
+// FFT Karaoke / Vocal Reducer JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeKaraokeCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jlong {
+    Box::into_raw(Box::new(KaraokeVocalReducer::new())) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeKaraokeDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut KaraokeVocalReducer));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeKaraokeReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    sample_rate: jint,
+) {
+    if handle != 0 {
+        let st = unsafe { &mut *(handle as *mut KaraokeVocalReducer) };
+        st.reset(sample_rate);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeKaraokeProcess<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+) -> jboolean {
+    if handle == 0 || frame_count <= 0 || channels < 2 {
+        return JNI_FALSE;
+    }
+    let frames = frame_count as usize;
+    let ch = channels as usize;
+    let Some(needed) = frames.checked_mul(ch) else {
+        return JNI_FALSE;
+    };
+    let guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    if guard.len() < needed {
+        return JNI_FALSE;
+    }
+    let st = unsafe { &mut *(handle as *mut KaraokeVocalReducer) };
+    let slice = unsafe { core::slice::from_raw_parts_mut(guard.as_ptr(), needed) };
+    st.process_block(slice, frames, ch);
+    JNI_TRUE
+}
+
+// =========================================================================
+// Audiophile DSP (Crossfeed + Night Mode + Studio Reverb) JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAudiophileCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jlong {
+    Box::into_raw(Box::new(AudiophileDspState::new())) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAudiophileDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            drop(Box::from_raw(handle as *mut AudiophileDspState));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAudiophileReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    sample_rate: jint,
+) {
+    if handle != 0 {
+        let st = unsafe { &mut *(handle as *mut AudiophileDspState) };
+        st.reset(sample_rate);
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeAudiophileProcess<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+    crossfeed: jboolean,
+    night_mode: jboolean,
+    studio_reverb: jboolean,
+) -> jboolean {
+    if handle == 0 || frame_count <= 0 || channels <= 0 {
+        return JNI_FALSE;
+    }
+    let frames = frame_count as usize;
+    let ch = channels as usize;
+    let Some(needed) = frames.checked_mul(ch) else {
+        return JNI_FALSE;
+    };
+    let guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    if guard.len() < needed {
+        return JNI_FALSE;
+    }
+    let st = unsafe { &mut *(handle as *mut AudiophileDspState) };
+    let slice = unsafe { core::slice::from_raw_parts_mut(guard.as_ptr(), needed) };
+    st.process_block(
+        slice,
+        frames,
+        ch,
+        crossfeed != JNI_FALSE,
+        night_mode != JNI_FALSE,
+        studio_reverb != JNI_FALSE,
+    );
+    JNI_TRUE
 }
 
 #[cfg(test)]

@@ -25,11 +25,18 @@ class StreamingResampler(
     outputRate: Int,
     private val channels: Int,
     maxInputFrames: Int,
+    useRust: Boolean = false,
 ) {
     init {
         require(inputRate > 0 && outputRate > 0) { "Rates must be positive" }
         require(channels > 0) { "Channels must be positive" }
         require(maxInputFrames > 0) { "maxInputFrames must be positive" }
+    }
+
+    private var rustHandle: Long = if (useRust && RustDsp.available) {
+        RustDsp.createResampler(inputRate, outputRate, channels, maxInputFrames)
+    } else {
+        0L
     }
 
     private val divisor = gcd(inputRate, outputRate)
@@ -38,10 +45,10 @@ class StreamingResampler(
 
     private val halfTaps = ceil(ZERO_CROSSINGS * max(1.0, downFactor.toDouble() / upFactor)).toInt()
     private val taps = halfTaps * 2
-    private val table = buildTable()
+    private val table: FloatArray by lazy { buildTable() }
 
     /** Interleaved history; frames from [start] are the ones the next output reads. */
-    private val history = FloatArray((taps + maxInputFrames + 8) * channels)
+    private val history: FloatArray by lazy { FloatArray((taps + maxInputFrames + 8) * channels) }
     private var filled = halfTaps - 1
     private var start = 0
     private var phase = 0
@@ -50,6 +57,21 @@ class StreamingResampler(
 
     fun process(input: AudioBlock, output: AudioBlock): Int {
         output.reset(0)
+        val handle = rustHandle
+        if (handle != 0L) {
+            val produced = RustDsp.processResampler(
+                handle = handle,
+                inSamples = input.samples,
+                inFrames = input.frameCount,
+                channels = channels,
+                outSamples = output.samples,
+                outCapacityFrames = output.capacityFrames,
+            )
+            if (produced >= 0) {
+                output.reset(produced)
+                return produced
+            }
+        }
         var out = 0
 
         // Anything the previous block could not fit goes first.
@@ -71,6 +93,19 @@ class StreamingResampler(
     /** Pushes silence through the window and returns the frames still owed. */
     fun flush(output: AudioBlock): Int {
         output.reset(0)
+        val handle = rustHandle
+        if (handle != 0L) {
+            val produced = RustDsp.flushResampler(
+                handle = handle,
+                channels = channels,
+                outSamples = output.samples,
+                outCapacityFrames = output.capacityFrames,
+            )
+            if (produced >= 0) {
+                output.reset(produced)
+                return produced
+            }
+        }
         var out = 0
         repeat(halfTaps + 1) {
             appendSilence()
@@ -88,10 +123,23 @@ class StreamingResampler(
     }
 
     fun reset() {
+        val handle = rustHandle
+        if (handle != 0L) {
+            RustDsp.resetResampler(handle)
+            return
+        }
         history.fill(0f)
         filled = halfTaps - 1
         start = 0
         phase = 0
+    }
+
+    fun close() {
+        val handle = rustHandle
+        if (handle != 0L) {
+            rustHandle = 0L
+            RustDsp.destroyResampler(handle)
+        }
     }
 
     private fun append(samples: FloatArray, offset: Int) {

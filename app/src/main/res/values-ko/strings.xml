@@ -1611,4 +1611,16 @@
     <string name="rust_ai_block_clear_cache">학습된 AI 차단 목록 지우기</string>
     <string name="rust_ai_block_cache_summary">%1$d곡 및 %2$d개 채널 캐시됨</string>
     <string name="rust_ai_block_cache_empty">캐시된 AI 곡이나 채널이 아직 없습니다</string>
+    <string name="rust_live_spectrum">Rust 실시간 FFT 스펙트럼</string>
+    <string name="rust_live_spectrum_subtitle">16밴드 Rust FFT 오디오로 다이내믹 아일랜드 바와 AGSL 메쉬 반응을 실시간 구동</string>
+    <string name="rust_resampler">Rust SIMD 리샘플러</string>
+    <string name="rust_resampler_subtitle">128탭 Kaiser-sinc 리샘플러를 네이티브 Rust NEON SIMD로 가속 실행</string>
+    <string name="rust_karaoke_mode">Rust 노래방 / 보컬 줄이기</string>
+    <string name="rust_karaoke_mode_subtitle">저음과 스테레오 반주를 유지하며 1024-pt STFT로 중앙 보컬을 감쇠</string>
+    <string name="rust_crossfeed">헤드폰 크로스피드 (Rust)</string>
+    <string name="rust_crossfeed_subtitle">자연스러운 스피커 스테이징과 귀 피로 감소를 위한 Bauer/Meier 크로스피드</string>
+    <string name="rust_night_mode">야간 모드 (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">작은 디테일은 키우고 큰 피크는 눌러 밤에 낮은 볼륨으로 선명하게 감상</string>
+    <string name="rust_studio_reverb">스튜디오 리버브 (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4라인 FDN 스테레오 리버브 — 느린 재생 속도와 함께 Slowed + Reverb 구현</string>
 </resources>

@@ -324,6 +324,12 @@ fun SettingsScreen(
     val rustAiCleanPunchy by AppSettings.rustAiCleanPunchy.collectAsStateWithLifecycle()
     val rustAiBlockEnabled by AppSettings.rustAiBlockEnabled.collectAsStateWithLifecycle()
     val rustAiBlockStrict by AppSettings.rustAiBlockStrict.collectAsStateWithLifecycle()
+    val rustLiveSpectrum by AppSettings.rustLiveSpectrum.collectAsStateWithLifecycle()
+    val rustResampler by AppSettings.rustResampler.collectAsStateWithLifecycle()
+    val rustKaraokeMode by AppSettings.rustKaraokeMode.collectAsStateWithLifecycle()
+    val rustCrossfeed by AppSettings.rustCrossfeed.collectAsStateWithLifecycle()
+    val rustNightMode by AppSettings.rustNightMode.collectAsStateWithLifecycle()
+    val rustStudioReverb by AppSettings.rustStudioReverb.collectAsStateWithLifecycle()
     val aiBlockCacheStats by AiBlockStore.stats.collectAsStateWithLifecycle()
     val nfcBeamEnabled by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
@@ -882,11 +888,23 @@ fun SettingsScreen(
             val rustDspStatusTitle = stringResource(R.string.rust_dsp_status)
             val rustAiTitle = stringResource(R.string.rust_ai_clean_punchy)
             val rustAiBlockTitle = stringResource(R.string.rust_ai_block)
+            val rustSpectrumTitle = stringResource(R.string.rust_live_spectrum)
+            val rustResamplerTitle = stringResource(R.string.rust_resampler)
+            val rustKaraokeTitle = stringResource(R.string.rust_karaoke_mode)
+            val rustCrossfeedTitle = stringResource(R.string.rust_crossfeed)
+            val rustNightTitle = stringResource(R.string.rust_night_mode)
+            val rustReverbTitle = stringResource(R.string.rust_studio_reverb)
             val rustNrTitle = stringResource(R.string.rust_noise_reduction)
             val rustDecrackleTitle = stringResource(R.string.rust_de_crackle)
             val rustActiveEffects = buildList {
                 if (rustAiCleanPunchy) add(rustAiTitle)
                 if (rustAiBlockEnabled) add(rustAiBlockTitle)
+                if (rustLiveSpectrum) add(rustSpectrumTitle)
+                if (rustResampler) add(rustResamplerTitle)
+                if (rustKaraokeMode) add(rustKaraokeTitle)
+                if (rustCrossfeed) add(rustCrossfeedTitle)
+                if (rustNightMode) add(rustNightTitle)
+                if (rustStudioReverb) add(rustReverbTitle)
                 if (rustNoiseReduction) add(rustNrTitle)
                 if (rustDeCrackle) add(rustDecrackleTitle)
                 if (rustAudioBoostDb > 0) add("+${rustAudioBoostDb} dB")
@@ -976,6 +994,98 @@ fun SettingsScreen(
                         } else {
                             null
                         },
+                    )
+                }
+            }
+            row(rustSpectrumTitle, "fft", "spectrum", "beat", "visualizer", "island", "agsl", "rust", "dsp") {
+                SettingsRow(
+                    icon = SfIcons.GraphicEq,
+                    title = rustSpectrumTitle,
+                    subtitle = stringResource(R.string.rust_live_spectrum_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = rustLiveSpectrum,
+                            onCheckedChange = AppSettings::setRustLiveSpectrum,
+                        )
+                    },
+                    onClick = { AppSettings.setRustLiveSpectrum(!rustLiveSpectrum) },
+                )
+            }
+            row(rustResamplerTitle, "resampler", "simd", "neon", "polyphase", "sinc", "cpu", "rust", "dsp") {
+                SettingsRow(
+                    icon = SfIcons.Performance,
+                    title = rustResamplerTitle,
+                    subtitle = stringResource(R.string.rust_resampler_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = rustResampler,
+                            onCheckedChange = AppSettings::setRustResampler,
+                        )
+                    },
+                    onClick = { AppSettings.setRustResampler(!rustResampler) },
+                )
+            }
+            row(rustKaraokeTitle, "karaoke", "vocal", "vokal", "remove", "instrumental", "fft", "rust", "dsp") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Artist,
+                        title = rustKaraokeTitle,
+                        subtitle = stringResource(R.string.rust_karaoke_mode_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustKaraokeMode,
+                                onCheckedChange = AppSettings::setRustKaraokeMode,
+                            )
+                        },
+                        onClick = { AppSettings.setRustKaraokeMode(!rustKaraokeMode) },
+                    )
+                }
+            }
+            row(rustCrossfeedTitle, "crossfeed", "headphone", "kulaklık", "bauer", "stage", "rust", "dsp") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Bluetooth,
+                        title = rustCrossfeedTitle,
+                        subtitle = stringResource(R.string.rust_crossfeed_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustCrossfeed,
+                                onCheckedChange = AppSettings::setRustCrossfeed,
+                            )
+                        },
+                        onClick = { AppSettings.setRustCrossfeed(!rustCrossfeed) },
+                    )
+                }
+            }
+            row(rustNightTitle, "night", "gece", "drc", "compressor", "quiet", "rust", "dsp") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Brightness,
+                        title = rustNightTitle,
+                        subtitle = stringResource(R.string.rust_night_mode_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustNightMode,
+                                onCheckedChange = AppSettings::setRustNightMode,
+                            )
+                        },
+                        onClick = { AppSettings.setRustNightMode(!rustNightMode) },
+                    )
+                }
+            }
+            row(rustReverbTitle, "reverb", "yankı", "slowed", "studio", "hall", "fdn", "rust", "dsp") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Waves,
+                        title = rustReverbTitle,
+                        subtitle = stringResource(R.string.rust_studio_reverb_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = rustStudioReverb,
+                                onCheckedChange = AppSettings::setRustStudioReverb,
+                            )
+                        },
+                        onClick = { AppSettings.setRustStudioReverb(!rustStudioReverb) },
                     )
                 }
             }

@@ -1774,4 +1774,16 @@
     <string name="rust_ai_block_clear_cache">Limpar bloqueios de IA salvos</string>
     <string name="rust_ai_block_cache_summary">%1$d faixas e %2$d canais em cache</string>
     <string name="rust_ai_block_cache_empty">Nenhuma faixa ou canal de IA em cache ainda</string>
+    <string name="rust_live_spectrum">Espectro FFT ao vivo (Rust)</string>
+    <string name="rust_live_spectrum_subtitle">Move as barras da Ilha Dinâmica e o brilho AGSL com áudio FFT Rust de 16 bandas</string>
+    <string name="rust_resampler">Reamostrador SIMD Rust</string>
+    <string name="rust_resampler_subtitle">Executa o reamostrador Kaiser-sinc de 128 taps em Rust NEON SIMD nativo</string>
+    <string name="rust_karaoke_mode">Karaokê / redutor vocal (Rust)</string>
+    <string name="rust_karaoke_mode_subtitle">Reduz vocais centrais via STFT de 1024 pts preservando graves e instrumentos estéreo</string>
+    <string name="rust_crossfeed">Crossfeed para fones (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Crossfeed estéreo Bauer/Meier para palco natural e menos fadiga auditiva</string>
+    <string name="rust_night_mode">Modo noturno (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">Eleva detalhes suaves e suaviza picos fortes para ouvir baixo à noite com clareza</string>
+    <string name="rust_studio_reverb">Reverb de estúdio (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">Reverb estéreo FDN de 4 linhas — combine com velocidade menor para Slowed + Reverb</string>
 </resources>

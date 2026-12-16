@@ -40,9 +40,15 @@ internal object RustDsp {
         boostDb: Int,
         aiCleanPunchy: Boolean = false,
         aiBlock: Boolean = false,
+        liveSpectrum: Boolean = false,
+        resampler: Boolean = false,
+        karaoke: Boolean = false,
+        crossfeed: Boolean = false,
+        nightMode: Boolean = false,
+        studioReverb: Boolean = false,
     ): String {
         val engine = if (available) (version ?: "native") else "kotlin-fallback"
-        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | aiBlock=$aiBlock | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
+        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | aiBlock=$aiBlock | spectrum=$liveSpectrum | resampler=$resampler | karaoke=$karaoke | crossfeed=$crossfeed | night=$nightMode | reverb=$studioReverb | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
     }
 
     fun truePeakBlock(
@@ -150,6 +156,117 @@ internal object RustDsp {
         return nativeAiDetectorFeedDetailed(handle, samples, frameCount, channels, outMetrics)
     }
 
+    // ---- Live FFT Spectrum & Beat Energy ----
+
+    fun createSpectrum(): Long = if (available) nativeSpectrumCreate() else 0L
+
+    fun destroySpectrum(handle: Long) {
+        if (available && handle != 0L) nativeSpectrumDestroy(handle)
+    }
+
+    fun resetSpectrum(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L) nativeSpectrumReset(handle, sampleRate)
+    }
+
+    fun feedSpectrum(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        outBands: FloatArray,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0 || outBands.size < RustSpectrumFeed.OUT_LENGTH) {
+            return false
+        }
+        return nativeSpectrumFeed(handle, samples, frameCount, channels, outBands)
+    }
+
+    // ---- NEON SIMD 128-Tap Polyphase Resampler ----
+
+    fun createResampler(
+        inputRate: Int,
+        outputRate: Int,
+        channels: Int,
+        maxInputFrames: Int,
+    ): Long = if (available) nativeResamplerCreate(inputRate, outputRate, channels, maxInputFrames) else 0L
+
+    fun destroyResampler(handle: Long) {
+        if (available && handle != 0L) nativeResamplerDestroy(handle)
+    }
+
+    fun resetResampler(handle: Long) {
+        if (available && handle != 0L) nativeResamplerReset(handle)
+    }
+
+    fun processResampler(
+        handle: Long,
+        inSamples: FloatArray,
+        inFrames: Int,
+        channels: Int,
+        outSamples: FloatArray,
+        outCapacityFrames: Int,
+    ): Int {
+        if (!available || handle == 0L || channels <= 0 || outCapacityFrames <= 0) return -1
+        return nativeResamplerProcess(handle, inSamples, inFrames, channels, outSamples, outCapacityFrames)
+    }
+
+    fun flushResampler(
+        handle: Long,
+        channels: Int,
+        outSamples: FloatArray,
+        outCapacityFrames: Int,
+    ): Int {
+        if (!available || handle == 0L || channels <= 0 || outCapacityFrames <= 0) return -1
+        return nativeResamplerFlush(handle, channels, outSamples, outCapacityFrames)
+    }
+
+    // ---- FFT Karaoke / Vocal Reducer ----
+
+    fun createKaraoke(): Long = if (available) nativeKaraokeCreate() else 0L
+
+    fun destroyKaraoke(handle: Long) {
+        if (available && handle != 0L) nativeKaraokeDestroy(handle)
+    }
+
+    fun resetKaraoke(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L) nativeKaraokeReset(handle, sampleRate)
+    }
+
+    fun processKaraoke(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels < 2) return false
+        return nativeKaraokeProcess(handle, samples, frameCount, channels)
+    }
+
+    // ---- Audiophile DSP (Crossfeed, Night Mode, Studio Reverb) ----
+
+    fun createAudiophile(): Long = if (available) nativeAudiophileCreate() else 0L
+
+    fun destroyAudiophile(handle: Long) {
+        if (available && handle != 0L) nativeAudiophileDestroy(handle)
+    }
+
+    fun resetAudiophile(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L) nativeAudiophileReset(handle, sampleRate)
+    }
+
+    fun processAudiophile(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        crossfeed: Boolean,
+        nightMode: Boolean,
+        studioReverb: Boolean,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0) return false
+        return nativeAudiophileProcess(handle, samples, frameCount, channels, crossfeed, nightMode, studioReverb)
+    }
+
     fun encodeBeamPacket(
         videoId: String,
         title: String,
@@ -248,6 +365,93 @@ internal object RustDsp {
         frameCount: Int,
         channels: Int,
         outMetrics: IntArray,
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeSpectrumCreate(): Long
+
+    @JvmStatic
+    private external fun nativeSpectrumDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeSpectrumReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeSpectrumFeed(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        outBands: FloatArray,
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeResamplerCreate(
+        inputRate: Int,
+        outputRate: Int,
+        channels: Int,
+        maxInputFrames: Int,
+    ): Long
+
+    @JvmStatic
+    private external fun nativeResamplerDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeResamplerReset(handle: Long)
+
+    @JvmStatic
+    private external fun nativeResamplerProcess(
+        handle: Long,
+        inSamples: FloatArray,
+        inFrames: Int,
+        channels: Int,
+        outSamples: FloatArray,
+        outCapacityFrames: Int,
+    ): Int
+
+    @JvmStatic
+    private external fun nativeResamplerFlush(
+        handle: Long,
+        channels: Int,
+        outSamples: FloatArray,
+        outCapacityFrames: Int,
+    ): Int
+
+    @JvmStatic
+    private external fun nativeKaraokeCreate(): Long
+
+    @JvmStatic
+    private external fun nativeKaraokeDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeKaraokeReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeKaraokeProcess(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+    ): Boolean
+
+    @JvmStatic
+    private external fun nativeAudiophileCreate(): Long
+
+    @JvmStatic
+    private external fun nativeAudiophileDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeAudiophileReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeAudiophileProcess(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        crossfeed: Boolean,
+        nightMode: Boolean,
+        studioReverb: Boolean,
     ): Boolean
 
     @JvmStatic

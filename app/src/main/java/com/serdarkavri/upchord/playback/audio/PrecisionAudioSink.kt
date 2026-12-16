@@ -193,8 +193,15 @@ class PrecisionAudioSink(
                     it != sampleRate && it >= sampleRate / 2 && it <= sampleRate * 2
                 }
                 outputSampleRate = targetRate ?: sampleRate
+                resampler?.close()
                 resampler = targetRate?.let {
-                    StreamingResampler(sampleRate, it, channelCount, DEFAULT_CAPACITY_FRAMES)
+                    StreamingResampler(
+                        inputRate = sampleRate,
+                        outputRate = it,
+                        channels = channelCount,
+                        maxInputFrames = DEFAULT_CAPACITY_FRAMES,
+                        useRust = AppSettings.rustResampler.value,
+                    )
                 }
                 resampledBlock = if (resampler != null) {
                     AudioBlock(channelCount, DEFAULT_CAPACITY_FRAMES * 2 + 16)
@@ -290,6 +297,7 @@ class PrecisionAudioSink(
                     isPrecisionActive = false
                     inputPcmEncoding = null
                     targetOutputEncoding = null
+                    resampler?.close()
                     resampler = null
                     resampledBlock = null
                     outputSampleRate = 0
@@ -306,6 +314,7 @@ class PrecisionAudioSink(
         targetOutputEncoding = null
         configuredSampleRate = 0
         outputSampleRate = 0
+        resampler?.close()
         resampler = null
         resampledBlock = null
         publishLoopFormat(0, 0, false)
@@ -767,6 +776,7 @@ class PrecisionAudioSink(
         activeFormat = null
         configuredSampleRate = 0
         outputSampleRate = 0
+        resampler?.close()
         resampler = null
         resampledBlock = null
         if (isAudible()) {

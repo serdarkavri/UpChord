@@ -1764,4 +1764,16 @@
     <string name="rust_ai_block_clear_cache">Gelernte KI-Sperren löschen</string>
     <string name="rust_ai_block_cache_summary">%1$d Titel und %2$d Kanäle gespeichert</string>
     <string name="rust_ai_block_cache_empty">Noch keine KI-Titel oder -Kanäle gespeichert</string>
+    <string name="rust_live_spectrum">Rust Live-FFT-Spektrum</string>
+    <string name="rust_live_spectrum_subtitle">Steuert Dynamic-Island-Balken und AGSL-Mesh-Leuchten mit 16-Band-Rust-FFT-Audio</string>
+    <string name="rust_resampler">Rust-SIMD-Resampler</string>
+    <string name="rust_resampler_subtitle">Führt den 128-Tap-Kaiser-Sinc-Resampler nativ mit Rust NEON SIMD aus</string>
+    <string name="rust_karaoke_mode">Rust Karaoke / Gesangsreduktion</string>
+    <string name="rust_karaoke_mode_subtitle">Dämpft Gesang in der Mitte per 1024-pt STFT bei vollem Bass und Stereobild</string>
+    <string name="rust_crossfeed">Kopfhörer-Crossfeed (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Bauer/Meier-Crossfeed für natürliche Lautsprecherbühne und weniger Ermüdung</string>
+    <string name="rust_night_mode">Nachtmodus (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">Hebt leise Details an und glättet laute Spitzen für klares Hören bei geringer Lautstärke</string>
+    <string name="rust_studio_reverb">Studio-Hall (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4-Kanal-FDN-Stereo-Hall — ideal mit langsamerem Tempo für Slowed + Reverb</string>
 </resources>

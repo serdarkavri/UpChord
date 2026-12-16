@@ -1646,4 +1646,16 @@
     <string name="rust_ai_block_clear_cache">Clear learned AI blocks</string>
     <string name="rust_ai_block_cache_summary">%1$d tracks and %2$d channels cached</string>
     <string name="rust_ai_block_cache_empty">No cached AI tracks or channels yet</string>
+    <string name="rust_live_spectrum">Rust live FFT spectrum</string>
+    <string name="rust_live_spectrum_subtitle">Drives Dynamic Island bars and AGSL mesh glow from real-time 16-band Rust FFT audio</string>
+    <string name="rust_resampler">Rust SIMD resampler</string>
+    <string name="rust_resampler_subtitle">Runs the 128-tap Kaiser-sinc polyphase resampler in native Rust NEON SIMD</string>
+    <string name="rust_karaoke_mode">Rust Karaoke / vocal reducer</string>
+    <string name="rust_karaoke_mode_subtitle">Reduces center vocals via 1024-pt STFT while keeping bass and stereo instruments intact</string>
+    <string name="rust_crossfeed">Headphone Crossfeed (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Bauer/Meier stereo crossfeed for natural speaker-like staging and lower ear fatigue</string>
+    <string name="rust_night_mode">Night Mode (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">Lifts quiet details and softens loud peaks for clear low-volume late-night listening</string>
+    <string name="rust_studio_reverb">Studio Reverb (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">4-line FDN stereo studio reverb — pairs with slower playback speed for Slowed + Reverb</string>
 </resources>

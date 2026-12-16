@@ -1735,4 +1735,16 @@
     <string name="rust_ai_block_clear_cache">Hapus blokir AI tersimpan</string>
     <string name="rust_ai_block_cache_summary">%1$d lagu dan %2$d kanal tersimpan</string>
     <string name="rust_ai_block_cache_empty">Belum ada lagu atau kanal AI tersimpan</string>
+    <string name="rust_live_spectrum">Spektrum FFT langsung (Rust)</string>
+    <string name="rust_live_spectrum_subtitle">Menggerakkan bilah Dynamic Island dan pendar AGSL dari audio FFT Rust 16-band</string>
+    <string name="rust_resampler">Resampler SIMD Rust</string>
+    <string name="rust_resampler_subtitle">Menjalankan resampler Kaiser-sinc 128-tap secara native dengan Rust NEON SIMD</string>
+    <string name="rust_karaoke_mode">Karaoke / peredam vokal (Rust)</string>
+    <string name="rust_karaoke_mode_subtitle">Mengurangi vokal tengah lewat STFT 1024-pt sambil menjaga bass dan instrumen stereo</string>
+    <string name="rust_crossfeed">Crossfeed Headphone (Rust)</string>
+    <string name="rust_crossfeed_subtitle">Crossfeed stereo Bauer/Meier untuk panggung alami seperti speaker dan kurangi lelah telinga</string>
+    <string name="rust_night_mode">Mode Malam (Rust DRC)</string>
+    <string name="rust_night_mode_subtitle">Mengangkat detail pelan dan melembutkan puncak keras saat mendengar dengan volume rendah</string>
+    <string name="rust_studio_reverb">Reverb Studio (Rust)</string>
+    <string name="rust_studio_reverb_subtitle">Reverb stereo FDN 4-jalur — padukan dengan kecepatan lebih lambat untuk Slowed + Reverb</string>
 </resources>

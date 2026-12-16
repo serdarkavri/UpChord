@@ -94,9 +94,13 @@ internal object IslandLiveUpdate {
         val end = remaining?.let { System.currentTimeMillis() + it } ?: 0L
         val eqGlyph = if (!showTimer) {
             if (track.isPlaying) {
-                val frame = EQ_FRAMES[eqStep % EQ_FRAMES.size]
-                eqStep = (eqStep + 1) % EQ_FRAMES.size
-                frame
+                if (com.serdarkavri.upchord.data.settings.AppSettings.rustLiveSpectrum.value) {
+                    com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.liveEqGlyph()
+                } else {
+                    val frame = EQ_FRAMES[eqStep % EQ_FRAMES.size]
+                    eqStep = (eqStep + 1) % EQ_FRAMES.size
+                    frame
+                }
             } else {
                 EQ_PAUSED
             }
