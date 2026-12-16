@@ -319,6 +319,11 @@ fun SettingsScreen(
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     var showTabsCustomizer by remember { mutableStateOf(false) }
     var showAiLyricsSheet by remember { mutableStateOf(false) }
+    var showCountryPicker by remember { mutableStateOf(false) }
+    var showBlockedKeywordsDialog by remember { mutableStateOf(false) }
+    val contentCountryCode by AppSettings.contentCountryCode.collectAsStateWithLifecycle()
+    val contentKeywordFilterEnabled by AppSettings.contentKeywordFilterEnabled.collectAsStateWithLifecycle()
+    val contentBlockedKeywords by AppSettings.contentBlockedKeywords.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
     val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
@@ -1406,6 +1411,60 @@ fun SettingsScreen(
         }
 
         if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+            val contentCountryTitle = stringResource(R.string.content_country_title)
+            row(contentCountryTitle, "country", "region", "ülke", "bölge", "trend", "gl") {
+                SettingsRow(
+                    icon = Icons.Rounded.Language,
+                    title = contentCountryTitle,
+                    subtitle = stringResource(R.string.content_country_subtitle),
+                    value = com.serdarkavri.upchord.data.ContentFilter.countryLabel(contentCountryCode),
+                    onClick = { showCountryPicker = true },
+                )
+            }
+            val blockedKwTitle = stringResource(R.string.content_blocked_keywords_title)
+            row(blockedKwTitle, "keyword", "word", "kelime", "sözcük", "filtre", "block", "hide") {
+                val kwCount = contentBlockedKeywords.size
+                SettingsRow(
+                    icon = Icons.Rounded.FilterAlt,
+                    title = blockedKwTitle,
+                    subtitle = if (kwCount == 0) {
+                        stringResource(R.string.content_blocked_keywords_empty)
+                    } else {
+                        stringResource(R.string.content_blocked_keywords_count, kwCount)
+                    },
+                    onClick = { showBlockedKeywordsDialog = true },
+                )
+            }
+            val kwEnabledTitle = stringResource(R.string.content_keyword_filter_enabled)
+            row(kwEnabledTitle, "keyword", "word", "kelime", "sözcük", "filtre", "search", "video") {
+                SettingsRow(
+                    icon = Icons.Rounded.VisibilityOff,
+                    title = kwEnabledTitle,
+                    subtitle = stringResource(R.string.content_keyword_filter_enabled_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = contentKeywordFilterEnabled,
+                            onCheckedChange = AppSettings::setContentKeywordFilterEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setContentKeywordFilterEnabled(!contentKeywordFilterEnabled) },
+                )
+            }
+            val searchAiTitle = stringResource(R.string.search_ai_filter_title)
+            row(searchAiTitle, "ai", "yapay zeka", "search", "arama", "suno", "udio", "filter") {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = searchAiTitle,
+                    subtitle = stringResource(R.string.search_ai_filter_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = rustAiBlockEnabled,
+                            onCheckedChange = AppSettings::setRustAiBlockEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setRustAiBlockEnabled(!rustAiBlockEnabled) },
+                )
+            }
             val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
             row(preferMusicOnlyTitle, "video", "audio", "music video", "convert", "song") {
                 SettingsRow(
@@ -1810,6 +1869,26 @@ fun SettingsScreen(
                             subtitle = stringResource(R.string.dynamic_island_show_art_subtitle),
                             checked = islandShowArt,
                             onCheckedChange = AppSettings::setDynamicIslandShowArt,
+                        )
+                    }
+                    val islandBarAnim by AppSettings.dynamicIslandBarAnim.collectAsStateWithLifecycle()
+                    val barAnimTitle = stringResource(R.string.dynamic_island_bar_anim)
+                    val barAnimLabel = when (islandBarAnim) {
+                        IslandConfig.BAR_ANIM_CLASSIC_3 -> stringResource(R.string.dynamic_island_bar_anim_classic)
+                        IslandConfig.BAR_ANIM_PULSE_DOTS -> stringResource(R.string.dynamic_island_bar_anim_dots)
+                        IslandConfig.BAR_ANIM_ORBIT_RING -> stringResource(R.string.dynamic_island_bar_anim_ring)
+                        else -> stringResource(R.string.dynamic_island_bar_anim_ios)
+                    }
+                    row(barAnimTitle, "dynamic island", "island", "animation", "waveform", "dalga", "animasyon") {
+                        SettingsRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            title = barAnimTitle,
+                            subtitle = stringResource(R.string.dynamic_island_bar_anim_subtitle),
+                            value = barAnimLabel,
+                            onClick = {
+                                val next = (islandBarAnim + 1) % 4
+                                AppSettings.setDynamicIslandBarAnim(next)
+                            },
                         )
                     }
                     val islandAutoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsStateWithLifecycle()
@@ -2306,7 +2385,21 @@ fun SettingsScreen(
             }
         }
 
-        if (showTabsCustomizer) {
+        if (showCountryPicker) {
+        ContentCountryPickerDialog(
+            selectedCode = contentCountryCode,
+            onSelect = AppSettings::setContentCountryCode,
+            onDismiss = { showCountryPicker = false },
+        )
+    }
+
+    if (showBlockedKeywordsDialog) {
+        BlockedKeywordsDialog(
+            onDismiss = { showBlockedKeywordsDialog = false },
+        )
+    }
+
+    if (showTabsCustomizer) {
             NavTabsCustomizerSheet(
                 onDismiss = { showTabsCustomizer = false },
             )

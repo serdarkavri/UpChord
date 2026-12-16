@@ -1,22 +1,47 @@
 package com.serdarkavri.upchord.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.serdarkavri.upchord.data.ContentFilter
+import com.serdarkavri.upchord.data.CustomVideoCategory
+import java.util.UUID
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -62,8 +87,12 @@ class VideosState(private val scope: CoroutineScope) {
     /** What is typed in the search field. */
     var field by mutableStateOf("")
 
-    /** The query behind [list], or null before the first one has been made. */
+    /** The query or custom category key behind [list], or null before the first one has been made. */
     var shown by mutableStateOf<String?>(null)
+        private set
+
+    /** Active custom category topics when a user-created category chip is selected. */
+    var activeTopics by mutableStateOf<List<String>?>(null)
         private set
 
     /** An empty success is "no results"; an error is a failed request. */
@@ -89,6 +118,7 @@ class VideosState(private val scope: CoroutineScope) {
         job?.cancel()
         aiVerifyJob?.cancel()
         shown = trimmed
+        activeTopics = null
         list = UiState.Loading
         loadingMore = false
         continuation = null
@@ -97,7 +127,9 @@ class VideosState(private val scope: CoroutineScope) {
             YoutubeVideos.search(trimmed).fold(
                 onSuccess = { page ->
                     continuation = page.continuation
-                    val filtered = page.videos.filterNot(AiSongGuard::shouldHideFromDiscovery)
+                    val filtered = page.videos.filterNot {
+                        AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it)
+                    }
                     list = UiState.Success(filtered)
                     verifySuspiciousVideos(trimmed, filtered)
                 },
@@ -106,9 +138,41 @@ class VideosState(private val scope: CoroutineScope) {
         }
     }
 
-    /** Searches again for the same query, after a failure. */
+    /** Opens a user-created custom category backed by one or more selected topics. */
+    fun openCustomCategory(category: CustomVideoCategory) {
+        val key = "custom:${category.id}"
+        job?.cancel()
+        aiVerifyJob?.cancel()
+        shown = key
+        activeTopics = category.topics
+        list = UiState.Loading
+        loadingMore = false
+        continuation = null
+        moreFailed = false
+        job = scope.launch {
+            YoutubeVideos.searchTopics(category.topics).fold(
+                onSuccess = { page ->
+                    continuation = page.continuation
+                    val filtered = page.videos.filterNot {
+                        AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it)
+                    }
+                    list = UiState.Success(filtered)
+                    verifySuspiciousVideos(key, filtered)
+                },
+                onFailure = { list = UiState.Error(it.message.orEmpty()) },
+            )
+        }
+    }
+
+    /** Searches again for the same query or custom category. */
     fun retry() {
-        shown?.let(::open)
+        val topics = activeTopics
+        val key = shown ?: return
+        if (topics != null && key.startsWith("custom:")) {
+            openCustomCategory(CustomVideoCategory(key.removePrefix("custom:"), key, topics))
+        } else {
+            open(key)
+        }
     }
 
     /**
@@ -131,7 +195,7 @@ class VideosState(private val scope: CoroutineScope) {
                     val known = current.mapTo(HashSet()) { it.videoId }
                     val added = page.videos
                         .filter { known.add(it.videoId) }
-                        .filterNot(AiSongGuard::shouldHideFromDiscovery)
+                        .filterNot { AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it) }
                     list = UiState.Success(current + added)
                     if (query != null) verifySuspiciousVideos(query, added)
                 },
@@ -206,8 +270,23 @@ fun VideosScreen(
         stringResource(R.string.videos_sports),
         stringResource(R.string.videos_podcasts),
     )
+    val customCategories by AppSettings.customVideoCategories.collectAsStateWithLifecycle()
+    val countryCode by AppSettings.contentCountryCode.collectAsStateWithLifecycle()
+    val blockedKeywords by AppSettings.contentBlockedKeywords.collectAsStateWithLifecycle()
+    val keywordFilterOn by AppSettings.contentKeywordFilterEnabled.collectAsStateWithLifecycle()
+    var editingCategory by remember { mutableStateOf<CustomVideoCategory?>(null) }
+    var showCreateCategory by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         if (state.shown == null) state.open(subjects.first())
+    }
+    var lastFilterSig by remember { mutableStateOf(Triple(countryCode, keywordFilterOn, blockedKeywords)) }
+    LaunchedEffect(countryCode, keywordFilterOn, blockedKeywords) {
+        val sig = Triple(countryCode, keywordFilterOn, blockedKeywords)
+        if (sig != lastFilterSig) {
+            lastFilterSig = sig
+            if (state.shown != null) state.retry()
+        }
     }
 
     val list = state.list
@@ -243,6 +322,42 @@ fun VideosScreen(
                             state.open(subject)
                         },
                         label = { Text(subject) },
+                    )
+                }
+                items(customCategories, key = { "custom:${it.id}" }) { cat ->
+                    val selected = state.field.isEmpty() && state.shown == "custom:${cat.id}"
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            state.field = ""
+                            state.openCustomCategory(cat)
+                        },
+                        label = { Text(cat.name) },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { editingCategory = cat },
+                                modifier = Modifier.size(18.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = stringResource(R.string.videos_edit_category),
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        },
+                    )
+                }
+                item(key = "videos:add_category") {
+                    AssistChip(
+                        onClick = { showCreateCategory = true },
+                        label = { Text(stringResource(R.string.videos_add_category)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
                     )
                 }
             }
@@ -303,6 +418,172 @@ fun VideosScreen(
             }
         }
     }
+
+    if (showCreateCategory || editingCategory != null) {
+        val target = editingCategory
+        CustomVideoCategoryDialog(
+            initial = target,
+            onSave = { saved ->
+                AppSettings.upsertCustomVideoCategory(saved)
+                state.field = ""
+                state.openCustomCategory(saved)
+                showCreateCategory = false
+                editingCategory = null
+            },
+            onDelete = target?.let { cat ->
+                {
+                    AppSettings.deleteCustomVideoCategory(cat.id)
+                    if (state.shown == "custom:${cat.id}") {
+                        state.open(subjects.first())
+                    }
+                    editingCategory = null
+                }
+            },
+            onDismiss = {
+                showCreateCategory = false
+                editingCategory = null
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomVideoCategoryDialog(
+    initial: CustomVideoCategory?,
+    onSave: (CustomVideoCategory) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var selectedTopics by remember(initial) { mutableStateOf(initial?.topics.orEmpty().toList()) }
+    var customTopicInput by remember(initial) { mutableStateOf("") }
+    var topicFilter by remember(initial) { mutableStateOf("") }
+
+    val availableTopics = remember(topicFilter, selectedTopics) {
+        val combined = (ContentFilter.CURATED_VIDEO_TOPICS + selectedTopics).distinct()
+        val q = topicFilter.trim()
+        if (q.isEmpty()) combined else combined.filter { it.contains(q, ignoreCase = true) }
+    }
+
+    fun addCustomTopic() {
+        val cleaned = customTopicInput.trim()
+        if (cleaned.isNotEmpty() && selectedTopics.none { it.equals(cleaned, ignoreCase = true) }) {
+            selectedTopics = selectedTopics + cleaned
+        }
+        customTopicInput = ""
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (initial == null) R.string.videos_create_category_title else R.string.videos_edit_category_title,
+                ),
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.videos_category_name_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedTextField(
+                        value = customTopicInput,
+                        onValueChange = {
+                            customTopicInput = it
+                            topicFilter = it
+                        },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.videos_category_topics_hint)) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = ::addCustomTopic,
+                        enabled = customTopicInput.isNotBlank(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.add),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.videos_category_pick_topics),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    availableTopics.forEach { topic ->
+                        val picked = selectedTopics.any { it.equals(topic, ignoreCase = true) }
+                        FilterChip(
+                            selected = picked,
+                            onClick = {
+                                selectedTopics = if (picked) {
+                                    selectedTopics.filterNot { it.equals(topic, ignoreCase = true) }
+                                } else {
+                                    selectedTopics + topic
+                                }
+                            },
+                            label = { Text(topic) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = name.trim().isNotEmpty(),
+                onClick = {
+                    val trimmedName = name.trim()
+                    val topics = selectedTopics.ifEmpty { listOf(trimmedName) }
+                    onSave(
+                        CustomVideoCategory(
+                            id = initial?.id ?: UUID.randomUUID().toString(),
+                            name = trimmedName,
+                            topics = topics,
+                        ),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        },
+    )
 }
 
 /** How many rows from the end of the list the next page is asked for. */

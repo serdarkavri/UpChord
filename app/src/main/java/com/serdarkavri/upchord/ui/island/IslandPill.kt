@@ -203,8 +203,10 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
     val i = config.iconScale / 100f
     val layout = effectiveLayout(config, geo)
     val screenW = if (geo.screenWidthDp > 0f) geo.screenWidthDp else 400f
-    val barsW = 13f * s
-    val barsH = 15f * s
+    val wideAnim = config.barAnimStyle == IslandConfig.BAR_ANIM_IOS_WAVE ||
+        config.barAnimStyle == IslandConfig.BAR_ANIM_PULSE_DOTS
+    val barsW = (if (wideAnim && layout == IslandConfig.LAYOUT_CAMERA) 22f else 15f) * s
+    val barsH = (if (config.barAnimStyle == IslandConfig.BAR_ANIM_ORBIT_RING) 16f else 15f) * s
 
     val compactH: Float
     val compactW: Float
@@ -216,11 +218,12 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
         IslandConfig.LAYOUT_CAMERA -> {
             compactH = cameraCompactDp(geo, s)
             val art = compactH - 8f
+            val sideSpan = max(art, barsW)
             // A sleek capsule in proportion that hugs the camera without crowding status-bar pills.
-            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (art + 9f) + 6f)
-            artClosed = Slot(4f, 4f, art, art)
-            // Mirrors the artwork at the other end.
-            barsClosed = Slot(compactW - 4f - art / 2f - barsW / 2f, (compactH - barsH) / 2f, barsW, barsH)
+            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (sideSpan + 10f) + 6f)
+            artClosed = Slot(5f, 4f, art, art)
+            // Mirrors the artwork at the other end, centered in the right wing.
+            barsClosed = Slot(compactW - 7f - barsW, (compactH - barsH) / 2f, barsW, barsH)
             playClosed = null
             caption = null
         }
@@ -512,7 +515,7 @@ internal fun IslandPill(
                     if (metrics.bars == null) 0f else 1f - fade(f, 0f, 0.4f)
                 },
             ) {
-                EqualizerBars(playing, colors.bars)
+                EqualizerBars(playing, colors.bars, config.barAnimStyle)
             }
             Box(
                 Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.62f, 0.96f) },
@@ -791,6 +794,7 @@ internal fun rememberIslandConfig(): IslandConfig {
     val autoExpand by AppSettings.dynamicIslandAutoExpand.collectAsState()
     val autoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsState()
     val window by AppSettings.dynamicIslandWindow.collectAsState()
+    val barAnimStyle by AppSettings.dynamicIslandBarAnim.collectAsState()
     return IslandConfig(
         mode = mode,
         layout = layout,
@@ -810,6 +814,7 @@ internal fun rememberIslandConfig(): IslandConfig {
         autoExpand = autoExpand,
         autoCollapseSec = autoCollapseSec,
         window = window,
+        barAnimStyle = barAnimStyle,
     )
 }
 
@@ -1090,15 +1095,24 @@ private fun IslandButton(
     }
 }
 
-/** Three bars that move while music plays and rest low when it does not. Drawn, not laid out. */
+/** Side micro-animation on the closed capsule (iOS 6-bar wave, classic 3-bar, pulse dots, or orbit ring). */
 @Composable
-private fun EqualizerBars(playing: Boolean, color: Color) {
+private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = IslandConfig.BAR_ANIM_IOS_WAVE) {
     val liveSpectrum by com.serdarkavri.upchord.data.settings.AppSettings.rustLiveSpectrum.collectAsState()
-    val liveBars by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.islandBars3.collectAsState()
-    val levels: List<State<Float>>? = if (playing && !liveSpectrum) {
-        val transition = rememberInfiniteTransition(label = "bars")
+    val liveBars3 by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.islandBars3.collectAsState()
+    val liveBands16 by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bands.collectAsState()
+    val bassPulse by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bassPulse.collectAsState()
+
+    val transition = if (playing) rememberInfiniteTransition(label = "island-anim") else null
+    val wavePhase = transition?.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(1_350, easing = LinearEasing), RepeatMode.Restart),
+        label = "wave-phase",
+    )
+    val classicLevels: List<State<Float>>? = if (playing && !liveSpectrum && animStyle == IslandConfig.BAR_ANIM_CLASSIC_3) {
         listOf(380, 520, 440).map { period ->
-            transition.animateFloat(
+            transition!!.animateFloat(
                 initialValue = 0.25f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(tween(period, easing = LinearEasing), RepeatMode.Reverse),
@@ -1108,24 +1122,117 @@ private fun EqualizerBars(playing: Boolean, color: Color) {
     } else {
         null
     }
+
     Spacer(
         Modifier
             .fillMaxSize()
             .drawBehind {
-                val barWidth = size.width * 3f / 13f
-                val gap = (size.width - 3f * barWidth) / 2f
-                for (index in 0 until 3) {
-                    val level = when {
-                        playing && liveSpectrum -> liveBars.getOrElse(index) { 0.25f }
-                        else -> levels?.get(index)?.value ?: 0.25f
+                when (animStyle) {
+                    IslandConfig.BAR_ANIM_CLASSIC_3 -> {
+                        val barWidth = size.width * 3f / 13f
+                        val gap = (size.width - 3f * barWidth) / 2f
+                        for (index in 0 until 3) {
+                            val level = when {
+                                playing && liveSpectrum -> liveBars3.getOrElse(index) { 0.25f }
+                                else -> classicLevels?.get(index)?.value ?: 0.25f
+                            }
+                            val barHeight = size.height * level
+                            drawRoundRect(
+                                color = color,
+                                topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                            )
+                        }
                     }
-                    val barHeight = size.height * level
-                    drawRoundRect(
-                        color = color,
-                        topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                    )
+
+                    IslandConfig.BAR_ANIM_PULSE_DOTS -> {
+                        val count = 4
+                        val step = size.width / count
+                        val maxR = min(step * 0.34f, size.height * 0.28f)
+                        val cy = size.height / 2f
+                        val phase = wavePhase?.value ?: 0f
+                        for (i in 0 until count) {
+                            val energy = when {
+                                playing && liveSpectrum -> {
+                                    val idx = (i * 4).coerceAtMost(liveBands16.lastIndex)
+                                    (0.35f + liveBands16.getOrElse(idx) { 0f } * 0.65f).coerceIn(0.35f, 1f)
+                                }
+                                playing -> {
+                                    (0.45f + 0.55f * (0.5f + 0.5f * sin(phase + i * 1.15f))).coerceIn(0.35f, 1f)
+                                }
+                                else -> 0.42f
+                            }
+                            val r = maxR * energy
+                            val yOffset = if (playing) sin(phase + i * 1.15f) * (size.height * 0.14f) else 0f
+                            drawCircle(
+                                color = color.copy(alpha = 0.55f + 0.45f * energy),
+                                radius = r,
+                                center = Offset(step * (i + 0.5f), cy + yOffset),
+                            )
+                        }
+                    }
+
+                    IslandConfig.BAR_ANIM_ORBIT_RING -> {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val pulse = if (playing && liveSpectrum) bassPulse else 0f
+                        val radius = min(cx, cy) * (0.76f + 0.12f * pulse)
+                        val strokeW = max(1.6f, radius * 0.24f)
+                        val sweepDeg = 72f
+                        val baseDeg = if (playing) ((wavePhase?.value ?: 0f) * (180f / PI.toFloat())) else 0f
+                        val arcSize = Size(radius * 2f, radius * 2f)
+                        val topLeft = Offset(cx - radius, cy - radius)
+                        for (seg in 0 until 3) {
+                            drawArc(
+                                color = color.copy(alpha = if (playing) 0.92f else 0.52f),
+                                startAngle = baseDeg + seg * 120f,
+                                sweepAngle = sweepDeg,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                        }
+                        val coreR = radius * (if (playing) 0.28f + 0.12f * abs(sin(wavePhase?.value ?: 0f)) else 0.22f)
+                        drawCircle(color = color, radius = coreR, center = Offset(cx, cy))
+                    }
+
+                    else -> {
+                        // iOS-style centered 6-bar waveform (•|‖|••)
+                        val count = 6
+                        val barWidth = (size.width * 0.115f).coerceAtLeast(1.8f)
+                        val gap = (size.width - count * barWidth) / (count - 1)
+                        val cy = size.height / 2f
+                        val phase = wavePhase?.value ?: 0f
+                        // Natural bell-shaped envelope so inner bars rise taller and outer bars stay compact like iOS.
+                        val envelope = floatArrayOf(0.44f, 0.78f, 1.0f, 0.86f, 0.56f, 0.36f)
+                        val resting = floatArrayOf(0.24f, 0.42f, 0.62f, 0.34f, 0.22f, 0.20f)
+                        for (index in 0 until count) {
+                            val level = when {
+                                playing && liveSpectrum -> {
+                                    val b0 = liveBands16.getOrElse(index * 2) { 0f }
+                                    val b1 = liveBands16.getOrElse((index * 2 + 1).coerceAtMost(liveBands16.lastIndex)) { 0f }
+                                    val raw = ((b0 + b1) * 0.5f).coerceIn(0f, 1f)
+                                    (0.18f + raw * 0.82f * envelope[index]).coerceIn(0.18f, 1f)
+                                }
+                                playing -> {
+                                    val wave1 = 0.5f + 0.5f * sin(phase * 1.4f + index * 0.95f)
+                                    val wave2 = 0.5f + 0.5f * cos(phase * 2.1f - index * 0.65f)
+                                    val combined = (wave1 * 0.65f + wave2 * 0.35f)
+                                    (0.20f + combined * 0.80f * envelope[index]).coerceIn(0.20f, 1f)
+                                }
+                                else -> resting[index]
+                            }
+                            val barHeight = max(barWidth, size.height * level)
+                            drawRoundRect(
+                                color = color.copy(alpha = if (playing) 0.94f else 0.72f),
+                                topLeft = Offset(index * (barWidth + gap), cy - barHeight / 2f),
+                                size = Size(barWidth, barHeight),
+                                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                            )
+                        }
+                    }
                 }
             },
     )
@@ -1370,11 +1477,13 @@ private fun styled(style: Int, scheme: ColorScheme): IslandColors = when (style)
         bars = Color.White,
         scrim = Color.Transparent,
     )
-    // Black: the colour of the camera hole, so capsule and camera read as one piece.
+    // Black: the colour of the camera hole, with a hairline dark-glass rim so the pill reads cleanly on dark walls.
     IslandConfig.STYLE_BLACK -> IslandColors(
         fill = SolidColor(Color.Black),
         sheen = null,
-        rim = null,
+        rim = Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.16f)),
+        ),
         content = Color.White,
         secondary = Color.White.copy(alpha = 0.72f),
         accent = Color.White,

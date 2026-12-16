@@ -1,9 +1,11 @@
 package com.serdarkavri.upchord.data.videos
 
 import android.util.Log
+import com.serdarkavri.upchord.data.ContentFilter
 import com.serdarkavri.upchord.data.Http
 import com.serdarkavri.upchord.data.model.PlaybackSourceType
 import com.serdarkavri.upchord.data.model.Song
+import com.serdarkavri.upchord.data.settings.AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,10 +85,18 @@ object YoutubeVideos {
     suspend fun search(query: String, continuation: String? = null): Result<Page> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val body = requestBody(query, continuation, Locale.getDefault()).toString()
+                val locale = Locale.getDefault()
+                val region = AppSettings.contentCountryCode.value
+                    .trim()
+                    .uppercase(Locale.ROOT)
+                    .takeIf { it.length == 2 }
+                    ?: locale.country.takeIf { it.isNotBlank() }
+                val langTag = locale.toLanguageTag().takeUnless { it == "und" } ?: "en"
+                val body = requestBody(query, continuation, locale, region).toString()
                 val request = Request.Builder()
                     .url(SEARCH_URL)
                     .header("Origin", "https://www.youtube.com")
+                    .header("Accept-Language", "$langTag;q=0.9,en;q=0.5")
                     // Without it a request from the EU is sent to a consent
                     // page instead of the results.
                     .header("Cookie", "SOCS=CAI")
@@ -103,14 +113,41 @@ object YoutubeVideos {
             }
         }
 
-    internal fun requestBody(query: String, continuation: String?, locale: Locale): JsonObject =
+    /**
+     * Fetches and interleaves results for a custom user category made up of one or more topics.
+     */
+    suspend fun searchTopics(topics: List<String>): Result<Page> = withContext(Dispatchers.IO) {
+        val cleaned = topics.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(4)
+        if (cleaned.isEmpty()) return@withContext Result.success(Page(emptyList(), null))
+        if (cleaned.size == 1) return@withContext search(cleaned.first())
+        val pages = cleaned.mapNotNull { topic -> search(topic).getOrNull() }
+        if (pages.isEmpty()) return@withContext Result.failure(java.io.IOException("No results"))
+        val merged = ArrayList<Song>()
+        val seen = HashSet<String>()
+        val maxLen = pages.maxOf { it.videos.size }
+        for (i in 0 until maxLen) {
+            for (p in pages) {
+                val item = p.videos.getOrNull(i) ?: continue
+                if (seen.add(item.videoId)) merged.add(item)
+            }
+        }
+        Result.success(Page(merged, pages.firstOrNull()?.continuation))
+    }
+
+    internal fun requestBody(
+        query: String,
+        continuation: String?,
+        locale: Locale,
+        regionOverride: String? = null,
+    ): JsonObject =
         buildJsonObject {
             put("context", buildJsonObject {
                 put("client", buildJsonObject {
                     put("clientName", "WEB")
                     put("clientVersion", CLIENT_VERSION)
                     put("hl", locale.toLanguageTag().takeUnless { it == "und" } ?: "en")
-                    if (locale.country.isNotBlank()) put("gl", locale.country)
+                    val gl = regionOverride?.takeIf { it.isNotBlank() } ?: locale.country
+                    if (gl.isNotBlank()) put("gl", gl)
                 })
             })
             if (continuation != null) {

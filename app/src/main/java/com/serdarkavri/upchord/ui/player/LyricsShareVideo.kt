@@ -4,7 +4,17 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -137,6 +147,8 @@ internal suspend fun exportLyricsVideo(
     painter: LyricsCardPainter,
     /** A story: Apple's 3:4 rendition crops to 9:16 with less lost than its square one. */
     portrait: Boolean,
+    /** Whether to mux the song's audio track (Sesli / Sessiz). */
+    withAudio: Boolean = true,
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, VIDEO_FILE_NAME)
@@ -144,16 +156,24 @@ internal suspend fun exportLyricsVideo(
     // H.264 wants even sides; the card's height is whatever its lines came to.
     val width = painter.width and 1.inv()
     val height = painter.height and 1.inv()
-    val overlay = SyncedOverlay(painter, timeline, width, height)
     val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
+    val animatedGradient = if (clip == null) {
+        AnimatedGradientBackdrop(sampleGradientPalette(request.backdrop), width, height)
+    } else {
+        null
+    }
+    val overlay = SyncedOverlay(painter, timeline, animatedGradient, width, height)
 
-    // The still backdrop, as an image the export can hold for the video's length.
+    // Minimal carrier still frame so Transformer drives 30fps while SyncedOverlay paints
+    // the full animated blurred gradient + lyrics card on every frame.
     val backdrop = if (clip == null) {
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = File(folder, BACKDROP_FILE_NAME)
-                val picture = renderLyricsShareBackdrop(request, height)
-                file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val carrier = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+                carrier.eraseColor(Color.BLACK)
+                file.outputStream().use { carrier.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                carrier.recycle()
                 file
             }.getOrNull()
         } ?: return null
@@ -164,13 +184,19 @@ internal suspend fun exportLyricsVideo(
         listOfNotNull(it.portraitUrl.takeIf { portrait }, it.url, it.fallbackUrl).distinct()
     }
 
-    // Looked up once: for an addon or JioSaavn row it is a YouTube search.
-    val opus = timeline?.let { shareOpusFor(request.song) }?.let { (factory, uri) ->
-        ShareAudio(factory, uri, timeline)
+    // Audio slice: synced lyrics use their exact sung segments; unsynced lyrics cut a 10s slice
+    // so the user still gets real song audio whenever Sesli is enabled.
+    val audioSegments = timeline?.segments ?: listOf(0L to lengthMs)
+    val opus = if (withAudio) {
+        shareOpusFor(request.song)?.let { (factory, uri) ->
+            ShareAudio(factory, uri, audioSegments)
+        }
+    } else {
+        null
     }
 
-    suspend fun attempt(withAudio: Boolean): Boolean {
-        val audio = if (withAudio) opus ?: return false else null
+    suspend fun attempt(includeAudio: Boolean): Boolean {
+        val audio = if (includeAudio) opus ?: return false else null
         if (backdrop != null) {
             val still = EditedMediaItem.Builder(
                 MediaItem.Builder()
@@ -202,8 +228,8 @@ internal suspend fun exportLyricsVideo(
         return false
     }
 
-    if (opus != null && attempt(withAudio = true)) return out
-    return if (attempt(withAudio = false)) out else null
+    if (withAudio && opus != null && attempt(includeAudio = true)) return out
+    return if (attempt(includeAudio = false)) out else null
 }
 
 /** Scaled and cropped to fill the card's frame. */
@@ -234,19 +260,110 @@ private fun clipEffects(width: Int, height: Int) = Effects(
  * changes its generation id, which is what tells the overlay to upload it.
  * Without a timeline (unsynced lyrics) the still card, drawn once.
  */
+/**
+ * Samples 4 cohesive dark-tinted palette colors from the player's blurred backdrop
+ * (or falls back to a rich midnight/amber palette) for animated gradient lyrics videos.
+ */
+internal fun sampleGradientPalette(backdrop: ImageBitmap?): IntArray {
+    val fallback = intArrayOf(0xFF141118.toInt(), 0xFF6B3A5C.toInt(), 0xFF28466E.toInt(), 0xFF8C5332.toInt())
+    val raw = backdrop?.asAndroidBitmap() ?: return fallback
+    val src = if (raw.config == Bitmap.Config.HARDWARE) {
+        raw.copy(Bitmap.Config.ARGB_8888, false) ?: return fallback
+    } else {
+        raw
+    }
+    if (src.width < 4 || src.height < 4) return fallback
+    fun pick(fx: Float, fy: Float, darkBias: Float): Int {
+        val x = (src.width * fx).toInt().coerceIn(0, src.width - 1)
+        val y = (src.height * fy).toInt().coerceIn(0, src.height - 1)
+        val c = src.getPixel(x, y)
+        val r = (Color.red(c) * darkBias).toInt().coerceIn(14, 215)
+        val g = (Color.green(c) * darkBias).toInt().coerceIn(14, 215)
+        val b = (Color.blue(c) * darkBias).toInt().coerceIn(18, 220)
+        return Color.rgb(r, g, b)
+    }
+    return intArrayOf(
+        pick(0.50f, 0.50f, 0.36f),
+        pick(0.22f, 0.24f, 0.92f),
+        pick(0.78f, 0.72f, 0.88f),
+        pick(0.72f, 0.28f, 0.78f),
+    )
+}
+
+/** Smoothly drifting, soft blurred-gradient backdrop rendered per frame into the export bitmap. */
+private class AnimatedGradientBackdrop(
+    private val palette: IntArray,
+    private val width: Int,
+    private val height: Int,
+) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val veilPaint = Paint().apply { color = Color.argb(48, 0, 0, 0) }
+    private val radius = maxOf(width, height) * 0.78f
+
+    fun draw(canvas: Canvas, presentationTimeUs: Long) {
+        canvas.drawColor(palette[0])
+        val sec = presentationTimeUs / 1_000_000.0
+        val phase = (sec * 2.0 * PI / 8.0).toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
+
+        drawBlob(
+            canvas = canvas,
+            cx = w * (0.28f + 0.24f * cos(phase)),
+            cy = h * (0.26f + 0.20f * sin(phase)),
+            r = radius,
+            color = palette[1],
+            alpha = 216,
+        )
+        drawBlob(
+            canvas = canvas,
+            cx = w * (0.74f + 0.22f * cos(phase * 1.3f + 2.1f)),
+            cy = h * (0.68f + 0.22f * sin(phase * 1.1f + 1.4f)),
+            r = radius,
+            color = palette[2],
+            alpha = 204,
+        )
+        drawBlob(
+            canvas = canvas,
+            cx = w * (0.50f + 0.26f * sin(phase * 0.9f + 4.2f)),
+            cy = h * (0.48f + 0.24f * cos(phase * 1.2f + 3.1f)),
+            r = radius * 0.85f,
+            color = palette[3],
+            alpha = 166,
+        )
+        canvas.drawRect(0f, 0f, w, h, veilPaint)
+    }
+
+    private fun drawBlob(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, alpha: Int) {
+        val centerColor = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+        val edgeColor = Color.argb(0, Color.red(color), Color.green(color), Color.blue(color))
+        paint.shader = RadialGradient(cx, cy, r, centerColor, edgeColor, Shader.TileMode.CLAMP)
+        canvas.drawCircle(cx, cy, r, paint)
+    }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 private class SyncedOverlay(
     private val painter: LyricsCardPainter,
     private val timeline: ShareTimeline?,
+    private val animatedBackdrop: AnimatedGradientBackdrop?,
     width: Int,
     height: Int,
 ) : BitmapOverlay() {
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val canvas = Canvas(bitmap)
     private var drawnAt: Long? = Long.MIN_VALUE
+    private var drawnFrameUs: Long = Long.MIN_VALUE
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val at = timeline?.trackMsAt(presentationTimeUs)
-        if (at != drawnAt) {
+        if (animatedBackdrop != null) {
+            if (presentationTimeUs != drawnFrameUs) {
+                animatedBackdrop.draw(canvas, presentationTimeUs)
+                painter.drawOn(canvas, at)
+                drawnFrameUs = presentationTimeUs
+            }
+        } else if (at != drawnAt) {
             painter.render(at, bitmap)
             drawnAt = at
         }
@@ -285,7 +402,7 @@ private class RoutingSourceFactory(
 private object SongAudio
 
 /** Where the share video's audio is read from, and which stretches of it. */
-private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val timeline: ShareTimeline)
+private class ShareAudio(val factory: DataSource.Factory, val uri: Uri, val segments: List<Pair<Long, Long>>)
 
 /**
  * The song's YouTube Opus, whatever it is playing from right now.
@@ -368,7 +485,7 @@ private suspend fun transform(
     val sequences = mutableListOf(video)
     var songFactory: MediaSource.Factory = DefaultMediaSourceFactory(context)
     if (audio != null) {
-        val pieces = audio.timeline.segments.map { (start, end) ->
+        val pieces = audio.segments.map { (start, end) ->
             EditedMediaItem.Builder(
                 MediaItem.Builder()
                     .setUri(audio.uri)

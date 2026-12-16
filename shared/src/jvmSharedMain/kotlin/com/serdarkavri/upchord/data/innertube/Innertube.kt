@@ -65,6 +65,10 @@ object Innertube {
     @Volatile
     var appLanguage: () -> String? = { null }
 
+    /** Optional user-selected country code (`TR`, `US`, `DE`, ...) from Content Preferences. */
+    @Volatile
+    var contentRegionOverride: () -> String? = { null }
+
     val currentLocaleTag: String
         get() {
             val raw = appLanguage()?.ifEmpty { null }
@@ -76,11 +80,19 @@ object Innertube {
         get() = com.serdarkavri.upchord.data.LocaleTags.ytHl(currentLocaleTag)
 
     val currentRegion: String
-        get() = com.serdarkavri.upchord.data.LocaleTags.ytGl(currentLocaleTag)
+        get() = contentRegionOverride()
+            ?.trim()
+            ?.uppercase(Locale.ROOT)
+            ?.takeIf { it.length == 2 }
+            ?: com.serdarkavri.upchord.data.LocaleTags.ytGl(currentLocaleTag)
 
     /** [currentRegion] for search, where null lets YouTube place us — see [LocaleTags.ytSearchGl]. */
     private val searchRegion: String?
-        get() = com.serdarkavri.upchord.data.LocaleTags.ytSearchGl(currentLocaleTag)
+        get() = contentRegionOverride()
+            ?.trim()
+            ?.uppercase(Locale.ROOT)
+            ?.takeIf { it.length == 2 }
+            ?: com.serdarkavri.upchord.data.LocaleTags.ytSearchGl(currentLocaleTag)
 
     private val acceptLanguageHeader: String
         get() = com.serdarkavri.upchord.data.LocaleTags.acceptLanguage(currentLocaleTag)

@@ -3921,6 +3921,11 @@ private fun UpChordApp(
                                         },
                                     )
                                 },
+                                extraFilters = {
+                                    com.serdarkavri.upchord.ui.screens.SearchQuickFilterBar(
+                                        onFilterChanged = viewModel::reapplySearchFilters,
+                                    )
+                                },
                             )
                             TAB_RADIO -> MixesScreen(
                                 title = radioLabel,
@@ -4437,7 +4442,40 @@ private fun UpChordApp(
                     }
                 }
 
-                val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                val tabMediaMemory = com.serdarkavri.upchord.ui.components.rememberTabMediaMemory(
+                    activeSong = player.song,
+                    queue = player.queue,
+                    queueIndex = player.queueIndex,
+                    isPlaying = player.isPlaying,
+                    currentPositionMs = { controller?.currentPosition ?: 0L },
+                    fallbackLabel = if (selectedTab == TAB_VIDEOS) videosLabel else queueLabel,
+                )
+                val miniDisplay = tabMediaMemory.displayFor(
+                    inVideosTab = selectedTab == TAB_VIDEOS,
+                    activeSong = player.song,
+                    activePlaying = player.isPlaying,
+                )
+                val restoreTabMedia: (com.serdarkavri.upchord.ui.components.SavedTabPlayback, Boolean) -> Unit =
+                    { saved, expandAfter ->
+                        if (saved.source.id == YoutubeVideos.QUEUE_SOURCE_ID) {
+                            MusicVideoEngine.prefetch(saved.song.videoId)
+                        }
+                        playFrom(saved.queue, saved.index, saved.source)
+                        if (saved.positionMs > 1_000L) {
+                            scope.launch {
+                                delay(350L)
+                                controller?.seekTo(saved.positionMs)
+                            }
+                        }
+                        if (expandAfter) {
+                            if (reducePlayerMotion) showNowPlaying = true else playerSheetMotion.open()
+                        }
+                    }
+                val miniArtwork = if (miniDisplay.remembered != null) {
+                    null
+                } else {
+                    rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                }
                 if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -4455,19 +4493,25 @@ private fun UpChordApp(
                         selectedIndex = visibleSelectedTabIndex,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
+                        song = miniDisplay.song,
+                        isPlaying = miniDisplay.isPlaying,
+                        isLoading = playPauseBusy && miniDisplay.remembered == null,
                         animationsActive = !showNowPlaying,
                         onPlayPause = {
-                            togglePlayPause()
+                            val saved = miniDisplay.remembered
+                            if (saved != null) restoreTabMedia(saved, false) else togglePlayPause()
                         },
                         onNext = { controller?.seekToNextMediaItem() },
                         onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
+                        onExpand = {
+                            val saved = miniDisplay.remembered
+                            if (saved != null) {
+                                restoreTabMedia(saved, true)
+                            } else if (reducePlayerMotion) {
+                                showNowPlaying = true
+                            } else {
+                                playerSheetMotion.open()
+                            }
                         },
                         dock = activeDock,
                         pull = playerSheetMotion.takeIf { !reducePlayerMotion },
@@ -4490,22 +4534,28 @@ private fun UpChordApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
+                    miniDisplay.song?.let { song ->
                         MiniPlayer(
                             song = song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
+                            isPlaying = miniDisplay.isPlaying,
+                            isLoading = playPauseBusy && miniDisplay.remembered == null,
                             animationsActive = !showNowPlaying,
                             hazeState = hazeState,
                             onPlayPause = {
-                                togglePlayPause()
+                                val saved = miniDisplay.remembered
+                                if (saved != null) restoreTabMedia(saved, false) else togglePlayPause()
                             },
                             onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
+                            onExpand = {
+                                val saved = miniDisplay.remembered
+                                if (saved != null) {
+                                    restoreTabMedia(saved, true)
+                                } else if (reducePlayerMotion) {
+                                    showNowPlaying = true
+                                } else {
+                                    playerSheetMotion.open()
+                                }
                             },
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },

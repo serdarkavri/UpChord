@@ -2732,7 +2732,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!stillWanted(input)) return@collectLatest
                 _suggestions.value = listOf(input) +
                     fetched.filterNot {
-                        it.equals(input, ignoreCase = true) || AiSongGuard.shouldHideSuggestion(it)
+                        it.equals(input, ignoreCase = true) ||
+                            AiSongGuard.shouldHideSuggestion(it) ||
+                            com.serdarkavri.upchord.data.ContentFilter.shouldHideText(it)
                     }
             }
     }
@@ -2772,10 +2774,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
+    /** Re-applies active AI and blocked-keyword filters to the current search results immediately. */
+    fun reapplySearchFilters() {
+        val q = _query.value.trim()
+        if (q.isEmpty()) return
+        val key = cacheKey(q, _filter.value)
+        val cached = searchCache.get(key)
+        if (cached != null) {
+            _results.value = UiState.Success(filterAiSearchRows(cached.rows))
+        } else {
+            val current = (_results.value as? UiState.Success)?.data ?: return
+            _results.value = UiState.Success(filterAiSearchRows(current))
+        }
+    }
+
     /** Caches and publishes the initial result page without waiting for later pages. */
     private fun filterAiSearchRows(rows: List<SearchResult>): List<SearchResult> {
-        if (!AppSettings.rustAiBlockEnabled.value) return rows
+        val aiEnabled = AppSettings.rustAiBlockEnabled.value
+        val kwEnabled = AppSettings.contentKeywordFilterEnabled.value &&
+            AppSettings.contentBlockedKeywords.value.isNotEmpty()
+        if (!aiEnabled && !kwEnabled) return rows
         return rows.filterNot { row ->
+            val kwHit = kwEnabled && when (row) {
+                is SearchResult.TopTrack -> com.serdarkavri.upchord.data.ContentFilter.shouldHideSong(row.song)
+                is SearchResult.Track -> com.serdarkavri.upchord.data.ContentFilter.shouldHideSong(row.song)
+                is SearchResult.Browse -> com.serdarkavri.upchord.data.ContentFilter.shouldHideText(row.item.title, row.item.subtitle)
+            }
+            if (kwHit) return@filterNot true
+            if (!aiEnabled) return@filterNot false
             when (row) {
                 is SearchResult.TopTrack -> AiSongGuard.shouldHideFromSearch(
                     videoId = row.song.videoId,

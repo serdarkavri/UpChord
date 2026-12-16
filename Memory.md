@@ -1,5 +1,14 @@
 # Memory.md — UpChord project memory
 
+## v2.0.90 — Dinamik Ada iOS Dalga & Yan Animasyonlar, Sesli/Gradyan Söz Videosu, İçerik Tercihleri & Özel Video Kategorileri, Ayrı Müzik/Video MiniPlayer Hafızası
+- **Dinamik Ada (`IslandPill.kt`, `IslandConfig.kt`, `IslandSetupActivity.kt`, `SettingsSheet.kt`)**: Kamera kapsülüne ince koyu-cam dış çerçeve ve ortalanmış **6 çubuklu iOS dalga animasyonu** (`•|‖|••`) eklendi; **iOS Dalga (6 çubuk)**, **Klasik (3 çubuk)**, **Nabız Noktaları** ve **Parıltı Halkası** yan animasyon stilleri (canlı Rust 16-bant spektrum desteğiyle) seçilebilir hale getirildi.
+- **Şarkı Sözü Video Paylaşımı (`AndroidLyricsShareSheet.kt`, `LyricsShareVideo.kt`)**: Video modu tüm şarkılar için (senkron söz veya Canvas klibi olmasa bile) aktif edildi; **Sesli / Sessiz** ses anahtarı eklendi (Sesli açıkken şarkının gerçek sesi MP4 içine aktarılır); klibi olmayan şarkılarda hem canlı önizlemede hem de dışa aktarılan MP4 videoda **akıcı animasyonlu bulanık gradyan arka plan** üretilir.
+- **İçerik Tercihleri, Arama Filtreleri ve Özel Video Kategorileri (`ContentFilter.kt`, `ContentPreferencesDialogs.kt`, `Innertube.kt`, `YoutubeVideos.kt`, `VideosScreen.kt`, `SearchScreen.kt`, `MainViewModel.kt`, `SettingsSheet.kt`)**:
+  - `Ayarlar → İçerik Tercihleri` altına **Ülkeye Göre İçerik Tercihi** (`gl` bölge geçersiz kılma + `Accept-Language` uyumu), **Yasaklı Kelimeler / Sözcük Filtresi** ve **Aramalarda Yapay Zeka (AI) Filtresi** eklendi.
+  - **Ara** sekmesine anlık **AI Gizle**, **Kelime Filtresi** ve **Ülke** hızlı filtre çipleri eklendi.
+  - **Videolar** sekmesine **Kategori ekle** (`+`) özelliği eklendi; kullanıcı kendi kategorisini adlandırıp hazır konu listesinden veya kendi eklediği konulardan seçerek özel sekme oluşturabiliyor, düzenleyebiliyor ve silebiliyor.
+- **Ayrı Müzik & Video MiniPlayer Hafızası (`TabMediaMemory.kt`, `MainActivity.kt`)**: **Videolar** sekmesine geçildiğinde alttaki MiniPlayer en son izlenen videoyu (kaldığı süreyle), **Ana Sayfa / Müzik** sekmelerine geçildiğinde ise en son dinlenen şarkıyı (kaldığı süreyle) ayrı ayrı korur; dokunulduğunda ilgili kuyruğu kaldığı saniyeden devam ettirir.
+
 Durable context for coding agents. This file records decisions and failure
 modes that are expensive to rediscover. It is not a changelog. Read
 `AGENTS.md` for the repository map, commands, release workflow and

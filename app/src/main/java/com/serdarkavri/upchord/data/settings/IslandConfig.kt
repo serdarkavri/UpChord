@@ -32,6 +32,8 @@ data class IslandConfig(
     val autoCollapseSec: Int = 3,
     /** The open island's outline: one of the WINDOW_ shapes. */
     val window: Int = WINDOW_OVAL,
+    /** Side micro-animation on the closed capsule: one of the BAR_ANIM_ styles. */
+    val barAnimStyle: Int = BAR_ANIM_IOS_WAVE,
 ) {
     fun toJson(): String = JSONObject()
         .put("mode", mode)
@@ -52,6 +54,7 @@ data class IslandConfig(
         .put("autoExpand", autoExpand)
         .put("autoCollapseSec", autoCollapseSec)
         .put("window", window)
+        .put("barAnimStyle", barAnimStyle)
         .toString()
 
     companion object {
@@ -119,6 +122,15 @@ data class IslandConfig(
         const val SHAPE_COOKIE = 3
         const val SHAPE_FLOWER = 4
 
+        /** Centered 6-bar iOS waveform (•|‖|••). */
+        const val BAR_ANIM_IOS_WAVE = 0
+        /** Classic 3 bottom-aligned equalizer bars. */
+        const val BAR_ANIM_CLASSIC_3 = 1
+        /** Four pulsing rhythm dots. */
+        const val BAR_ANIM_PULSE_DOTS = 2
+        /** Rotating segmented audio halo ring. */
+        const val BAR_ANIM_ORBIT_RING = 3
+
         const val DEFAULT_COLOR = 0xFF000000.toInt()
 
         /** What the app ships with, for a listener who has not saved defaults of their own. */
@@ -146,6 +158,7 @@ data class IslandConfig(
                 autoExpand = json.optBoolean("autoExpand", base.autoExpand),
                 autoCollapseSec = json.optInt("autoCollapseSec", base.autoCollapseSec).coerceIn(1, 10),
                 window = json.optInt("window", base.window).coerceIn(WINDOW_ROUNDED, WINDOW_CAPSULE),
+                barAnimStyle = json.optInt("barAnimStyle", base.barAnimStyle).coerceIn(BAR_ANIM_IOS_WAVE, BAR_ANIM_ORBIT_RING),
             )
         }.getOrNull()
     }

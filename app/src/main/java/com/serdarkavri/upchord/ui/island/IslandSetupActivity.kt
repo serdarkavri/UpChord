@@ -593,6 +593,18 @@ private fun LookStep(draft: IslandConfig, update: Update) {
         Spacer(Modifier.height(18.dp))
         SectionLabel(stringResource(R.string.island_art_shape))
         ShapePicker(draft.artShape) { kind -> update { it.copy(artShape = kind) } }
+        Spacer(Modifier.height(18.dp))
+        SectionLabel(stringResource(R.string.dynamic_island_bar_anim))
+        ChoiceGrid(
+            options = listOf(
+                stringResource(R.string.dynamic_island_bar_anim_ios),
+                stringResource(R.string.dynamic_island_bar_anim_classic),
+                stringResource(R.string.dynamic_island_bar_anim_dots),
+                stringResource(R.string.dynamic_island_bar_anim_ring),
+            ),
+            selected = draft.barAnimStyle.coerceIn(IslandConfig.BAR_ANIM_IOS_WAVE, IslandConfig.BAR_ANIM_ORBIT_RING),
+            columns = 2,
+        ) { choice -> update { it.copy(barAnimStyle = choice) } }
         Spacer(Modifier.height(10.dp))
         SetupSlider(stringResource(R.string.dynamic_island_capsule), draft.capsule, 0..100, "%") { value ->
             update { it.copy(capsule = value) }

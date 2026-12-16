@@ -58,10 +58,23 @@ import com.serdarkavri.upchord.ui.replay.cacheForSharing
 import com.serdarkavri.upchord.ui.replay.saveToGallery
 import com.serdarkavri.upchord.ui.replay.sendIntent
 import dev.chrisbanes.haze.HazeState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,6 +117,7 @@ internal fun AndroidLyricsShareSheet(
     var story by remember(request) { mutableStateOf(true) }
     // Remembered across shares: someone who takes the mark off wants it off.
     val showLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
+    val withAudio by AppSettings.lyricsShareAudio.collectAsStateWithLifecycle()
 
     // The song's animated covers, each offered as a background when it exists.
     // The player's own gradient is the default, and all there is until these
@@ -130,9 +144,10 @@ internal fun AndroidLyricsShareSheet(
     // Synced lines carry where they are sung: the share becomes a video of
     // that stretch of the song, each line lighting up as the vocal reaches it.
     val timeline = remember(request) { shareTimeline(request.lines) }
-    // Nothing would move in a video with no vocal to follow and no clip.
-    val videoPossible = timeline != null || clips.isNotEmpty()
-    val isVideo = asVideo && (clip != null || timeline != null)
+    // Video is always available: even without a Canvas clip or synced lines,
+    // an animated blurred gradient video is rendered behind the lyrics card.
+    val videoPossible = true
+    val isVideo = asVideo
     // Saving runs from the tap until the file is in the gallery: the export,
     // then the copy. "Saved!" only once both are done.
     var saving by remember(request) { mutableStateOf(false) }
@@ -147,7 +162,7 @@ internal fun AndroidLyricsShareSheet(
         failed = false
         saved = false
         runCatching {
-            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = clip != null)
+            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = isVideo)
             image = withContext(Dispatchers.Default) { paint.render(null) }
             painter = paint
         }.onFailure { failed = true }
@@ -157,14 +172,14 @@ internal fun AndroidLyricsShareSheet(
     var exporting by remember(request) { mutableStateOf(false) }
     var exported by remember(request) { mutableStateOf<Pair<Any, File>?>(null) }
     suspend fun videoFile(): File? {
-        val look = listOf(clip, story, showLogo)
+        val look = listOf(clip, story, showLogo, withAudio)
         exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
         exporting = true
         return try {
-            // The export lays its own background — the clip, or the backdrop —
+            // The export lays its own background — the clip, or the animated blurred gradient —
             // so the card it is handed is always the bare one.
             val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
-            exportLyricsVideo(context, request, clip, overlay, portrait = story)
+            exportLyricsVideo(context, request, clip, overlay, portrait = story, withAudio = withAudio)
                 ?.also { exported = look to it }
         } finally {
             exporting = false
@@ -262,6 +277,12 @@ internal fun AndroidLyricsShareSheet(
                 }
             } else {
                 Box(modifier = preview, contentAlignment = Alignment.Center) {
+                    if (isVideo) {
+                        AnimatedGradientPreviewBackdrop(
+                            backdrop = request.backdrop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                     CardPreview(painter, bitmap, timeline.takeIf { isVideo }, Modifier.matchParentSize())
                     if (exporting) ExportSpinner()
                 }
@@ -305,6 +326,35 @@ internal fun AndroidLyricsShareSheet(
                 )
                 // The row is the toggle; the switch only shows its state.
                 IosSwitch(checked = showLogo, onCheckedChange = null)
+            }
+
+            if (isVideo) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(PlainFill)
+                        .toggleable(
+                            value = withAudio,
+                            role = Role.Switch,
+                            onValueChange = {
+                                haptics.play(Haptic.Tap)
+                                AppSettings.setLyricsShareAudio(it)
+                            },
+                        )
+                        .padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (withAudio) R.string.lyrics_share_audio_on else R.string.lyrics_share_audio_off,
+                        ),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IosSwitch(checked = withAudio, onCheckedChange = null)
+                }
             }
 
             if (failed) {
@@ -464,6 +514,72 @@ private fun CardPreview(
             painter.drawOn(native, at)
             native.restore()
         }
+    }
+}
+
+/** Live drifting blurred gradient preview when exporting a lyrics video without an official Canvas clip. */
+@Composable
+private fun AnimatedGradientPreviewBackdrop(
+    backdrop: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val palette = remember(backdrop) { sampleGradientPalette(backdrop) }
+    val transition = rememberInfiniteTransition(label = "lyrics-grad-preview")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(8_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "phase",
+    )
+    Canvas(modifier) {
+        drawRect(Color(palette[0]))
+        val w = size.width
+        val h = size.height
+        val r = maxOf(w, h) * 0.78f
+        val c1 = Offset(
+            w * (0.28f + 0.24f * cos(phase)),
+            h * (0.26f + 0.20f * sin(phase)),
+        )
+        val c2 = Offset(
+            w * (0.74f + 0.22f * cos(phase * 1.3f + 2.1f)),
+            h * (0.68f + 0.22f * sin(phase * 1.1f + 1.4f)),
+        )
+        val c3 = Offset(
+            w * (0.50f + 0.26f * sin(phase * 0.9f + 4.2f)),
+            h * (0.48f + 0.24f * cos(phase * 1.2f + 3.1f)),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(palette[1]).copy(alpha = 0.85f), Color.Transparent),
+                center = c1,
+                radius = r,
+            ),
+            radius = r,
+            center = c1,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(palette[2]).copy(alpha = 0.80f), Color.Transparent),
+                center = c2,
+                radius = r,
+            ),
+            radius = r,
+            center = c2,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(palette[3]).copy(alpha = 0.65f), Color.Transparent),
+                center = c3,
+                radius = r * 0.85f,
+            ),
+            radius = r * 0.85f,
+            center = c3,
+        )
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.28f)),
+            ),
+        )
     }
 }
 

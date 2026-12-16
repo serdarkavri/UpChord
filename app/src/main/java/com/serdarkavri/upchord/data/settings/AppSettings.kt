@@ -441,6 +441,18 @@ object AppSettings {
     val dynamicIslandLiveArtStyle = MutableStateFlow(1)
     /** Whether UpChord Dynamic Island shows album artwork on the pill and expanded card. */
     val dynamicIslandShowArt = MutableStateFlow(true)
+    /** Side micro-animation style on the closed Dynamic Island pill. */
+    val dynamicIslandBarAnim = MutableStateFlow(IslandConfig.BAR_ANIM_IOS_WAVE)
+    /** Whether Lyrics Share video export includes song audio (Sesli/Sessiz). */
+    val lyricsShareAudio = MutableStateFlow(true)
+    /** Country/region override (`gl`) for Content Preferences; empty means system default. */
+    val contentCountryCode = MutableStateFlow("")
+    /** Whether user-defined blocked keywords filter Videos, Search, and discovery. */
+    val contentKeywordFilterEnabled = MutableStateFlow(true)
+    /** User-defined blocked words/phrases (case-insensitive). */
+    val contentBlockedKeywords = MutableStateFlow<List<String>>(emptyList())
+    /** User-created custom categories for the Videos tab. */
+    val customVideoCategories = MutableStateFlow<List<com.serdarkavri.upchord.data.CustomVideoCategory>>(emptyList())
 
     /** Rust DSP: adaptive dual-band noise reduction (hiss + broadband expander). */
     val rustNoiseReduction = MutableStateFlow(false)
@@ -1339,6 +1351,13 @@ object AppSettings {
         dynamicIslandLiveColor.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_COLOR, 0xFFFA2D48.toInt())
         dynamicIslandLiveArtStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_ART_STYLE, 1).coerceIn(0, 3)
         dynamicIslandShowArt.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_SHOW_ART, true)
+        dynamicIslandBarAnim.value = prefs.getInt(KEY_DYNAMIC_ISLAND_BAR_ANIM, IslandConfig.BAR_ANIM_IOS_WAVE)
+            .coerceIn(IslandConfig.BAR_ANIM_IOS_WAVE, IslandConfig.BAR_ANIM_ORBIT_RING)
+        lyricsShareAudio.value = prefs.getBoolean(KEY_LYRICS_SHARE_AUDIO, true)
+        contentCountryCode.value = prefs.getString(KEY_CONTENT_COUNTRY_CODE, "").orEmpty().trim().uppercase(java.util.Locale.ROOT)
+        contentKeywordFilterEnabled.value = prefs.getBoolean(KEY_CONTENT_KEYWORD_FILTER_ENABLED, true)
+        contentBlockedKeywords.value = parseStringListJson(prefs.getString(KEY_CONTENT_BLOCKED_KEYWORDS, null))
+        customVideoCategories.value = parseCustomVideoCategoriesJson(prefs.getString(KEY_CUSTOM_VIDEO_CATEGORIES, null))
         rustNoiseReduction.value = prefs.getBoolean(KEY_RUST_NOISE_REDUCTION, false)
         rustDeCrackle.value = prefs.getBoolean(KEY_RUST_DE_CRACKLE, false)
         rustAudioBoostDb.value = prefs.getInt(KEY_RUST_AUDIO_BOOST_DB, 0).coerceIn(0, 12)
@@ -2595,6 +2614,96 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_SHOW_ART, value).apply()
     }
 
+    fun setDynamicIslandBarAnim(value: Int) {
+        val style = value.coerceIn(IslandConfig.BAR_ANIM_IOS_WAVE, IslandConfig.BAR_ANIM_ORBIT_RING)
+        dynamicIslandBarAnim.value = style
+        prefs.edit().putInt(KEY_DYNAMIC_ISLAND_BAR_ANIM, style).apply()
+    }
+
+    fun setLyricsShareAudio(value: Boolean) {
+        lyricsShareAudio.value = value
+        prefs.edit().putBoolean(KEY_LYRICS_SHARE_AUDIO, value).apply()
+    }
+
+    fun setContentCountryCode(code: String) {
+        val cleaned = code.trim().uppercase(java.util.Locale.ROOT).take(2)
+        contentCountryCode.value = cleaned
+        prefs.edit().putString(KEY_CONTENT_COUNTRY_CODE, cleaned).apply()
+    }
+
+    fun setContentKeywordFilterEnabled(enabled: Boolean) {
+        contentKeywordFilterEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_CONTENT_KEYWORD_FILTER_ENABLED, enabled).apply()
+    }
+
+    fun addContentBlockedKeyword(raw: String) {
+        val word = raw.trim()
+        if (word.isEmpty()) return
+        val current = contentBlockedKeywords.value
+        if (current.any { it.equals(word, ignoreCase = true) }) return
+        val updated = current + word
+        contentBlockedKeywords.value = updated
+        prefs.edit().putString(KEY_CONTENT_BLOCKED_KEYWORDS, org.json.JSONArray(updated).toString()).apply()
+    }
+
+    fun removeContentBlockedKeyword(word: String) {
+        val updated = contentBlockedKeywords.value.filterNot { it.equals(word, ignoreCase = true) }
+        contentBlockedKeywords.value = updated
+        prefs.edit().putString(KEY_CONTENT_BLOCKED_KEYWORDS, org.json.JSONArray(updated).toString()).apply()
+    }
+
+    fun clearContentBlockedKeywords() {
+        contentBlockedKeywords.value = emptyList()
+        prefs.edit().remove(KEY_CONTENT_BLOCKED_KEYWORDS).apply()
+    }
+
+    fun upsertCustomVideoCategory(category: com.serdarkavri.upchord.data.CustomVideoCategory) {
+        val current = customVideoCategories.value
+        val idx = current.indexOfFirst { it.id == category.id }
+        val updated = if (idx >= 0) {
+            current.toMutableList().apply { this[idx] = category }
+        } else {
+            current + category
+        }
+        customVideoCategories.value = updated
+        val arr = org.json.JSONArray()
+        updated.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString(KEY_CUSTOM_VIDEO_CATEGORIES, arr.toString()).apply()
+    }
+
+    fun deleteCustomVideoCategory(id: String) {
+        val updated = customVideoCategories.value.filterNot { it.id == id }
+        customVideoCategories.value = updated
+        val arr = org.json.JSONArray()
+        updated.forEach { arr.put(it.toJson()) }
+        prefs.edit().putString(KEY_CUSTOM_VIDEO_CATEGORIES, arr.toString()).apply()
+    }
+
+    private fun parseStringListJson(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i).trim()
+                    if (s.isNotEmpty()) add(s)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseCustomVideoCategoriesJson(raw: String?): List<com.serdarkavri.upchord.data.CustomVideoCategory> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { com.serdarkavri.upchord.data.CustomVideoCategory.fromJson(it) }?.let(::add)
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     fun setRustNoiseReduction(value: Boolean) {
         rustNoiseReduction.value = value
         prefs.edit().putBoolean(KEY_RUST_NOISE_REDUCTION, value).apply()
@@ -2714,6 +2823,7 @@ object AppSettings {
         autoExpand = dynamicIslandAutoExpand.value,
         autoCollapseSec = dynamicIslandAutoCollapseSec.value,
         window = dynamicIslandWindow.value,
+        barAnimStyle = dynamicIslandBarAnim.value,
     )
 
     /** Writes every island setting at once, as the setup screen saves them. */
@@ -2736,6 +2846,7 @@ object AppSettings {
         setDynamicIslandAutoExpand(config.autoExpand)
         setDynamicIslandAutoCollapseSec(config.autoCollapseSec)
         setDynamicIslandWindow(config.window)
+        setDynamicIslandBarAnim(config.barAnimStyle)
     }
 
     fun setDynamicIslandWindow(value: Int) {
@@ -3467,6 +3578,12 @@ object AppSettings {
     private const val KEY_DISCORD_BUTTON_2_TEXT = "discord_button_2_text"
     private const val KEY_DISCORD_BUTTON_2_VISIBLE = "discord_button_2_visible"
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
+    private const val KEY_DYNAMIC_ISLAND_BAR_ANIM = "dynamic_island_bar_anim"
+    private const val KEY_LYRICS_SHARE_AUDIO = "lyrics_share_audio"
+    private const val KEY_CONTENT_COUNTRY_CODE = "content_country_code"
+    private const val KEY_CONTENT_KEYWORD_FILTER_ENABLED = "content_keyword_filter_enabled"
+    private const val KEY_CONTENT_BLOCKED_KEYWORDS = "content_blocked_keywords"
+    private const val KEY_CUSTOM_VIDEO_CATEGORIES = "custom_video_categories"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 }
 
