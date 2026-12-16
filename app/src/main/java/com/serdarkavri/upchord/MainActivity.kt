@@ -329,6 +329,12 @@ import com.serdarkavri.upchord.ui.player.MixViewRequest
 import com.serdarkavri.upchord.ui.player.MusicVideoEngine
 import com.serdarkavri.upchord.data.settings.NavTab
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Nfc
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.serdarkavri.upchord.playback.beam.BeamSheetMode
+import com.serdarkavri.upchord.ui.beam.NfcBeamSheet
 import com.serdarkavri.upchord.ui.components.ShazamSheet
 import com.serdarkavri.upchord.ui.player.AndroidTrackShareSheet
 import com.serdarkavri.upchord.ui.player.PlayerSheetMotion
@@ -4172,6 +4178,13 @@ private fun UpChordApp(
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
                         if (route == null && detail == null && (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH)) {
+                            IconButton(onClick = { UpChordBeamState.openBeamSheet(BeamSheetMode.RECEIVE) }) {
+                                Icon(
+                                    Icons.Rounded.Nfc,
+                                    contentDescription = stringResource(R.string.nfc_beam_sheet_title),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                             IconButton(onClick = { showShazamSheet = true }) {
                                 Icon(
                                     Icons.Rounded.GraphicEq,
@@ -6327,67 +6340,91 @@ private fun UpChordBeamAndShareHost(
         )
     }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var isResumed by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(obs)
+        onDispose {
+            lifecycle.removeObserver(obs)
+            (context as? android.app.Activity)?.let { act ->
+                UpChordBeamManager.syncReaderMode(act, active = false)
+            }
+        }
+    }
+
     val beamSendingState by UpChordBeamState.sendingTrack.collectAsStateWithLifecycle()
+    val beamReceivingState by UpChordBeamState.receivingActive.collectAsStateWithLifecycle()
+    val beamSheetVisible by UpChordBeamState.sheetVisible.collectAsStateWithLifecycle()
     val nfcBeamSetting by AppSettings.nfcBeamEnabled.collectAsStateWithLifecycle()
-    LaunchedEffect(beamSendingState, nfcBeamSetting) {
+    LaunchedEffect(isResumed, beamSendingState, beamReceivingState, nfcBeamSetting) {
         (context as? android.app.Activity)?.let { act ->
-            UpChordBeamManager.syncReaderMode(act, active = true)
+            UpChordBeamManager.syncReaderMode(act, active = isResumed)
         }
     }
     LaunchedEffect(Unit) {
         UpChordBeamState.sendRequests.collect {
-            val c = controller
-            val currentSong = c?.currentMediaItem?.toSong()
-            if (currentSong == null) {
-                android.widget.Toast.makeText(
-                    context,
-                    context.getString(R.string.nfc_beam_no_track),
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+            val currentSong = controller?.currentMediaItem?.toSong()
+            UpChordBeamState.openBeamSheet(BeamSheetMode.SEND, currentSong)
+        }
+    }
+
+    val acceptIncomingBeam: (com.serdarkavri.upchord.playback.beam.BeamPacket) -> Unit = { packet ->
+        scope.launch {
+            if (packet.isLocalFile) {
+                val localSong = UpChordBeamManager.downloadLocalTrack(context, packet)
+                if (localSong != null) {
+                    UpChordBeamState.dismissIncoming()
+                    onPlayBeamed(
+                        listOf(localSong),
+                        0,
+                        QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, localSong.localUri),
+                    )
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.nfc_beam_transfer_failed),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
             } else {
-                UpChordBeamManager.startSending(context, currentSong, c?.currentPosition ?: 0L)
+                UpChordBeamState.dismissIncoming()
+                val beamed = Song(
+                    videoId = packet.videoId,
+                    title = packet.title,
+                    artist = packet.artist,
+                    thumbnailUrl = packet.artworkUrl.ifBlank { null },
+                )
+                onPlayBeamed(
+                    listOf(beamed),
+                    0,
+                    QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, beamed.videoId),
+                )
+                if (packet.positionMs > 1_000L) {
+                    kotlinx.coroutines.delay(900L)
+                    controller?.seekTo(packet.positionMs)
+                }
             }
         }
     }
+
+    if (beamSheetVisible) {
+        NfcBeamSheet(
+            currentSong = controller?.currentMediaItem?.toSong(),
+            currentPositionMs = controller?.currentPosition ?: 0L,
+            onAcceptIncoming = acceptIncomingBeam,
+            onDismiss = { UpChordBeamState.closeBeamSheet() },
+        )
+    }
+
     LiquidGlassBeamOverlay(
-        onAcceptIncoming = { packet ->
-            scope.launch {
-                if (packet.isLocalFile) {
-                    val localSong = UpChordBeamManager.downloadLocalTrack(context, packet)
-                    if (localSong != null) {
-                        UpChordBeamState.dismissIncoming()
-                        onPlayBeamed(
-                            listOf(localSong),
-                            0,
-                            QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, localSong.localUri),
-                        )
-                    } else {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.nfc_beam_transfer_failed),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                } else {
-                    UpChordBeamState.dismissIncoming()
-                    val beamed = Song(
-                        videoId = packet.videoId,
-                        title = packet.title,
-                        artist = packet.artist,
-                        thumbnailUrl = packet.artworkUrl.ifBlank { null },
-                    )
-                    onPlayBeamed(
-                        listOf(beamed),
-                        0,
-                        QueueSource("UpChord Beam", PlaybackSourceType.SHARED_LINK, beamed.videoId),
-                    )
-                    if (packet.positionMs > 1_000L) {
-                        kotlinx.coroutines.delay(900L)
-                        controller?.seekTo(packet.positionMs)
-                    }
-                }
-            }
-        },
+        onAcceptIncoming = acceptIncomingBeam,
     )
 }
 

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.IosShare
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.serdarkavri.upchord.R
+import com.serdarkavri.upchord.playback.beam.BeamSheetMode
+import com.serdarkavri.upchord.playback.beam.UpChordBeamState
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.components.IosSwitch
@@ -314,6 +317,20 @@ internal fun AndroidTrackShareSheet(
                     },
                 )
             }
+
+            ShareAction(
+                label = stringResource(R.string.nfc_beam_share_button),
+                icon = Icons.Rounded.Nfc,
+                accent = false,
+                enabled = true,
+                plainFill = TrackSharePlainFill,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    haptics.play(Haptic.Tap)
+                    onDismiss()
+                    UpChordBeamState.openBeamSheet(BeamSheetMode.SEND, song)
+                },
+            )
         }
     }
 }

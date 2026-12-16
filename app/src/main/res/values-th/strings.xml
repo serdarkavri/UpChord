@@ -1831,4 +1831,16 @@
     <string name="shazam_listen_again">Listen Again</string>
     <string name="shazam_index_cache">Index Cache (%1$d)</string>
     <string name="shazam_indexing">Indexing…</string>
+    <string name="nfc_beam_sheet_title">NFC Send / Receive</string>
+    <string name="nfc_beam_mode_send">Send</string>
+    <string name="nfc_beam_mode_receive">Receive (Scan)</string>
+    <string name="nfc_beam_share_button">Send via NFC</string>
+    <string name="nfc_beam_unavailable">This device does not support NFC.</string>
+    <string name="nfc_beam_disabled_hint">NFC is turned off. Enable NFC to send or receive songs.</string>
+    <string name="nfc_beam_open_settings">Open NFC Settings</string>
+    <string name="nfc_beam_touch_hint_send">Hold the back of both phones together to send this track.</string>
+    <string name="nfc_beam_touch_hint_receive">Hold the sender phone against the back of this device.</string>
+    <string name="nfc_beam_scanning_title">Scanning for NFC…</string>
+    <string name="nfc_beam_send_again">Send Again</string>
+    <string name="nfc_beam_scan_again">Scan Again</string>
 </resources>

@@ -1,7 +1,10 @@
 package com.serdarkavri.upchord.playback.beam
 
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
+import android.nfc.cardemulation.CardEmulation
+import android.os.Bundle
 import android.net.Uri
 import android.nfc.NfcAdapter
 import android.nfc.Tag
@@ -57,6 +60,8 @@ data class BeamPacket(
  * Shared state between the NFC HCE sender service, ReaderMode receiver,
  * local LAN P2P file streamer, and the Liquid Glass Compose overlay.
  */
+enum class BeamSheetMode { SEND, RECEIVE }
+
 object UpChordBeamState {
     private val _sendingTrack = MutableStateFlow<BeamPacket?>(null)
     val sendingTrack: StateFlow<BeamPacket?> = _sendingTrack.asStateFlow()
@@ -96,6 +101,38 @@ object UpChordBeamState {
 
     internal fun setDownloadProgress(progress: Float?) {
         _downloadProgress.value = progress
+    }
+
+    private val _receivingActive = MutableStateFlow(false)
+    val receivingActive: StateFlow<Boolean> = _receivingActive.asStateFlow()
+
+    private val _sheetVisible = MutableStateFlow(false)
+    val sheetVisible: StateFlow<Boolean> = _sheetVisible.asStateFlow()
+
+    private val _sheetMode = MutableStateFlow(BeamSheetMode.RECEIVE)
+    val sheetMode: StateFlow<BeamSheetMode> = _sheetMode.asStateFlow()
+
+    private val _pendingSendSong = MutableStateFlow<Song?>(null)
+    val pendingSendSong: StateFlow<Song?> = _pendingSendSong.asStateFlow()
+
+    fun openBeamSheet(mode: BeamSheetMode, song: Song? = null) {
+        _pendingSendSong.value = song
+        _sheetMode.value = mode
+        _sheetVisible.value = true
+    }
+
+    fun setSheetMode(mode: BeamSheetMode) {
+        _sheetMode.value = mode
+    }
+
+    fun closeBeamSheet() {
+        _sheetVisible.value = false
+        _receivingActive.value = false
+        _pendingSendSong.value = null
+    }
+
+    fun setReceivingActive(active: Boolean) {
+        _receivingActive.value = active
     }
 
     fun dismissIncoming() {
@@ -191,22 +228,47 @@ object UpChordBeamManager {
      */
     fun syncReaderMode(activity: Activity, active: Boolean) {
         val adapter = runCatching { NfcAdapter.getDefaultAdapter(activity) }.getOrNull() ?: return
+        val cardEmulation = runCatching { CardEmulation.getInstance(adapter) }.getOrNull()
+        val isSending = active && UpChordBeamState.sendingTrack.value != null
+
+        if (isSending) {
+            // Sender mode: disable ReaderMode so phones never collide, and force HCE priority
+            runCatching { adapter.disableReaderMode(activity) }
+            runCatching {
+                cardEmulation?.setPreferredService(
+                    activity,
+                    ComponentName(activity, UpChordBeamService::class.java),
+                )
+            }.onFailure { err ->
+                Log.d(TAG, "setPreferredService skipped: ${err.message}")
+            }
+            return
+        }
+
+        // Not sending: release preferred HCE service
+        runCatching { cardEmulation?.unsetPreferredService(activity) }
+
         val shouldRead = active &&
-            AppSettings.nfcBeamEnabled.value &&
-            UpChordBeamState.sendingTrack.value == null
+            (UpChordBeamState.receivingActive.value || AppSettings.nfcBeamEnabled.value)
         if (!shouldRead) {
             runCatching { adapter.disableReaderMode(activity) }
             return
         }
+
+        // Enable both NFC-A and NFC-B so Samsung/Qualcomm/Pixel HCE controllers are all discovered
         val flags = NfcAdapter.FLAG_READER_NFC_A or
+            NfcAdapter.FLAG_READER_NFC_B or
             NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or
             NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
+        val extras = Bundle().apply {
+            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250)
+        }
         runCatching {
             adapter.enableReaderMode(
                 activity,
                 { tag -> handleDiscoveredTag(activity.applicationContext, tag) },
                 flags,
-                null,
+                extras,
             )
         }.onFailure { err ->
             Log.d(TAG, "enableReaderMode skipped: ${err.message}")
@@ -217,7 +279,7 @@ object UpChordBeamManager {
         val isoDep = IsoDep.get(tag) ?: return
         try {
             isoDep.connect()
-            isoDep.timeout = 2500
+            isoDep.timeout = 4000
             val firstResp = isoDep.transceive(SELECT_APDU)
             if (!isSuccessSw(firstResp) || firstResp.size < 4) return
 
@@ -247,6 +309,7 @@ object UpChordBeamManager {
             val decoded = decodePacket(out) ?: return
             pulseHaptic(context)
             DebugLog.d(TAG, "Received NFC track: '${decoded.title}' (${out.size} B, local=${decoded.isLocalFile})")
+            UpChordBeamState.setReceivingActive(false)
             UpChordBeamState.setIncoming(decoded)
         } catch (err: Exception) {
             Log.d(TAG, "NFC read ended: ${err.message}")
