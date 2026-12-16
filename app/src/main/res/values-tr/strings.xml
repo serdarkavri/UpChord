@@ -1769,4 +1769,16 @@
     <string name="island_system_color_system">Sistem</string>
     <string name="island_system_color_album">Albüm</string>
     <string name="island_system_color_custom">Özel</string>
+
+    <string name="track_share_title_song">Şarkıyı paylaş</string>
+    <string name="track_share_title_video">Videoyu paylaş</string>
+    <string name="track_share_description">Kapak görseliyle Gradyan, Apple veya Spotify tarzında kart olarak paylaş.</string>
+    <string name="track_share_link">Bağlantıyı paylaş</string>
+    <string name="customize_tabs">Sekmeleri Ayarla</string>
+    <string name="customize_tabs_subtitle">%1$d / %2$d sekme görünür</string>
+    <string name="customize_tabs_description">Alt çubuktaki sekmeleri ekleyip kaldırabilir veya sırasını değiştirebilirsin. Ana sayfa ve Keşfet kaldırılamaz.</string>
+    <string name="customize_tabs_required">Sabit</string>
+    <string name="customize_tabs_move_up">Yukarı taşı</string>
+    <string name="customize_tabs_move_down">Aşağı taşı</string>
+    <string name="customize_tabs_reset">Varsayılana sıfırla</string>
 </resources>

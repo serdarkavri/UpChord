@@ -203,6 +203,15 @@ enum class SongSort {
  * same flows and applies changes to the live ExoPlayer instance immediately —
  * no restart, no rebinding.
  */
+enum class NavTab(val id: Int, val required: Boolean) {
+    HOME(0, true),
+    EXPLORE(1, true),
+    RADIO(2, false),
+    LIBRARY(3, false),
+    VIDEOS(4, false),
+    SEARCH(5, false),
+}
+
 object AppSettings {
 
     private lateinit var prefs: SharedPreferences
@@ -883,6 +892,8 @@ object AppSettings {
      * independent choices.
      */
     val lyricsSourceOrder = MutableStateFlow<List<LyricsSource>>(LyricsSource.offered)
+    val navTabOrder = MutableStateFlow<List<NavTab>>(NavTab.entries.toList())
+    val navTabHidden = MutableStateFlow<Set<NavTab>>(emptySet())
 
     /**
      * Off, the highest-priority source to answer at all is taken as the
@@ -1431,6 +1442,8 @@ object AppSettings {
         syncedLyrics.value = prefs.getBoolean(KEY_SYNCED_LYRICS, true)
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
+        navTabOrder.value = readNavTabOrder()
+        navTabHidden.value = readNavTabHidden()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
@@ -2223,6 +2236,67 @@ object AppSettings {
         setLyricsSources(LyricsSource.offered.toSet())
         setLyricsSourceOrder(LyricsSource.offered)
         setPrioritizeSyllableSync(false)
+    }
+
+    fun visibleNavTabs(
+        order: List<NavTab> = navTabOrder.value,
+        hidden: Set<NavTab> = navTabHidden.value,
+    ): List<NavTab> = normalizeNavTabOrder(order).filter { it.required || it !in hidden }
+
+    fun setNavTabOrder(value: List<NavTab>) {
+        val normalized = normalizeNavTabOrder(value)
+        navTabOrder.value = normalized
+        prefs.edit().putString(KEY_NAV_TAB_ORDER, normalized.joinToString(",") { it.name }).apply()
+    }
+
+    fun setNavTabVisible(tab: NavTab, visible: Boolean) {
+        if (tab.required) return
+        val next = if (visible) navTabHidden.value - tab else navTabHidden.value + tab
+        val sanitized = next.filterNot { it.required }.toSet()
+        navTabHidden.value = sanitized
+        prefs.edit().putStringSet(KEY_NAV_TAB_HIDDEN, sanitized.map { it.name }.toSet()).apply()
+    }
+
+    fun moveNavTab(tab: NavTab, delta: Int) {
+        val current = normalizeNavTabOrder(navTabOrder.value).toMutableList()
+        val from = current.indexOf(tab)
+        if (from == -1) return
+        val to = (from + delta).coerceIn(0, current.lastIndex)
+        if (from == to) return
+        current.removeAt(from)
+        current.add(to, tab)
+        setNavTabOrder(current)
+    }
+
+    fun resetNavTabSettings() {
+        setNavTabOrder(NavTab.entries.toList())
+        navTabHidden.value = emptySet()
+        prefs.edit().remove(KEY_NAV_TAB_HIDDEN).apply()
+    }
+
+    private fun normalizeNavTabOrder(saved: List<NavTab>): List<NavTab> {
+        val result = ArrayList<NavTab>(NavTab.entries.size)
+        for (tab in saved) {
+            if (tab !in result) result += tab
+        }
+        for (tab in NavTab.entries) {
+            if (tab !in result) result += tab
+        }
+        return result
+    }
+
+    private fun readNavTabOrder(): List<NavTab> {
+        val stored = prefs.getString(KEY_NAV_TAB_ORDER, null) ?: return NavTab.entries.toList()
+        val parsed = stored.split(",")
+            .mapNotNull { name -> NavTab.entries.firstOrNull { it.name == name } }
+        return normalizeNavTabOrder(parsed)
+    }
+
+    private fun readNavTabHidden(): Set<NavTab> {
+        val stored = prefs.getStringSet(KEY_NAV_TAB_HIDDEN, null) ?: return emptySet()
+        return stored.mapNotNull { name -> NavTab.entries.firstOrNull { it.name == name } }
+            .filterNot { it.required }
+            .toSet()
     }
 
     fun setAnimatedCanvas(value: Boolean) {
@@ -3298,6 +3372,8 @@ object AppSettings {
     private const val KEY_LYRICS_SOURCES = "lyrics_sources"
     private const val KEY_LYRICS_SOURCES_SEEN = "lyrics_sources_seen"
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
+    private const val KEY_NAV_TAB_ORDER = "nav_tab_order"
+    private const val KEY_NAV_TAB_HIDDEN = "nav_tab_hidden"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"

@@ -327,6 +327,8 @@ import com.serdarkavri.upchord.ui.player.QueueBulkAction
 import kotlinx.coroutines.CompletableDeferred
 import com.serdarkavri.upchord.ui.player.MixViewRequest
 import com.serdarkavri.upchord.ui.player.MusicVideoEngine
+import com.serdarkavri.upchord.data.settings.NavTab
+import com.serdarkavri.upchord.ui.player.AndroidTrackShareSheet
 import com.serdarkavri.upchord.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -786,6 +788,7 @@ private fun UpChordApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var trackShareSong by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -1442,15 +1445,31 @@ private fun UpChordApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, videosLabel, searchLabel) {
-        listOf(
-            BottomTab(homeLabel, UpChordIcons.Home),
-            BottomTab(exploreLabel, UpChordIcons.TabExplore),
-            BottomTab(radioLabel, UpChordIcons.TabRadio),
-            BottomTab(libraryLabel, UpChordIcons.TabLibrary),
-            BottomTab(videosLabel, UpChordIcons.TabVideos),
-            BottomTab(searchLabel, UpChordIcons.TabSearch),
+    val navTabOrder by AppSettings.navTabOrder.collectAsStateWithLifecycle()
+    val navTabHidden by AppSettings.navTabHidden.collectAsStateWithLifecycle()
+    val allTabsById = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, videosLabel, searchLabel) {
+        mapOf(
+            TAB_HOME to BottomTab(homeLabel, UpChordIcons.Home),
+            TAB_EXPLORE to BottomTab(exploreLabel, UpChordIcons.TabExplore),
+            TAB_RADIO to BottomTab(radioLabel, UpChordIcons.TabRadio),
+            TAB_LIBRARY to BottomTab(libraryLabel, UpChordIcons.TabLibrary),
+            TAB_VIDEOS to BottomTab(videosLabel, UpChordIcons.TabVideos),
+            TAB_SEARCH to BottomTab(searchLabel, UpChordIcons.TabSearch),
         )
+    }
+    val visibleNavTabs = remember(navTabOrder, navTabHidden) {
+        AppSettings.visibleNavTabs(navTabOrder, navTabHidden)
+    }
+    val tabs = remember(visibleNavTabs, allTabsById) {
+        visibleNavTabs.mapNotNull { allTabsById[it.id] }
+    }
+    val visibleSelectedTabIndex = remember(visibleNavTabs, selectedTab) {
+        visibleNavTabs.indexOfFirst { it.id == selectedTab }.coerceAtLeast(0)
+    }
+    LaunchedEffect(visibleNavTabs) {
+        if (visibleNavTabs.none { it.id == selectedTab }) {
+            selectedTab = visibleNavTabs.firstOrNull()?.id ?: TAB_HOME
+        }
     }
 
     val scope = rememberCoroutineScope()
@@ -4063,7 +4082,7 @@ private fun UpChordApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
+                            else -> (allTabsById[selectedTab] ?: tabs.first()).let {
                                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
                             }
                         }
@@ -4364,14 +4383,15 @@ private fun UpChordApp(
                 // One tab handler, whichever bar is drawing it.
                 // A tab is a fresh start: everything pushed over the old one —
                 // routes and release pages alike — goes with it.
-                val onTabSelected: (Int) -> Unit = { index ->
+                val onTabSelected: (Int) -> Unit = { barIndex ->
+                    val tabId = visibleNavTabs.getOrNull(barIndex)?.id ?: TAB_HOME
                     navigator.clear()
                     viewModel.closeMoodGenre()
-                    selectedTab = index
+                    selectedTab = tabId
 
                     // Every search tab tap resets the field, focuses it, and opens
                     // the keyboard through SearchScreen's focus request.
-                    if (index == TAB_SEARCH) {
+                    if (tabId == TAB_SEARCH) {
                         viewModel.onQueryChange("")
                         searchFocusRequested = true
                     }
@@ -4407,7 +4427,7 @@ private fun UpChordApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = visibleSelectedTabIndex,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4471,7 +4491,7 @@ private fun UpChordApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = visibleSelectedTabIndex,
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
@@ -4535,11 +4555,7 @@ private fun UpChordApp(
                 )
             } ?: heldSong
             val share: () -> Unit = {
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
-                }
-                context.startActivity(Intent.createChooser(sendIntent, song.title))
+                trackShareSong = song
                 songActions = null
             }
             // Navigating has to take the player down with the sheet, or the
@@ -5612,6 +5628,13 @@ private fun UpChordApp(
             // Rename is a text field and a keyboard, which have no place on a menu
             // floating over the page: the menu hands it on, and the form comes up
             // here on a sheet of its own.
+            trackShareSong?.let { shareTarget ->
+                AndroidTrackShareSheet(
+                    song = shareTarget,
+                    onDismiss = { trackShareSong = null },
+                )
+            }
+
             browseActions?.takeIf { browseRenameInSheet }?.let { target ->
                 ModalBottomSheet(
                     onDismissRequest = { browseActions = null },

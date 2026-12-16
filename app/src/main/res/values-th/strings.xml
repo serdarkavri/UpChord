@@ -1789,4 +1789,16 @@
     <string name="island_system_color_system">ระบบ</string>
     <string name="island_system_color_album">อัลบั้ม</string>
     <string name="island_system_color_custom">กำหนดเอง</string>
+
+    <string name="track_share_title_song">Share song</string>
+    <string name="track_share_title_video">Share video</string>
+    <string name="track_share_description">Share as a Gradient, Apple, or Spotify style card with cover art.</string>
+    <string name="track_share_link">Share link</string>
+    <string name="customize_tabs">Customize tabs</string>
+    <string name="customize_tabs_subtitle">%1$d / %2$d tabs visible</string>
+    <string name="customize_tabs_description">Show, hide, or reorder bottom bar tabs. Home and Explore stay pinned.</string>
+    <string name="customize_tabs_required">Pinned</string>
+    <string name="customize_tabs_move_up">Move up</string>
+    <string name="customize_tabs_move_down">Move down</string>
+    <string name="customize_tabs_reset">Reset to defaults</string>
 </resources>

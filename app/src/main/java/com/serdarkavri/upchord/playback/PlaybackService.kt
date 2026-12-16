@@ -9328,7 +9328,13 @@ class PlaybackService : MediaLibraryService() {
                 cast.seekTo(positionMs)
                 return
             }
+            if (wrappedPlayer.volume <= 0.01f && !crossfade.isTransitioning()) {
+                wrappedPlayer.volume = 1f
+            }
             super.seekTo(positionMs)
+            if (wrappedPlayer.playWhenReady) {
+                updateAudioEffectSession(wrappedPlayer)
+            }
         }
 
         override fun seekBack() {

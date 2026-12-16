@@ -81,6 +81,13 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.serdarkavri.upchord.data.settings.NavTab
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WebAssetOff
@@ -302,6 +309,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    var showTabsCustomizer by remember { mutableStateOf(false) }
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val materialExpressive by AppSettings.materialExpressive.collectAsStateWithLifecycle()
     val expressiveBackground by AppSettings.expressiveBackground.collectAsStateWithLifecycle()
@@ -2248,6 +2256,25 @@ fun SettingsScreen(
                     )
                 }
             }
+            val customizeTabsTitle = stringResource(R.string.customize_tabs)
+            val navTabOrder by AppSettings.navTabOrder.collectAsStateWithLifecycle()
+            val navTabHidden by AppSettings.navTabHidden.collectAsStateWithLifecycle()
+            val visibleTabCount = AppSettings.visibleNavTabs(navTabOrder, navTabHidden).size
+            row(customizeTabsTitle, "tabs", "sekmeler", "navigation", "bottom bar", "alt çubuk", "order", "sırala") {
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = customizeTabsTitle,
+                    subtitle = stringResource(R.string.customize_tabs_subtitle, visibleTabCount, NavTab.entries.size),
+                    trailing = { Chevron() },
+                    onClick = { showTabsCustomizer = true },
+                )
+            }
+        }
+
+        if (showTabsCustomizer) {
+            NavTabsCustomizerSheet(
+                onDismiss = { showTabsCustomizer = false },
+            )
         }
 
         if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
@@ -4399,6 +4426,128 @@ private fun ThemeColorSwatches(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NavTabsCustomizerSheet(
+    onDismiss: () -> Unit,
+) {
+    val navTabOrder by AppSettings.navTabOrder.collectAsStateWithLifecycle()
+    val navTabHidden by AppSettings.navTabHidden.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.customize_tabs),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.customize_tabs_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            navTabOrder.forEachIndexed { index, tab ->
+                val isVisible = tab.required || tab !in navTabHidden
+                val tabLabel = when (tab) {
+                    NavTab.HOME -> stringResource(R.string.home)
+                    NavTab.EXPLORE -> stringResource(R.string.explore)
+                    NavTab.RADIO -> stringResource(R.string.radio)
+                    NavTab.LIBRARY -> stringResource(R.string.library)
+                    NavTab.VIDEOS -> stringResource(R.string.videos)
+                    NavTab.SEARCH -> stringResource(R.string.search)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { AppSettings.moveNavTab(tab, -1) },
+                        enabled = index > 0,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = stringResource(R.string.customize_tabs_move_up),
+                        )
+                    }
+                    IconButton(
+                        onClick = { AppSettings.moveNavTab(tab, +1) },
+                        enabled = index < navTabOrder.lastIndex,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.customize_tabs_move_down),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            text = tabLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (tab.required) {
+                            Text(
+                                text = stringResource(R.string.customize_tabs_required),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (tab.required) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = stringResource(R.string.customize_tabs_required),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 10.dp).size(18.dp),
+                        )
+                    } else {
+                        IosSwitch(
+                            checked = isVisible,
+                            onCheckedChange = { AppSettings.setNavTabVisible(tab, it) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            TextButton(
+                onClick = { AppSettings.resetNavTabSettings() },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.RestartAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.customize_tabs_reset))
             }
         }
     }
