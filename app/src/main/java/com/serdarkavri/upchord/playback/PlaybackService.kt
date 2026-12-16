@@ -1107,6 +1107,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 invalidateQueueUndo()
                 lastSeekAt = SystemClock.elapsedRealtime()
+                if (exoPlayer.playWhenReady) updateAudioEffectSession(exoPlayer)
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
                 // The watch extrapolates its progress ring from the last
@@ -9332,9 +9333,6 @@ class PlaybackService : MediaLibraryService() {
                 wrappedPlayer.volume = 1f
             }
             super.seekTo(positionMs)
-            if (wrappedPlayer.playWhenReady) {
-                updateAudioEffectSession(wrappedPlayer)
-            }
         }
 
         override fun seekBack() {
