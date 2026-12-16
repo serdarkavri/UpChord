@@ -855,7 +855,7 @@ object AudioCache {
             val complete: Boolean,
         )
         val byTrack = LinkedHashMap<String, MutableList<Entry>>()
-        for (key in cache.keys) {
+        for (key in cache.keys.toList()) {
             val meta = runCatching { cache.getContentMetadata(key) }.getOrNull() ?: continue
             val origin = meta.get(META_ORIGIN, null as String?)
                 ?.let { runCatching { Origin.valueOf(it) }.getOrNull() }
@@ -2242,7 +2242,7 @@ object AudioCache {
     fun cachedMediaIds(limit: Int = 60): List<String> {
         if (!::cache.isInitialized) return emptyList()
         val seen = LinkedHashSet<String>()
-        for (key in cache.keys) {
+        for (key in cache.keys.toList()) {
             if (key.endsWith("#watch")) continue
             val mediaId = runCatching {
                 cache.getContentMetadata(key).get(META_MEDIA_ID, null as String?)
