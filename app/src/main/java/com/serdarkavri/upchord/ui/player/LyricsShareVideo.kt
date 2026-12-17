@@ -149,6 +149,8 @@ internal suspend fun exportLyricsVideo(
     portrait: Boolean,
     /** Whether to mux the song's audio track (Sesli / Sessiz). */
     withAudio: Boolean = true,
+    /** Visual card style used to tint the animated gradient fallback when no Canvas clip exists. */
+    style: LyricsShareStyle = LyricsShareStyle.GRADIENT,
 ): File? {
     val folder = File(context.cacheDir, SHARE_FOLDER).apply { mkdirs() }
     val out = File(folder, VIDEO_FILE_NAME)
@@ -158,7 +160,7 @@ internal suspend fun exportLyricsVideo(
     val height = painter.height and 1.inv()
     val lengthMs = timeline?.durationMs ?: MIN_LENGTH_MS
     val animatedGradient = if (clip == null) {
-        AnimatedGradientBackdrop(sampleGradientPalette(request.backdrop), width, height)
+        AnimatedGradientBackdrop(sampleGradientPalette(request.backdrop, style), width, height)
     } else {
         null
     }
@@ -264,8 +266,30 @@ private fun clipEffects(width: Int, height: Int) = Effects(
  * Samples 4 cohesive dark-tinted palette colors from the player's blurred backdrop
  * (or falls back to a rich midnight/amber palette) for animated gradient lyrics videos.
  */
-internal fun sampleGradientPalette(backdrop: ImageBitmap?): IntArray {
-    val fallback = intArrayOf(0xFF141118.toInt(), 0xFF6B3A5C.toInt(), 0xFF28466E.toInt(), 0xFF8C5332.toInt())
+internal fun sampleGradientPalette(
+    backdrop: ImageBitmap?,
+    style: LyricsShareStyle = LyricsShareStyle.GRADIENT,
+): IntArray {
+    val fallback = when (style) {
+        LyricsShareStyle.SPOTIFY -> intArrayOf(
+            0xFF10221A.toInt(),
+            0xFF1E7E4A.toInt(),
+            0xFF1A4E5C.toInt(),
+            0xFF3A8F6B.toInt(),
+        )
+        LyricsShareStyle.APPLE -> intArrayOf(
+            0xFF1A1424.toInt(),
+            0xFF8C3B68.toInt(),
+            0xFF34568C.toInt(),
+            0xFF9E5A3C.toInt(),
+        )
+        LyricsShareStyle.GRADIENT -> intArrayOf(
+            0xFF1C1628.toInt(),
+            0xFF7E4274.toInt(),
+            0xFF2D5B8E.toInt(),
+            0xFFA8643B.toInt(),
+        )
+    }
     val raw = backdrop?.asAndroidBitmap() ?: return fallback
     val src = if (raw.config == Bitmap.Config.HARDWARE) {
         raw.copy(Bitmap.Config.ARGB_8888, false) ?: return fallback
@@ -273,20 +297,52 @@ internal fun sampleGradientPalette(backdrop: ImageBitmap?): IntArray {
         raw
     }
     if (src.width < 4 || src.height < 4) return fallback
-    fun pick(fx: Float, fy: Float, darkBias: Float): Int {
-        val x = (src.width * fx).toInt().coerceIn(0, src.width - 1)
+
+    val samples = ArrayList<FloatArray>(16)
+    val grid = floatArrayOf(0.18f, 0.38f, 0.62f, 0.82f)
+    var maxValue = 0f
+    var maxSat = 0f
+    for (fy in grid) {
         val y = (src.height * fy).toInt().coerceIn(0, src.height - 1)
-        val c = src.getPixel(x, y)
-        val r = (Color.red(c) * darkBias).toInt().coerceIn(14, 215)
-        val g = (Color.green(c) * darkBias).toInt().coerceIn(14, 215)
-        val b = (Color.blue(c) * darkBias).toInt().coerceIn(18, 220)
-        return Color.rgb(r, g, b)
+        for (fx in grid) {
+            val x = (src.width * fx).toInt().coerceIn(0, src.width - 1)
+            val hsv = FloatArray(3)
+            Color.colorToHSV(src.getPixel(x, y), hsv)
+            if (hsv[2] > maxValue) maxValue = hsv[2]
+            if (hsv[1] > maxSat) maxSat = hsv[1]
+            samples += hsv
+        }
     }
+    // Near-black or completely muted backdrops would otherwise render pitch black.
+    if (maxValue < 0.14f && maxSat < 0.14f) return fallback
+
+    val ranked = samples.sortedByDescending { it[1] * 0.65f + it[2] * 0.35f }
+    val primary = ranked.first()
+    val secondary = ranked.firstOrNull { candidate ->
+        val diff = kotlin.math.abs(candidate[0] - primary[0])
+        minOf(diff, 360f - diff) >= 28f
+    } ?: floatArrayOf((primary[0] + 42f) % 360f, primary[1], primary[2])
+    val accent = ranked.firstOrNull { candidate ->
+        val d1 = kotlin.math.abs(candidate[0] - primary[0])
+        val d2 = kotlin.math.abs(candidate[0] - secondary[0])
+        minOf(d1, 360f - d1) >= 28f && minOf(d2, 360f - d2) >= 28f
+    } ?: floatArrayOf((primary[0] + 318f) % 360f, primary[1], primary[2])
+
+    fun lift(hsv: FloatArray, minS: Float, maxS: Float, minV: Float, maxV: Float, hueShift: Float = 0f): Int {
+        val out = floatArrayOf(
+            (hsv[0] + hueShift + 360f) % 360f,
+            hsv[1].coerceIn(minS, maxS),
+            hsv[2].coerceIn(minV, maxV),
+        )
+        return Color.HSVToColor(out)
+    }
+
+    val hueOffset = if (style == LyricsShareStyle.APPLE) 12f else 0f
     return intArrayOf(
-        pick(0.50f, 0.50f, 0.36f),
-        pick(0.22f, 0.24f, 0.92f),
-        pick(0.78f, 0.72f, 0.88f),
-        pick(0.72f, 0.28f, 0.78f),
+        lift(primary, minS = 0.36f, maxS = 0.72f, minV = 0.18f, maxV = 0.30f, hueShift = hueOffset),
+        lift(primary, minS = 0.48f, maxS = 0.86f, minV = 0.50f, maxV = 0.74f, hueShift = hueOffset),
+        lift(secondary, minS = 0.44f, maxS = 0.82f, minV = 0.46f, maxV = 0.70f, hueShift = hueOffset),
+        lift(accent, minS = 0.42f, maxS = 0.80f, minV = 0.42f, maxV = 0.66f, hueShift = hueOffset),
     )
 }
 
@@ -297,7 +353,7 @@ private class AnimatedGradientBackdrop(
     private val height: Int,
 ) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val veilPaint = Paint().apply { color = Color.argb(48, 0, 0, 0) }
+    private val veilPaint = Paint().apply { color = Color.argb(26, 0, 0, 0) }
     private val radius = maxOf(width, height) * 0.78f
 
     fun draw(canvas: Canvas, presentationTimeUs: Long) {

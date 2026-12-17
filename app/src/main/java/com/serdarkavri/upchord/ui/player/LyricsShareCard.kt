@@ -18,12 +18,15 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import com.serdarkavri.upchord.R
 import com.serdarkavri.upchord.ui.replay.Fonts
 import com.serdarkavri.upchord.ui.replay.drawArtwork
+import com.serdarkavri.upchord.ui.replay.drawBackdrop
 import com.serdarkavri.upchord.ui.replay.drawLogo
 import com.serdarkavri.upchord.ui.replay.ellipsised
 import com.serdarkavri.upchord.ui.replay.loadBitmap
+import com.serdarkavri.upchord.ui.replay.paletteOf
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,6 +65,13 @@ import kotlinx.coroutines.withContext
  * in, so a passage too long for the frame lengthens the card instead of being
  * cut, or made small enough to hold a phone at arm's length to read.
  */
+/** Visual card style for lyrics sharing, available in both Video and Image modes. */
+internal enum class LyricsShareStyle {
+    GRADIENT,
+    APPLE,
+    SPOTIFY,
+}
+
 internal suspend fun renderLyricsShareCard(
     context: Context,
     card: LyricsShareRequest,
@@ -71,7 +81,9 @@ internal suspend fun renderLyricsShareCard(
     showLogo: Boolean = true,
     /** No backdrop: the card alone, to lay over a video of one. */
     transparent: Boolean = false,
-): Bitmap = lyricsCardPainter(context, card, story, showLogo, transparent).render(null)
+    /** Visual card style (Gradient, Apple Music, or Spotify). */
+    style: LyricsShareStyle = LyricsShareStyle.GRADIENT,
+): Bitmap = lyricsCardPainter(context, card, story, showLogo, transparent, style).render(null)
 
 /**
  * The card laid out once, ready to be drawn at any moment of the song.
@@ -87,13 +99,19 @@ internal suspend fun lyricsCardPainter(
     story: Boolean = false,
     showLogo: Boolean = true,
     transparent: Boolean = false,
+    style: LyricsShareStyle = LyricsShareStyle.GRADIENT,
 ): LyricsCardPainter = withContext(Dispatchers.Default) {
     val type = Fonts(context)
-    val cover = card.artworkUrl?.let { loadBitmap(context, it) }
-    val layout = if (story) {
-        layoutStory(context, type, card, cover, showLogo, transparent)
-    } else {
-        layoutCard(context, type, card, cover, showLogo, transparent)
+    val cover = (card.artworkUrl?.takeIf { it.isNotBlank() } ?: card.song.thumbnailUrl?.takeIf { it.isNotBlank() })
+        ?.let { loadBitmap(context, it) }
+    val layout = when (style) {
+        LyricsShareStyle.GRADIENT -> if (story) {
+            layoutStory(context, type, card, cover, showLogo, transparent)
+        } else {
+            layoutCard(context, type, card, cover, showLogo, transparent)
+        }
+        LyricsShareStyle.APPLE -> layoutApple(context, type, card, cover, story, showLogo, transparent)
+        LyricsShareStyle.SPOTIFY -> layoutSpotify(context, type, card, cover, story, showLogo, transparent)
     }
     LyricsCardPainter(layout, card.lines)
 }
@@ -267,6 +285,239 @@ private fun layoutStory(
         canvas.drawText(BRAND, brandX, baseline, brand)
     }
     return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, x, top + STORY_PAD))
+}
+
+/**
+ * Apple Music style lyrics share card: clean frameless bold white lyrics with a
+ * subtle drop shadow, top-left rounded album art + song/artist header, and a
+ * minimal UpChord mark underneath.
+ */
+private fun layoutApple(
+    context: Context,
+    type: Fonts,
+    card: LyricsShareRequest,
+    cover: Bitmap?,
+    story: Boolean,
+    showLogo: Boolean,
+    transparent: Boolean,
+): CardLayout {
+    val marginX = if (story) 104f else 84f
+    val contentW = CARD_W - marginX * 2f
+    val thumbSize = if (story) 116f else 132f
+    val headerGap = if (story) 58f else 54f
+    val footerH = if (showLogo) 74f else 0f
+    val padV = if (story) 160f else 92f
+    val lyricRoom = (if (story) 1120f else MAX_CARD_H - padV * 2f - thumbSize - headerGap - footerH)
+        .coerceAtLeast(360f)
+    val ladder = if (story) APPLE_STORY_LADDER else FIT_LADDER
+    val plan = fittestPlan(type, card.lines, lyricRoom, contentW, ladder, withShadow = true)
+
+    val blockH = thumbSize + headerGap + plan.content + footerH
+    val height = if (story) MAX_CARD_H else (padV * 2f + blockH).coerceAtLeast(720f)
+    val bitmap = Bitmap.createBitmap(CARD_W, height.roundToInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    if (!transparent) {
+        if (cover != null) {
+            drawBackdrop(canvas, cover, hue = 12f, height = height)
+        } else {
+            drawPlayerBackdrop(canvas, card.backdrop, height)
+        }
+        val veil = Paint().apply {
+            shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                height,
+                intArrayOf(0x36000000, 0x1A000000, 0x58000000),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, CARD_W.toFloat(), height, veil)
+    }
+
+    val startY = if (story) ((height - blockH) / 2f).coerceAtLeast(150f) else padV
+    drawArtwork(canvas, cover, card.song.title, marginX, startY, thumbSize, false)
+    val textX = marginX + thumbSize + 28f
+    val textW = (CARD_W - marginX - textX).coerceAtLeast(120f)
+    val titlePaint = type.body(if (story) 40f else 44f, Color.WHITE, bold = true).apply {
+        setShadowLayer(10f, 0f, 3f, 0x55000000)
+    }
+    val artistPaint = type.body(if (story) 34f else 36f, 0xD9FFFFFF.toInt()).apply {
+        setShadowLayer(8f, 0f, 2f, 0x44000000)
+    }
+    val titleY = startY + thumbSize * 0.44f
+    val artistY = startY + thumbSize * 0.80f
+    canvas.drawText(ellipsised(card.song.title, titlePaint, textW), textX, titleY, titlePaint)
+    canvas.drawText(ellipsised(card.song.artist, artistPaint, textW), textX, artistY, artistPaint)
+
+    val lyricsTop = startY + thumbSize + headerGap
+    if (showLogo) {
+        val brandY = lyricsTop + plan.content + 60f
+        drawInlineBrandMark(context, canvas, type, marginX, brandY, 0xB8FFFFFF.toInt())
+    }
+    return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, marginX, lyricsTop))
+}
+
+/**
+ * Spotify style lyrics share card: vibrant album-tinted rounded card container
+ * with top cover/title credit, crisp high-contrast lyrics, and a bottom
+ * soundwave + UpChord brand footer.
+ */
+private fun layoutSpotify(
+    context: Context,
+    type: Fonts,
+    card: LyricsShareRequest,
+    cover: Bitmap?,
+    story: Boolean,
+    showLogo: Boolean,
+    transparent: Boolean,
+): CardLayout {
+    val palette = paletteOf(cover)
+    val primary = palette.firstOrNull() ?: 0xFF1DB954.toInt()
+    val secondary = palette.getOrNull(1) ?: 0xFF191414.toInt()
+
+    val panelW = if (story) 840f else 940f
+    val pad = 52f
+    val contentW = panelW - pad * 2f
+    val thumbSize = 104f
+    val headerGap = 44f
+    val waveH = 34f
+    val footerGap = 42f
+    val logoH = if (showLogo) 54f else 0f
+    val lyricRoom = if (story) {
+        1180f - pad * 2f - thumbSize - headerGap - footerGap - waveH - logoH
+    } else {
+        MAX_CARD_H - 180f - pad * 2f - thumbSize - headerGap - footerGap - waveH - logoH
+    }.coerceAtLeast(320f)
+
+    val ladder = if (story) STORY_LADDER else SPOTIFY_CARD_LADDER
+    val plan = fittestPlan(type, card.lines, lyricRoom, contentW, ladder)
+    val panelH = pad + thumbSize + headerGap + plan.content + footerGap + waveH + logoH + pad
+    val height = if (story) MAX_CARD_H else (panelH + 140f).coerceAtLeast(760f)
+
+    val bitmap = Bitmap.createBitmap(CARD_W, height.roundToInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    if (!transparent) {
+        val bgTop = ColorUtils.blendARGB(primary, Color.BLACK, 0.42f)
+        val bgBottom = ColorUtils.blendARGB(secondary, Color.BLACK, 0.78f)
+        val bgPaint = Paint().apply {
+            shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                height,
+                intArrayOf(bgTop, bgBottom),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, CARD_W.toFloat(), height, bgPaint)
+    }
+
+    val left = (CARD_W - panelW) / 2f
+    val top = (height - panelH) / 2f
+    val rect = RectF(left, top, left + panelW, top + panelH)
+
+    val cardFill = spotifyCardFill(primary, translucent = transparent && story)
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = cardFill
+        setShadowLayer(48f, 0f, 20f, 0x80000000.toInt())
+    }
+    canvas.drawRoundRect(rect, 36f, 36f, cardPaint)
+
+    val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = 0x24FFFFFF
+    }
+    canvas.drawRoundRect(rect, 36f, 36f, rim)
+
+    val x = left + pad
+    val headerY = top + pad
+    drawArtwork(canvas, cover, card.song.title, x, headerY, thumbSize, false)
+    val textX = x + thumbSize + 26f
+    val textW = (left + panelW - pad - textX).coerceAtLeast(120f)
+    val titlePaint = type.body(36f, Color.WHITE, bold = true)
+    val artistPaint = type.body(30f, 0xD9FFFFFF.toInt())
+    canvas.drawText(ellipsised(card.song.title, titlePaint, textW), textX, headerY + 46f, titlePaint)
+    canvas.drawText(ellipsised(card.song.artist, artistPaint, textW), textX, headerY + 86f, artistPaint)
+
+    val lyricsTop = headerY + thumbSize + headerGap
+    val waveY = lyricsTop + plan.content + footerGap
+    drawLyricsSoundwaveBars(canvas, card.song.videoId.ifBlank { card.song.title }, x, waveY, contentW, waveH)
+    if (showLogo) {
+        drawInlineBrandMark(context, canvas, type, x, waveY + waveH + 44f, 0xCCFFFFFF.toInt())
+    }
+    return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, x, lyricsTop))
+}
+
+/** Saturated Spotify-style card background dark enough for crisp white lyrics & sweep animation. */
+private fun spotifyCardFill(primary: Int, translucent: Boolean): Int {
+    val hsv = FloatArray(3)
+    Color.colorToHSV(primary, hsv)
+    val vivid = Color.HSVToColor(
+        floatArrayOf(
+            hsv[0],
+            hsv[1].coerceIn(0.48f, 0.80f),
+            hsv[2].coerceIn(0.32f, 0.46f),
+        ),
+    )
+    return if (translucent) ColorUtils.setAlphaComponent(vivid, 232) else vivid
+}
+
+private fun drawInlineBrandMark(
+    context: Context,
+    canvas: Canvas,
+    type: Fonts,
+    x: Float,
+    baseline: Float,
+    tint: Int,
+) {
+    val brandPaint = type.body(30f, tint, bold = true)
+    val mark = runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }.getOrNull()
+    var textX = x
+    if (mark != null) {
+        val markH = 24f
+        val markW = markH * mark.intrinsicWidth / mark.intrinsicHeight.coerceAtLeast(1)
+        mark.setTint(tint)
+        mark.setBounds(
+            textX.toInt(),
+            (baseline - markH).toInt(),
+            (textX + markW).toInt(),
+            baseline.toInt(),
+        )
+        mark.draw(canvas)
+        textX += markW + 10f
+    }
+    canvas.drawText(BRAND, textX, baseline, brandPaint)
+}
+
+private fun drawLyricsSoundwaveBars(
+    canvas: Canvas,
+    seed: String,
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+) {
+    val barCount = 30
+    val gap = 8f
+    val barW = ((width - gap * (barCount - 1)) / barCount).coerceAtLeast(4f)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA8FFFFFF.toInt() }
+    var hash = seed.hashCode().toLong() and 0xFFFFFFFFL
+    val centerY = y + height / 2f
+    for (i in 0 until barCount) {
+        hash = (hash * 1664525L + 1013904223L) and 0xFFFFFFFFL
+        val norm = ((hash ushr 16) and 0xFF).toFloat() / 255f
+        val envelope = 0.45f + 0.55f * kotlin.math.sin(Math.PI * i / (barCount - 1)).toFloat()
+        val barH = (height * (0.24f + 0.76f * norm * envelope)).coerceAtLeast(6f)
+        val bx = x + i * (barW + gap)
+        val rect = RectF(bx, centerY - barH / 2f, bx + barW, centerY + barH / 2f)
+        canvas.drawRoundRect(rect, barW / 2f, barW / 2f, paint)
+    }
 }
 
 /**
@@ -555,12 +806,13 @@ private fun fittestPlan(
     room: Float,
     width: Float = CARD_CONTENT_W,
     ladder: FloatArray = FIT_LADDER,
+    withShadow: Boolean = false,
 ): Plan {
     for (size in ladder) {
-        val plan = planAt(type, lines, size, width)
+        val plan = planAt(type, lines, size, width, withShadow)
         if (plan.content <= room) return plan
     }
-    return planAt(type, lines, ladder.last(), width)
+    return planAt(type, lines, ladder.last(), width, withShadow)
 }
 
 /**
@@ -573,10 +825,22 @@ private fun fittestPlan(
  * the divisions: -0.7 over 34 for the words, -0.7 over 20 for the smaller line
  * the panel hangs underneath them.
  */
-private fun planAt(type: Fonts, lines: List<LyricsShareLine>, size: Float, width: Float): Plan {
-    val primary = type.heading(size, Color.WHITE).apply { letterSpacing = TRACKING }
+private fun planAt(
+    type: Fonts,
+    lines: List<LyricsShareLine>,
+    size: Float,
+    width: Float,
+    withShadow: Boolean = false,
+): Plan {
+    val primary = type.heading(size, Color.WHITE).apply {
+        letterSpacing = TRACKING
+        if (withShadow) setShadowLayer(12f, 0f, 4f, 0x66000000)
+    }
     val subSize = (size * SUB_RATIO).coerceAtLeast(SUB_FLOOR)
-    val secondary = type.heading(subSize, SUB_COLOR).apply { letterSpacing = SUB_TRACKING }
+    val secondary = type.heading(subSize, SUB_COLOR).apply {
+        letterSpacing = SUB_TRACKING
+        if (withShadow) setShadowLayer(8f, 0f, 2f, 0x55000000)
+    }
 
     val rows = mutableListOf<Row>()
     lines.forEachIndexed { index, line ->
@@ -747,6 +1011,8 @@ private const val STORY_BAND_PAD = 40f
 
 /** Smaller than the card's: the story is a quote in a frame, not a poster of it. */
 private val STORY_LADDER = floatArrayOf(60f, 56f, 52f, 48f, 44f, 40f, 36f, 32f)
+private val APPLE_STORY_LADDER = floatArrayOf(68f, 62f, 56f, 50f, 44f, 38f, 34f)
+private val SPOTIFY_CARD_LADDER = floatArrayOf(72f, 64f, 58f, 52f, 46f, 40f, 36f, 32f)
 
 // ── The panel's type, as ratios ────────────────────────────────────────────
 // Every number here is one the lyrics panel uses, divided by the size it uses

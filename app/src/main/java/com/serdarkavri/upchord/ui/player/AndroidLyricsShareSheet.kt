@@ -134,9 +134,14 @@ internal fun AndroidLyricsShareSheet(
     }
     var background by remember(request) { mutableStateOf(ShareBackground.GRADIENT) }
     // Video — the song, the words sweeping with it, on the gradient or a
-    // Canvas — or Image: the still card, every line lit white. Image has no
-    // background choice; the clip only exists in motion.
+    // Canvas — or Image: the still card, every line lit white. Gradient, Apple
+    // and Spotify card styles are always selectable in both modes.
     var asVideo by remember(request) { mutableStateOf(true) }
+    val cardStyle = when (background) {
+        ShareBackground.APPLE -> LyricsShareStyle.APPLE
+        ShareBackground.SPOTIFY -> LyricsShareStyle.SPOTIFY
+        ShareBackground.GRADIENT, ShareBackground.OTHER -> LyricsShareStyle.GRADIENT
+    }
     val clip = background.source?.takeIf { asVideo }?.let(clips::get)?.let { found ->
         // A story is 9:16: the 3:4 rendition crops to it with less thrown away.
         if (story) found.copy(url = found.portraitUrl ?: found.url) else found
@@ -162,7 +167,14 @@ internal fun AndroidLyricsShareSheet(
         failed = false
         saved = false
         runCatching {
-            val paint = lyricsCardPainter(context, request, story, showLogo, transparent = isVideo)
+            val paint = lyricsCardPainter(
+                context = context,
+                card = request,
+                story = story,
+                showLogo = showLogo,
+                transparent = isVideo,
+                style = cardStyle,
+            )
             image = withContext(Dispatchers.Default) { paint.render(null) }
             painter = paint
         }.onFailure { failed = true }
@@ -172,15 +184,29 @@ internal fun AndroidLyricsShareSheet(
     var exporting by remember(request) { mutableStateOf(false) }
     var exported by remember(request) { mutableStateOf<Pair<Any, File>?>(null) }
     suspend fun videoFile(): File? {
-        val look = listOf(clip, story, showLogo, withAudio)
+        val look = listOf(clip, cardStyle, story, showLogo, withAudio)
         exported?.takeIf { it.first == look && it.second.exists() }?.let { return it.second }
         exporting = true
         return try {
             // The export lays its own background — the clip, or the animated blurred gradient —
             // so the card it is handed is always the bare one.
-            val overlay = lyricsCardPainter(context, request, story, showLogo, transparent = true)
-            exportLyricsVideo(context, request, clip, overlay, portrait = story, withAudio = withAudio)
-                ?.also { exported = look to it }
+            val overlay = lyricsCardPainter(
+                context = context,
+                card = request,
+                story = story,
+                showLogo = showLogo,
+                transparent = true,
+                style = cardStyle,
+            )
+            exportLyricsVideo(
+                context = context,
+                request = request,
+                clip = clip,
+                painter = overlay,
+                portrait = story,
+                withAudio = withAudio,
+                style = cardStyle,
+            )?.also { exported = look to it }
         } finally {
             exporting = false
         }
@@ -217,25 +243,27 @@ internal fun AndroidLyricsShareSheet(
                 onSelect = {
                     haptics.play(Haptic.Tap)
                     asVideo = it == 0
+                    if (!asVideo && background == ShareBackground.OTHER) {
+                        background = ShareBackground.GRADIENT
+                    }
                 },
                 disabled = if (videoPossible) emptySet() else setOf(0),
             )
 
-            if (asVideo && videoPossible) {
-                // Apple and Spotify are always shown, greyed out when the song
-                // has none; the other providers' clip only when there is one.
-                val choices = ShareBackground.entries.filter {
-                    it != ShareBackground.OTHER || CanvasSource.OTHER in clips
-                }
-                SegmentedControl(
-                    options = choices.map { stringResource(it.label) },
-                    selectedIndex = choices.indexOf(background).coerceAtLeast(0),
-                    onSelect = { background = choices[it] },
-                    disabled = choices.withIndex()
-                        .filter { (_, choice) -> choice.source != null && choice.source !in clips }
-                        .mapTo(HashSet()) { it.index },
-                )
+            // Gradient, Apple, and Spotify card styles are always selectable in both
+            // Video and Image modes; in Video mode an Apple/Spotify Canvas clip is
+            // also layered underneath whenever the song has one.
+            val choices = ShareBackground.entries.filter {
+                it != ShareBackground.OTHER || (asVideo && CanvasSource.OTHER in clips)
             }
+            SegmentedControl(
+                options = choices.map { stringResource(it.label) },
+                selectedIndex = choices.indexOf(background).coerceAtLeast(0),
+                onSelect = {
+                    haptics.play(Haptic.Tap)
+                    background = choices[it]
+                },
+            )
 
             val bitmap = image
             // The card is only as tall as its lines, so the frame follows it:
@@ -280,6 +308,7 @@ internal fun AndroidLyricsShareSheet(
                     if (isVideo) {
                         AnimatedGradientPreviewBackdrop(
                             backdrop = request.backdrop,
+                            style = cardStyle,
                             modifier = Modifier.matchParentSize(),
                         )
                     }
@@ -521,9 +550,10 @@ private fun CardPreview(
 @Composable
 private fun AnimatedGradientPreviewBackdrop(
     backdrop: ImageBitmap?,
+    style: LyricsShareStyle = LyricsShareStyle.GRADIENT,
     modifier: Modifier = Modifier,
 ) {
-    val palette = remember(backdrop) { sampleGradientPalette(backdrop) }
+    val palette = remember(backdrop, style) { sampleGradientPalette(backdrop, style) }
     val transition = rememberInfiniteTransition(label = "lyrics-grad-preview")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -577,7 +607,7 @@ private fun AnimatedGradientPreviewBackdrop(
         )
         drawRect(
             brush = Brush.verticalGradient(
-                listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.28f)),
+                listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.16f)),
             ),
         )
     }

@@ -1,5 +1,11 @@
 # Memory.md — UpChord project memory
 
+## v2.0.92 — Söz Paylaşımı Apple & Spotify Stilleri, Video/Düz Söz Seçimi, Canlı Gradyan & AI Video Koruması
+- **Söz Paylaşım Stilleri (`LyricsShareCard.kt`, `AndroidLyricsShareSheet.kt`, `LyricsShareVideo.kt`)**: **Gradyan**, **Apple** ve **Spotify** kart stilleri artık hem **Video** hem **Görsel** modunda her zaman seçilebilir (Canvas klibi olmasa bile pasif/gri yapılmaz); şarkının Apple veya Spotify Canvas klibi varsa Video modunda klip arka planı da otomatik kullanılır.
+- **Video & Senkronsuz (Düz) Söz Paylaşımı (`PlayerLyrics.kt`, `NowPlayingScreen.kt`)**: Videolar sekmesindeki kliplerde veya Genius düz sözlerinde satırlara uzun basarak seçim başlatma (`enabled = true`) ve üst sağdaki Paylaş simgesinin sözler açıkken anında görünmesi sağlandı.
+- **Canlı Animasyonlu Gradyan Arka Plan (`LyricsShareVideo.kt`, `AndroidLyricsShareSheet.kt`)**: Koyu kapaklı şarkılarda Video önizleme ve MP4 dışa aktarımının simsiyah görünmesine yol açan 4-piksel örneklemesi, 4×4 HSV parlaklık/doygunluk güçlendirmeli palet çıkarıcıya yükseltildi.
+- **Videolar Sekmesi AI Koruması (`PlaybackService.kt`)**: `checkAiTrackGuard()` artık normal YouTube videolarında (`song.isVideo || song.isVideoOrigin`) erken döner; böylece Videolar sekmesindeki vlog/eğitim/trend videoları yanlışlıkla "Yapay zekâ içerik atlandı" uyarısıyla atlanmaz.
+
 ## v2.0.91 — Dinamik Ada Kapanışta Sola Sıçrama (Resize Jump) Düzeltmesi
 - **Dinamik Ada (`DynamicIsland.kt`, `IslandPill.kt`)**: Açık Dinamik Ada kapanırken tek pencerenin genişliğini küçültmek Android/One UI SurfaceFlinger'da kapsülün 1–2 kareliğine ekranın sol üst kenarına sıçrayıp merkeze dönmesine yol açıyordu. Sabit boyutlu iki ayrı overlay penceresi (`compactView` + `expandedView`) ile sıfır-boyutlandırmalı devir (handoff) mimarisine geçildi; böylece kapanışta ve açılışta ada yerinden hiç kıpırdamadan sabit kalır. Ayrıca `dynamicIslandBarAnim` değişikliği canlı yeniden yerleşim (`relayout`) listesine eklendi.
 

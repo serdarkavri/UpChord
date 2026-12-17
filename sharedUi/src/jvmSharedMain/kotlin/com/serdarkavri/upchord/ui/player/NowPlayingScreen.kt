@@ -4314,7 +4314,7 @@ fun NowPlayingScreen(
                                 // glyph is its menu. A pick in progress keeps its Close
                                 // whichever way the controls are.
                                 val lyricsShareGlyphVisible = lyricsOpen && collapseDone && lyricsShareEnabled &&
-                                    !lyrics.isNullOrEmpty() && (!lyricsControlsOpen || lyricPicker.picking)
+                                    !lyrics.isNullOrEmpty()
                                 CircleGlyph(
                                     icon = when {
                                         showRevertCue -> Icons.AutoMirrored.Rounded.Undo

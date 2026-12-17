@@ -7200,6 +7200,7 @@ class PlaybackService : MediaLibraryService() {
         val item = exoPlayer.currentMediaItem ?: return
         if (!exoPlayer.isPlaying || crossfade?.isTransitioning() == true) return
         val song = item.toSong()
+        if (song.isVideo || song.isVideoOrigin) return
         AiSongGuard.onTrackChanged(song.videoId)
         if (song.localUri == null && AiSongGuard.claimWatchCheck(song.videoId)) {
             scope.launch {
