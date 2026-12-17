@@ -1763,7 +1763,7 @@ private fun vivid(color: Color): Color = when {
 }
 
 /** What an island is painted with. */
-internal class IslandColors(
+internal data class IslandColors(
     val fill: Brush,
     val sheen: Brush?,
     val rim: Brush?,

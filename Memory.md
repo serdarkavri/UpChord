@@ -1,6 +1,7 @@
 # Memory.md — UpChord project memory
 
 ## v2.0.93 — Dynamic+ Modu (Dinamik Ada + Sistem Adası)
+- **Derleme düzeltmesi**: `IslandSetupActivity.kt` içindeki `PermissionsStep` fonksiyonuna eksik `update: Update` parametresi eklendi; `IslandPill.kt` içindeki `IslandColors` sınıfı `data class` yapılarak `colors.copy(...)` hatası giderildi.
 - **Dynamic+ Ayarı (`IslandConfig.kt`, `AppSettings.kt`, `SettingsSheet.kt`, `IslandSetupActivity.kt`)**: Hem **Dinamik Ada** hem **Sistem Adası** için tek anahtarla etkinleştirilebilen **Dynamic+** modu (`dynamicIslandPlus`) eklendi.
 - **UpChord Dinamik Ada (`IslandPill.kt`, `IslandPlayer.kt`, `MediaWidgetActions.kt`, `PlaybackService.kt`)**: Dynamic+ açıkken kapalı kapsülde yuvarlatılmış kapak + kapak renginde canlı dalga çubuğu; açıldığında üst-sol koyu obsidiyen zeminden alt-sağa albüm kapağının baskın renginde yumuşak parlayan kart, sağ alt köşesinde mini kırmızı **UpChord** rozeti taşıyan albüm kapağı, kayan başlık/sanatçı, sağda kapak renginde canlı dalga, sürüklenebilir düz ilerleme çubuğu ve **Beğen / Önceki / Oynat-Duraklat / Sonraki / Beğenme** (`ACTION_TOGGLE_DISLIKE`) 5'li kontrol çubuğu sunulur.
 - **Sistem Adası (`IslandLiveUpdate.kt`, `DynamicIsland.kt`)**: Dynamic+ açıkken Android 16+ Live Update bildirimine mini UpChord rozetli albüm kapağı, albüm renginde renklendirilmiş kart (`setColorized(true)`), 5 çubuklu canlı dalga çipi, canlı şarkı ilerleme çubuğu (`setProgress`) ve **Beğen / Önceki / Oynat-Duraklat / Sonraki** kontrolleri uygulanır.

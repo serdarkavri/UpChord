@@ -478,7 +478,7 @@ private fun StepPage(
             Step.LAYOUT -> LayoutStep(draft, update)
             Step.LOOK -> LookStep(draft, update)
             Step.SIZE -> SizeStep(draft, update)
-            Step.PERMISSIONS -> PermissionsStep(draft, resumes)
+            Step.PERMISSIONS -> PermissionsStep(draft, resumes, update)
             Step.DONE -> SetupSwitch(
                 title = stringResource(R.string.island_save_as_defaults),
                 body = stringResource(R.string.island_save_as_defaults_desc),
@@ -653,7 +653,7 @@ private fun SizeStep(draft: IslandConfig, update: Update) {
 }
 
 @Composable
-private fun PermissionsStep(draft: IslandConfig, resumes: Int) {
+private fun PermissionsStep(draft: IslandConfig, resumes: Int, update: Update) {
     val context = LocalContext.current
     var asked by remember { mutableIntStateOf(0) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
