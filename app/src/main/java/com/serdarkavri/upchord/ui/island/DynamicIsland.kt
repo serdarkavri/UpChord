@@ -169,7 +169,8 @@ object DynamicIsland {
                     AppSettings.dynamicIslandLiveColor,
                     AppSettings.dynamicIslandLiveArtStyle,
                 ) { colorMode, customColor, artStyle -> Triple(colorMode, customColor, artStyle) },
-            ) { a, b ->
+                AppSettings.dynamicIslandPlus,
+            ) { a, b, plus ->
                 IslandLiveUpdate.Options(
                     style = a.first,
                     indicator = a.second,
@@ -177,6 +178,7 @@ object DynamicIsland {
                     colorMode = b.first,
                     customColor = b.second,
                     artStyle = b.third,
+                    dynamicPlus = plus,
                 )
             }
             combine(
@@ -285,7 +287,8 @@ object DynamicIsland {
                     return
                 }
             }
-            val animatedChip = input.liveOptions.indicator == IslandLiveUpdate.INDICATOR_EQUALIZER ||
+            val animatedChip = input.liveOptions.dynamicPlus ||
+                input.liveOptions.indicator == IslandLiveUpdate.INDICATOR_EQUALIZER ||
                 input.liveOptions.indicator == IslandLiveUpdate.INDICATOR_NOTE
             val liveEqTick = mode == Mode.SHOW &&
                 input.mode == IslandConfig.MODE_SYSTEM &&
@@ -473,6 +476,7 @@ private class IslandHost(
                     AppSettings.dynamicIslandRadius,
                     AppSettings.dynamicIslandCapsule,
                     AppSettings.dynamicIslandBarAnim,
+                    AppSettings.dynamicIslandPlus,
                 ),
             ) { values -> values.toList() }
                 .distinctUntilChanged()

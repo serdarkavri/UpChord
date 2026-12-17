@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.media3.common.C
 import androidx.palette.graphics.Palette
 import com.serdarkavri.upchord.MainActivity
@@ -72,6 +73,7 @@ internal object IslandLiveUpdate {
         val colorMode: Int = COLOR_ALBUM,
         val customColor: Int = 0xFFFA2D48.toInt(),
         val artStyle: Int = ART_ROUNDED,
+        val dynamicPlus: Boolean = false,
     )
 
     private const val TAG = "IslandLiveUpdate"
@@ -82,6 +84,7 @@ internal object IslandLiveUpdate {
     private const val DRIFT_MS = 3_000L
 
     private val EQ_FRAMES = arrayOf("▂▆▄▇", "▆▃▇▅", "▄▇▂▆", "▇▅▆▃")
+    private val PLUS_EQ_FRAMES = arrayOf("▁▄▇▅▂", "▄▇▃▆▄", "▆▂▅▇▃", "▃▆▇▄▅")
     private val NOTE_FRAMES = arrayOf("♪ ▂▆▄", "♫ ▆▃▇", "♪ ▄▇▂", "♫ ▇▅▆")
     private const val EQ_PAUSED = "▁▁▁▁"
     private const val NOTE_PAUSED = "♪ ▁▁▁"
@@ -128,18 +131,35 @@ internal object IslandLiveUpdate {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!manager.areNotificationsEnabled()) return
         val player = IslandPlayer.current()
-        val showTimer = options.indicator == INDICATOR_TIMER
-        val remaining = if (showTimer && player != null && track.isPlaying) {
-            val duration = player.duration
-            if (duration != C.TIME_UNSET && duration > 0L) (duration - player.currentPosition).coerceAtLeast(0L) else null
+        val showTimer = !options.dynamicPlus && options.indicator == INDICATOR_TIMER
+        val durationMs = player?.duration?.takeIf { it != C.TIME_UNSET && it > 0L }
+        val positionMs = player?.currentPosition?.coerceAtLeast(0L)
+        val remaining = if (showTimer && durationMs != null && positionMs != null && track.isPlaying) {
+            (durationMs - positionMs).coerceAtLeast(0L)
+        } else {
+            null
+        }
+        val progressSec = if (options.dynamicPlus && durationMs != null && positionMs != null) {
+            (positionMs / 1_000L).toInt().coerceAtLeast(0) to (durationMs / 1_000L).toInt().coerceAtLeast(1)
         } else {
             null
         }
         val end = remaining?.let { System.currentTimeMillis() + it } ?: 0L
-        val chipText: String? = when (options.indicator) {
-            INDICATOR_TIMER -> null
-            INDICATOR_TITLE -> track.title.ifBlank { context.getString(R.string.app_name) }.take(18)
-            INDICATOR_NOTE -> if (track.isPlaying) {
+        val chipText: String? = when {
+            options.dynamicPlus -> if (track.isPlaying) {
+                if (AppSettings.rustLiveSpectrum.value) {
+                    RustSpectrumFeed.liveEqGlyph()
+                } else {
+                    val frame = PLUS_EQ_FRAMES[eqStep % PLUS_EQ_FRAMES.size]
+                    eqStep = (eqStep + 1) % PLUS_EQ_FRAMES.size
+                    frame
+                }
+            } else {
+                EQ_PAUSED
+            }
+            options.indicator == INDICATOR_TIMER -> null
+            options.indicator == INDICATOR_TITLE -> track.title.ifBlank { context.getString(R.string.app_name) }.take(18)
+            options.indicator == INDICATOR_NOTE -> if (track.isPlaying) {
                 if (AppSettings.rustLiveSpectrum.value) {
                     "♪ ${RustSpectrumFeed.liveEqGlyph().take(3)}"
                 } else {
@@ -168,6 +188,7 @@ internal object IslandLiveUpdate {
             track.artist,
             track.artworkUrl,
             track.isPlaying,
+            track.isLiked,
             track.hasPrevious,
             track.hasNext,
             options.style,
@@ -176,7 +197,10 @@ internal object IslandLiveUpdate {
             options.colorMode,
             options.customColor,
             options.artStyle,
+            options.dynamicPlus,
             remaining != null,
+            progressSec?.first ?: -1,
+            progressSec?.second ?: -1,
             chipText.orEmpty(),
         ).joinToString("|")
         if (key == postedKey && (!showTimer || end == 0L || abs(end - postedEnd) < DRIFT_MS)) return
@@ -191,22 +215,29 @@ internal object IslandLiveUpdate {
             artAccentColor = loaded?.let(::extractAccentColor)
         }
 
-        val resolvedAccent: Int? = when (options.colorMode) {
-            COLOR_ALBUM -> artAccentColor
-            COLOR_CUSTOM -> options.customColor
+        val resolvedAccent: Int? = when {
+            options.dynamicPlus -> artAccentColor ?: options.customColor
+            options.colorMode == COLOR_ALBUM -> artAccentColor
+            options.colorMode == COLOR_CUSTOM -> options.customColor
             else -> null
         }
 
-        val artKey = "${options.artStyle}:${resolvedAccent ?: options.customColor}"
+        val artKey = "${options.dynamicPlus}:${options.artStyle}:${resolvedAccent ?: options.customColor}"
         if (cachedArtKey != artKey) {
-            styledArt = rawArt?.let { styleArtwork(it, options.artStyle, resolvedAccent ?: options.customColor) }
+            styledArt = rawArt?.let {
+                if (options.dynamicPlus) {
+                    styleArtworkDynamicPlus(context, it)
+                } else {
+                    styleArtwork(it, options.artStyle, resolvedAccent ?: options.customColor)
+                }
+            }
             cachedArtKey = artKey
         }
 
         try {
             manager.notify(
                 NOTIFICATION_ID,
-                build(context, track, styledArt, end, chipText, options, resolvedAccent),
+                build(context, track, styledArt, end, chipText, options, resolvedAccent, progressSec),
             )
             postedKey = key
             postedEnd = end
@@ -280,6 +311,49 @@ internal object IslandLiveUpdate {
         return out
     }
 
+    /** Dynamic+ artwork: rounded square cover with a mini red UpChord logo badge in the bottom-right corner. */
+    private fun styleArtworkDynamicPlus(context: Context, source: Bitmap): Bitmap {
+        val size = minOf(source.width, source.height).coerceAtLeast(1)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val rect = Rect(0, 0, size, size)
+        val rectF = RectF(0f, 0f, size.toFloat(), size.toFloat())
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+        val clipPath = Path().apply {
+            addRoundRect(rectF, size * 0.22f, size * 0.22f, Path.Direction.CW)
+        }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        val srcLeft = (source.width - size) / 2
+        val srcTop = (source.height - size) / 2
+        canvas.drawBitmap(source, Rect(srcLeft, srcTop, srcLeft + size, srcTop + size), rect, paint)
+        canvas.restore()
+
+        // Mini circular UpChord badge in the bottom-right corner
+        val badgeR = size * 0.17f
+        val cx = size - badgeR - size * 0.03f
+        val cy = size - badgeR - size * 0.03f
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF141418.toInt() }
+        canvas.drawCircle(cx, cy, badgeR + size * 0.025f, ring)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFA2D48.toInt() }
+        canvas.drawCircle(cx, cy, badgeR, fill)
+        runCatching { ResourcesCompat.getDrawable(context.resources, R.drawable.ic_logo, null) }
+            .getOrNull()
+            ?.let { logo ->
+                val iconHalf = (badgeR * 0.58f).toInt().coerceAtLeast(4)
+                logo.setTint(Color.WHITE)
+                logo.setBounds(
+                    (cx - iconHalf).toInt(),
+                    (cy - iconHalf).toInt(),
+                    (cx + iconHalf).toInt(),
+                    (cy + iconHalf).toInt(),
+                )
+                logo.draw(canvas)
+            }
+        return out
+    }
+
     @RequiresApi(36)
     private fun build(
         context: Context,
@@ -289,6 +363,7 @@ internal object IslandLiveUpdate {
         chipText: String?,
         options: Options,
         accentColor: Int?,
+        progressSec: Pair<Int, Int>? = null,
     ): Notification {
         val title = track.title.ifBlank { context.getString(R.string.app_name) }
         val subtitle = if (options.style == STYLE_MINIMAL) "" else track.artist
@@ -307,11 +382,15 @@ internal object IslandLiveUpdate {
         if (accentColor != null) {
             builder.setColor(accentColor)
         }
-        if (options.style == STYLE_EXPRESSIVE || options.style == STYLE_UPCHORD) {
+        if (options.dynamicPlus || options.style == STYLE_EXPRESSIVE || options.style == STYLE_UPCHORD) {
             builder.setColorized(true)
         }
-        if (options.style == STYLE_UPCHORD && track.artist.isNotBlank()) {
-            builder.setSubText("UpChord")
+        if ((options.dynamicPlus || options.style == STYLE_UPCHORD) && track.artist.isNotBlank()) {
+            builder.setSubText(if (options.dynamicPlus) "Dynamic+" else "UpChord")
+        }
+
+        if (progressSec != null) {
+            builder.setProgress(progressSec.second, progressSec.first.coerceAtMost(progressSec.second), false)
         }
 
         if (chipText == null && end > 0L) {
@@ -323,24 +402,38 @@ internal object IslandLiveUpdate {
             builder.setShowWhen(false)
         }
 
-        if (art != null && options.artStyle != ART_HIDDEN) {
+        if (art != null && (options.dynamicPlus || options.artStyle != ART_HIDDEN)) {
             builder.setLargeIcon(Icon.createWithBitmap(art))
         }
 
-        when (options.buttons) {
-            BUTTONS_FULL -> {
-                builder.addAction(
-                    action(context, R.drawable.ic_widget_previous, R.string.island_previous, MediaWidgetActions.ACTION_PREVIOUS),
-                )
-                builder.addAction(playPauseAction(context, track.isPlaying))
-                builder.addAction(
-                    action(context, R.drawable.ic_widget_next, R.string.island_next_track, MediaWidgetActions.ACTION_NEXT),
-                )
+        if (options.dynamicPlus) {
+            val likeIcon = if (track.isLiked) R.drawable.ic_widget_star_filled else R.drawable.ic_widget_star
+            builder.addAction(
+                action(context, likeIcon, R.string.like, MediaWidgetActions.ACTION_LIKE),
+            )
+            builder.addAction(
+                action(context, R.drawable.ic_widget_previous, R.string.island_previous, MediaWidgetActions.ACTION_PREVIOUS),
+            )
+            builder.addAction(playPauseAction(context, track.isPlaying))
+            builder.addAction(
+                action(context, R.drawable.ic_widget_next, R.string.island_next_track, MediaWidgetActions.ACTION_NEXT),
+            )
+        } else {
+            when (options.buttons) {
+                BUTTONS_FULL -> {
+                    builder.addAction(
+                        action(context, R.drawable.ic_widget_previous, R.string.island_previous, MediaWidgetActions.ACTION_PREVIOUS),
+                    )
+                    builder.addAction(playPauseAction(context, track.isPlaying))
+                    builder.addAction(
+                        action(context, R.drawable.ic_widget_next, R.string.island_next_track, MediaWidgetActions.ACTION_NEXT),
+                    )
+                }
+                BUTTONS_PLAY_ONLY -> {
+                    builder.addAction(playPauseAction(context, track.isPlaying))
+                }
+                BUTTONS_NONE -> Unit
             }
-            BUTTONS_PLAY_ONLY -> {
-                builder.addAction(playPauseAction(context, track.isPlaying))
-            }
-            BUTTONS_NONE -> Unit
         }
 
         return builder.build()

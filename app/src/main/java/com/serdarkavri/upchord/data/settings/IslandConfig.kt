@@ -34,6 +34,8 @@ data class IslandConfig(
     val window: Int = WINDOW_OVAL,
     /** Side micro-animation on the closed capsule: one of the BAR_ANIM_ styles. */
     val barAnimStyle: Int = BAR_ANIM_IOS_WAVE,
+    /** Dynamic+: album-tinted ambient glow card, mini app badge, flat scrubber, and 5-button bar. */
+    val dynamicPlus: Boolean = false,
 ) {
     fun toJson(): String = JSONObject()
         .put("mode", mode)
@@ -55,6 +57,7 @@ data class IslandConfig(
         .put("autoCollapseSec", autoCollapseSec)
         .put("window", window)
         .put("barAnimStyle", barAnimStyle)
+        .put("dynamicPlus", dynamicPlus)
         .toString()
 
     companion object {
@@ -159,6 +162,7 @@ data class IslandConfig(
                 autoCollapseSec = json.optInt("autoCollapseSec", base.autoCollapseSec).coerceIn(1, 10),
                 window = json.optInt("window", base.window).coerceIn(WINDOW_ROUNDED, WINDOW_CAPSULE),
                 barAnimStyle = json.optInt("barAnimStyle", base.barAnimStyle).coerceIn(BAR_ANIM_IOS_WAVE, BAR_ANIM_ORBIT_RING),
+                dynamicPlus = json.optBoolean("dynamicPlus", base.dynamicPlus),
             )
         }.getOrNull()
     }

@@ -1656,6 +1656,22 @@ fun SettingsScreen(
                 )
             }
             if (islandOn) {
+                val islandPlus by AppSettings.dynamicIslandPlus.collectAsStateWithLifecycle()
+                val islandPlusTitle = stringResource(R.string.dynamic_island_plus)
+                row(islandPlusTitle, "dynamic island", "dynamic+", "plus", "glow", "sistem", "ada", "badge") {
+                    SettingsRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = islandPlusTitle,
+                        subtitle = stringResource(R.string.dynamic_island_plus_desc),
+                        trailing = {
+                            IosSwitch(
+                                checked = islandPlus,
+                                onCheckedChange = AppSettings::setDynamicIslandPlus,
+                            )
+                        },
+                        onClick = { AppSettings.setDynamicIslandPlus(!islandPlus) },
+                    )
+                }
                 if (IslandLiveUpdate.supported) {
                     val islandLiveUpdate by AppSettings.dynamicIslandLiveUpdate.collectAsStateWithLifecycle()
                     val systemIslandActive = islandMode == IslandConfig.MODE_SYSTEM && islandLiveUpdate

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaRouter2
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -28,6 +29,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +44,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -135,7 +142,7 @@ private const val OPEN_SIDE_MARGIN_DP = 13f
 internal class Slot(val x: Float, val y: Float, val w: Float, val h: Float)
 
 /** The island's parts, so the layout can tell its children apart. */
-private enum class Part { BACKDROP, ART, BARS, PLAY, PREV, NEXT, SHUFFLE, CAPTION, DEVICE, TEXT, PROGRESS }
+private enum class Part { BACKDROP, ART, BARS, PLAY, PREV, NEXT, SHUFFLE, DISLIKE, PLUS_HEADER, CAPTION, DEVICE, TEXT, PROGRESS }
 
 /**
  * The size and place of everything in the island, closed and open, in dp.
@@ -175,6 +182,8 @@ internal class IslandMetrics(
     val text: Slot,
     val progress: Slot,
     val playWhenClosed: Boolean,
+    val plusHeader: Slot? = null,
+    val dislike: Slot? = null,
 )
 
 private fun IslandMetrics.slots(part: Part): Pair<Slot, Slot> = when (part) {
@@ -185,6 +194,8 @@ private fun IslandMetrics.slots(part: Part): Pair<Slot, Slot> = when (part) {
     Part.PREV -> prev to prev
     Part.NEXT -> next to next
     Part.SHUFFLE -> shuffle to shuffle
+    Part.DISLIKE -> (dislike ?: next) to (dislike ?: next)
+    Part.PLUS_HEADER -> (plusHeader ?: text) to (plusHeader ?: text)
     Part.CAPTION -> (caption ?: text) to (caption ?: text)
     Part.DEVICE -> device to device
     Part.TEXT -> text to text
@@ -259,6 +270,45 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
             min(screenW - 2f * OPEN_SIDE_MARGIN_DP, 420f * s)
         },
     )
+    if (config.dynamicPlus) {
+        val padX = 20f * s
+        val innerW = expandedW - 2f * padX
+        val headerH = max(52f * s, (15.5f + 12.5f) * t * LINE + 4f * s)
+        val plusHeader = Slot(padX, 16f * s, innerW, headerH)
+        val progressH = 16f * s + 12f * t * LINE
+        val progress = Slot(padX, plusHeader.y + headerH + 12f * s, innerW, progressH)
+        val button = 42f * i
+        val controlsY = progress.y + progressH + 6f * s
+        val step = ((innerW - button) / 4f).coerceAtLeast(button * 0.85f)
+        fun plusBtn(n: Int) = Slot(padX + n * step, controlsY, button, button)
+        val expandedH = controlsY + button + 14f * s
+        return IslandMetrics(
+            layout = layout,
+            compactW = compactW,
+            compactH = compactH,
+            expandedW = expandedW,
+            expandedH = expandedH,
+            drop = openDropDp(config, geo, compactH, layout),
+            compactRadius = compactH / 2f * (config.capsule / 100f),
+            expandedRadius = 32f * s,
+            expandedSmooth = 3.2f,
+            backdrop = artClosed to Slot(0f, 0f, expandedW, expandedH),
+            art = artClosed,
+            bars = barsClosed,
+            play = (playClosed ?: plusBtn(2)) to plusBtn(2),
+            prev = plusBtn(1),
+            next = plusBtn(3),
+            shuffle = plusBtn(0),
+            caption = caption,
+            device = plusHeader,
+            text = plusHeader,
+            progress = progress,
+            playWhenClosed = playClosed != null,
+            plusHeader = plusHeader,
+            dislike = plusBtn(4),
+        )
+    }
+
     // The capsule's round ends reach further in, so its content sits further in.
     val padX = when (config.window) {
         IslandConfig.WINDOW_CAPSULE -> 44f * s
@@ -429,12 +479,23 @@ internal fun IslandPill(
         animationSpec = spring(dampingRatio = damping, stiffness = 520f * k),
         label = "island",
     )
+    val dynamicPlus = config.dynamicPlus
     // The artwork's colour paints the wave whatever the island's own colours are.
     val artColor = rememberArtColor(track.artworkUrl, enabled = true)
+    val plusAccent by animateColorAsState(
+        targetValue = artColor?.let(::vivid) ?: Color(0xFF34C759),
+        animationSpec = tween(420),
+        label = "plusAccent",
+    )
     val colors = islandColors(config, artColor.takeIf { config.colorMode == IslandConfig.COLOR_ALBUM }, context)
     // Plain has no colour of its own: its line is the text's.
-    val wave = if (config.style == IslandConfig.STYLE_PLAIN) colors.content else artColor?.let(::vivid) ?: colors.accent
+    val wave = when {
+        dynamicPlus -> Color.White
+        config.style == IslandConfig.STYLE_PLAIN -> colors.content
+        else -> artColor?.let(::vivid) ?: colors.accent
+    }
     val shape = remember(metrics) { MorphShape(open, metrics) }
+    val s = config.scale / 100f
     val t = config.textScale / 100f
     fun sp(dp: Float): TextUnit = with(density) { dp.dp.toSp() }
 
@@ -481,8 +542,8 @@ internal fun IslandPill(
                 layout(placeable.width, placeable.height + drop) { placeable.place(0, drop) }
             }
             .clip(shape)
-            .background(colors.fill)
-            .then(colors.sheen?.let { Modifier.background(it) } ?: Modifier)
+            .background(if (dynamicPlus) Color(0xFF0A0B0E) else colors.fill)
+            .then(if (!dynamicPlus) colors.sheen?.let { Modifier.background(it) } ?: Modifier else Modifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -490,21 +551,32 @@ internal fun IslandPill(
                 onLongClick = onLongPress,
             )
             // The rim last, so it is drawn over the artwork too.
-            .then(colors.rim?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier),
+            .then(
+                if (dynamicPlus) {
+                    Modifier.border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape)
+                } else {
+                    colors.rim?.let { Modifier.border(BorderStroke(1.dp, it), shape) } ?: Modifier
+                },
+            ),
         content = {
             // Laid out at the card's own size on every frame and only faded:
             // scaled from the artwork's slot it stretched, and left a strip of
             // bare card beside it while the outline caught up.
             val showIslandArt by com.serdarkavri.upchord.data.settings.AppSettings.dynamicIslandShowArt.collectAsState()
-            Box(Modifier.layoutId(Part.BACKDROP).graphicsLayer { alpha = fade(open.value, 0.1f, 0.6f) }) {
-                if (!plain && showIslandArt) IslandBackdrop(track.artworkUrl, colors.scrim)
+            Box(Modifier.layoutId(Part.BACKDROP).graphicsLayer { alpha = fade(open.value, 0.08f, 0.55f) }) {
+                if (dynamicPlus) {
+                    DynamicPlusBackdrop(plusAccent)
+                } else if (!plain && showIslandArt) {
+                    IslandBackdrop(track.artworkUrl, colors.scrim)
+                }
             }
             Box(Modifier.layoutId(Part.ART).morph(open, metrics.art to metrics.art) { f -> 1f - fade(f, 0.05f, 0.45f) }) {
                 if (showIslandArt) {
                     IslandArt(
                         url = track.artworkUrl,
-                        shapeKind = config.artShape,
-                        spinning = config.style == IslandConfig.STYLE_EXPRESSIVE &&
+                        shapeKind = if (dynamicPlus) IslandConfig.SHAPE_ROUNDED else config.artShape,
+                        spinning = !dynamicPlus &&
+                            config.style == IslandConfig.STYLE_EXPRESSIVE &&
                             playing &&
                             config.artShape >= IslandConfig.SHAPE_COOKIE,
                     )
@@ -515,45 +587,79 @@ internal fun IslandPill(
                     if (metrics.bars == null) 0f else 1f - fade(f, 0f, 0.4f)
                 },
             ) {
-                EqualizerBars(playing, colors.bars, config.barAnimStyle)
+                EqualizerBars(playing, if (dynamicPlus) plusAccent else colors.bars, config.barAnimStyle)
             }
-            Box(
-                Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.62f, 0.96f) },
-            ) {
-                DeviceRow(colors.content, t, enabled = live, onClick = {
-                    onInteract()
-                    showOutputSwitcher(context)
-                })
-            }
-            Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.62f, 0.96f) }) {
-                TitleRow(track, colors, t, expanded)
+            if (dynamicPlus && metrics.plusHeader != null) {
+                Box(
+                    Modifier.layoutId(Part.PLUS_HEADER).morph(open, metrics.plusHeader to metrics.plusHeader, rise = true) { f ->
+                        fade(f, 0.55f, 0.94f)
+                    },
+                ) {
+                    DynamicPlusHeaderRow(
+                        track = track,
+                        accent = plusAccent,
+                        playing = playing,
+                        animStyle = config.barAnimStyle,
+                        textScale = t,
+                        scale = s,
+                        expanded = expanded,
+                    )
+                }
+            } else {
+                Box(
+                    Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.62f, 0.96f) },
+                ) {
+                    DeviceRow(colors.content, t, enabled = live, onClick = {
+                        onInteract()
+                        showOutputSwitcher(context)
+                    })
+                }
+                Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.62f, 0.96f) }) {
+                    TitleRow(track, colors, t, expanded)
+                }
             }
             Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.65f, 0.98f) }) {
                 IslandProgress(
                     controls,
                     track,
                     expanded,
-                    colors,
+                    if (dynamicPlus) colors.copy(content = Color.White, secondary = Color.White.copy(alpha = 0.72f)) else colors,
                     wave,
                     t,
                     onInteract,
                     interactive = live,
                     playing = playing,
-                    flat = plain,
+                    flat = plain || dynamicPlus,
                 )
             }
+            var likedLocal by remember(track.mediaId, track.isLiked) { mutableStateOf(track.isLiked) }
             Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.74f, 0.98f) }) {
-                IslandButton(
-                    icon = Icons.Rounded.Shuffle,
-                    label = stringResource(R.string.shuffle),
-                    enabled = live,
-                    active = true,
-                    tint = if (shuffle == true) wave else colors.content.copy(alpha = 0.6f),
-                    container = colors.content.copy(alpha = if (shuffle == true) 0.22f else 0.12f),
-                ) {
-                    onInteract()
-                    controls.toggleShuffle()
-                    shuffle = shuffle?.not()
+                if (dynamicPlus) {
+                    IslandButton(
+                        icon = Icons.Rounded.ThumbUp,
+                        label = stringResource(R.string.like),
+                        enabled = live,
+                        active = true,
+                        tint = if (likedLocal) plusAccent else Color.White.copy(alpha = 0.90f),
+                        container = Color.Transparent,
+                    ) {
+                        onInteract()
+                        likedLocal = !likedLocal
+                        controls.toggleLike()
+                    }
+                } else {
+                    IslandButton(
+                        icon = Icons.Rounded.Shuffle,
+                        label = stringResource(R.string.shuffle),
+                        enabled = live,
+                        active = true,
+                        tint = if (shuffle == true) wave else colors.content.copy(alpha = 0.6f),
+                        container = colors.content.copy(alpha = if (shuffle == true) 0.22f else 0.12f),
+                    ) {
+                        onInteract()
+                        controls.toggleShuffle()
+                        shuffle = shuffle?.not()
+                    }
                 }
             }
             Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.74f, 0.98f) }) {
@@ -562,8 +668,8 @@ internal fun IslandPill(
                     label = stringResource(R.string.island_previous),
                     enabled = live,
                     active = track.hasPrevious,
-                    tint = colors.content,
-                    container = colors.content.copy(alpha = 0.12f),
+                    tint = if (dynamicPlus) Color.White else colors.content,
+                    container = if (dynamicPlus) Color.Transparent else colors.content.copy(alpha = 0.12f),
                 ) {
                     onInteract()
                     controls.previous()
@@ -574,15 +680,29 @@ internal fun IslandPill(
                     if (metrics.playWhenClosed) 1f else fade(f, 0.74f, 0.98f)
                 },
             ) {
-                PlayButton(
-                    playing = playing,
-                    open = open,
-                    colors = colors,
-                    enabled = live || (!expanded && armed && metrics.playWhenClosed),
-                ) {
-                    onInteract()
-                    // What the button shows is what it does.
-                    if (playing) controls.pause() else controls.play()
+                if (dynamicPlus) {
+                    IslandButton(
+                        icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        label = stringResource(if (playing) R.string.island_pause else R.string.island_play),
+                        enabled = live || (!expanded && armed && metrics.playWhenClosed),
+                        active = true,
+                        tint = Color.White,
+                        container = Color.Transparent,
+                    ) {
+                        onInteract()
+                        if (playing) controls.pause() else controls.play()
+                    }
+                } else {
+                    PlayButton(
+                        playing = playing,
+                        open = open,
+                        colors = colors,
+                        enabled = live || (!expanded && armed && metrics.playWhenClosed),
+                    ) {
+                        onInteract()
+                        // What the button shows is what it does.
+                        if (playing) controls.pause() else controls.play()
+                    }
                 }
             }
             Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.74f, 0.98f) }) {
@@ -591,11 +711,26 @@ internal fun IslandPill(
                     label = stringResource(R.string.island_next_track),
                     enabled = live,
                     active = track.hasNext,
-                    tint = colors.content,
-                    container = colors.content.copy(alpha = 0.12f),
+                    tint = if (dynamicPlus) Color.White else colors.content,
+                    container = if (dynamicPlus) Color.Transparent else colors.content.copy(alpha = 0.12f),
                 ) {
                     onInteract()
                     controls.next()
+                }
+            }
+            if (dynamicPlus && metrics.dislike != null) {
+                Box(Modifier.layoutId(Part.DISLIKE).morph(open, metrics.dislike to metrics.dislike) { f -> fade(f, 0.74f, 0.98f) }) {
+                    IslandButton(
+                        icon = Icons.Rounded.ThumbDown,
+                        label = stringResource(R.string.island_dislike),
+                        enabled = live,
+                        active = true,
+                        tint = Color.White.copy(alpha = 0.90f),
+                        container = Color.Transparent,
+                    ) {
+                        onInteract()
+                        controls.dislike()
+                    }
                 }
             }
             metrics.caption?.let { caption ->
@@ -662,6 +797,7 @@ internal fun IslandPill(
                         part == Part.SHUFFLE ||
                         part == Part.PREV ||
                         part == Part.NEXT ||
+                        part == Part.DISLIKE ||
                         (part == Part.PLAY && !metrics.playWhenClosed)
                     val yDp = if (bottomAnchored) to.y + openShiftY else mix(from.y, to.y, f)
                     placeable.place(
@@ -907,6 +1043,7 @@ internal fun rememberIslandConfig(): IslandConfig {
     val autoCollapseSec by AppSettings.dynamicIslandAutoCollapseSec.collectAsState()
     val window by AppSettings.dynamicIslandWindow.collectAsState()
     val barAnimStyle by AppSettings.dynamicIslandBarAnim.collectAsState()
+    val dynamicPlus by AppSettings.dynamicIslandPlus.collectAsState()
     return IslandConfig(
         mode = mode,
         layout = layout,
@@ -927,6 +1064,7 @@ internal fun rememberIslandConfig(): IslandConfig {
         autoCollapseSec = autoCollapseSec,
         window = window,
         barAnimStyle = barAnimStyle,
+        dynamicPlus = dynamicPlus,
     )
 }
 
@@ -987,6 +1125,124 @@ private fun IslandArt(url: String?, shapeKind: Int, spinning: Boolean) {
 }
 
 /** The open island's background: the artwork, filling the card, under a scrim that keeps the text readable. */
+/** Dynamic+ expanded ambient backdrop: deep obsidian top-left blooming into luminous album-accent bottom-right glow. */
+@Composable
+private fun DynamicPlusBackdrop(accent: Color) {
+    Spacer(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Color(0xFF0E1014))
+                val r1 = max(size.width, size.height) * 0.95f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.68f), accent.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width * 0.82f, size.height * 0.92f),
+                        radius = r1,
+                    ),
+                    radius = r1,
+                    center = Offset(size.width * 0.82f, size.height * 0.92f),
+                )
+                val r2 = max(size.width, size.height) * 0.72f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.36f), Color.Transparent),
+                        center = Offset(size.width * 0.24f, size.height * 0.98f),
+                        radius = r2,
+                    ),
+                    radius = r2,
+                    center = Offset(size.width * 0.24f, size.height * 0.98f),
+                )
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0x66000000), Color.Transparent, Color(0x22000000)),
+                    ),
+                )
+            },
+    )
+}
+
+/** Dynamic+ header row: rounded cover with overlapping mini UpChord badge, bold title/artist, and live colored waveform. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DynamicPlusHeaderRow(
+    track: MediaWidgetSnapshot,
+    accent: Color,
+    playing: Boolean,
+    animStyle: Int,
+    textScale: Float,
+    scale: Float,
+    expanded: Boolean,
+) {
+    val density = LocalDensity.current
+    val artSize = (50f * scale).dp
+    val badgeSize = (18f * scale).dp
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(artSize)) {
+            AsyncImage(
+                model = track.artworkUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                placeholder = ColorPainter(Color(0xFF1F2229)),
+                error = ColorPainter(Color(0xFF1F2229)),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(badgeSize)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFA2D48))
+                    .border(1.5.dp, Color(0xFF101216), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_logo),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.fillMaxSize(0.58f),
+                )
+            }
+        }
+        Spacer(Modifier.width((12f * scale).dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = track.title.ifBlank { stringResource(R.string.app_name) },
+                color = Color.White,
+                fontSize = with(density) { (15.5f * textScale).dp.toSp() },
+                lineHeight = with(density) { (15.5f * textScale * LINE).dp.toSp() },
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.then(if (expanded) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
+            )
+            if (track.artist.isNotBlank()) {
+                Text(
+                    text = track.artist,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = with(density) { (12.5f * textScale).dp.toSp() },
+                    lineHeight = with(density) { (12.5f * textScale * LINE).dp.toSp() },
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width((10f * scale).dp))
+        Box(modifier = Modifier.size(width = (26f * scale).dp, height = (18f * scale).dp)) {
+            EqualizerBars(playing, accent, animStyle)
+        }
+    }
+}
+
 @Composable
 private fun IslandBackdrop(url: String?, scrim: Color) {
     var last by remember { mutableStateOf<Painter?>(null) }

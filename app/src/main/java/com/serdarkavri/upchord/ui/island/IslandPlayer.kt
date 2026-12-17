@@ -47,6 +47,10 @@ internal interface IslandControls {
     fun shuffleOn(): Boolean? = null
 
     fun toggleShuffle() = Unit
+
+    fun toggleLike() = Unit
+
+    fun dislike() = Unit
 }
 
 /**
@@ -196,4 +200,8 @@ internal object IslandPlayer : IslandControls {
         val connected = current() ?: return
         connected.shuffleModeEnabled = !connected.shuffleModeEnabled
     }
+
+    override fun toggleLike() = send(MediaWidgetActions.ACTION_LIKE)
+
+    override fun dislike() = send(MediaWidgetActions.ACTION_DISLIKE)
 }

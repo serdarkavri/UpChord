@@ -13,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.serdarkavri.upchord.playback.ACTION_TOGGLE_DISLIKE
 import com.serdarkavri.upchord.playback.ACTION_TOGGLE_FAVORITE
 import com.serdarkavri.upchord.playback.ACTION_TOGGLE_SHUFFLE
 import com.serdarkavri.upchord.playback.PlaybackService
@@ -85,6 +86,7 @@ class MediaWidgetActions : BroadcastReceiver() {
         const val ACTION_NEXT = "com.serdarkavri.upchord.widget.NEXT"
         const val ACTION_PREVIOUS = "com.serdarkavri.upchord.widget.PREVIOUS"
         const val ACTION_LIKE = "com.serdarkavri.upchord.widget.LIKE"
+        const val ACTION_DISLIKE = "com.serdarkavri.upchord.widget.DISLIKE"
         const val ACTION_SHUFFLE = "com.serdarkavri.upchord.widget.SHUFFLE"
 
         fun pendingIntent(context: Context, action: String): PendingIntent =
@@ -99,7 +101,7 @@ class MediaWidgetActions : BroadcastReceiver() {
             )
 
         private val ACTIONS =
-            listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREVIOUS, ACTION_LIKE, ACTION_SHUFFLE)
+            listOf(ACTION_TOGGLE, ACTION_NEXT, ACTION_PREVIOUS, ACTION_LIKE, ACTION_DISLIKE, ACTION_SHUFFLE)
 
         private const val REQUEST_BASE = 100
 
@@ -146,6 +148,10 @@ internal fun MediaController.runWidgetAction(action: String) {
         // republishes the widget state when it has.
         MediaWidgetActions.ACTION_LIKE -> sendCustomCommand(
             SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY),
+            Bundle.EMPTY,
+        )
+        MediaWidgetActions.ACTION_DISLIKE -> sendCustomCommand(
+            SessionCommand(ACTION_TOGGLE_DISLIKE, Bundle.EMPTY),
             Bundle.EMPTY,
         )
         MediaWidgetActions.ACTION_SHUFFLE -> sendCustomCommand(

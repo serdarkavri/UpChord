@@ -1741,6 +1741,9 @@
     <string name="update_check_failed">Şu an denetlenemedi — tekrar denemek için dokun</string>
     <string name="dynamic_island_show_art">Albüm kapağı</string>
     <string name="dynamic_island_show_art_subtitle">UpChord Dinamik Adası\'nda albüm kapağını göster</string>
+    <string name="dynamic_island_plus">Dynamic+</string>
+    <string name="dynamic_island_plus_desc">Dinamik Ada ve Sistem Adası için kapak renginde parlak kart, mini uygulama rozeti, akıcı ilerleme çubuğu ve 5'li kontrol çubuğu</string>
+    <string name="island_dislike">Beğenme</string>
     <string name="island_system_style">Tasarım stili</string>
     <string name="island_system_style_desc">Sistem Dinamik Adası için görünüm teması</string>
     <string name="island_system_style_system">Sistem</string>

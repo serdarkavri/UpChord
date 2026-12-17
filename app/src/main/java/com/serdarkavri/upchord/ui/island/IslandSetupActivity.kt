@@ -564,6 +564,13 @@ private fun LookStep(draft: IslandConfig, update: Update) {
         IslandConfig.WINDOW_CAPSULE,
     )
     Column {
+        SetupSwitch(
+            title = stringResource(R.string.dynamic_island_plus),
+            body = stringResource(R.string.dynamic_island_plus_desc),
+            checked = draft.dynamicPlus,
+            onChange = { on -> update { it.copy(dynamicPlus = on) } },
+        )
+        Spacer(Modifier.height(14.dp))
         SectionLabel(stringResource(R.string.island_theme))
         ChoiceGrid(
             options = listOf(
@@ -676,6 +683,12 @@ private fun PermissionsStep(draft: IslandConfig, resumes: Int) {
                 body = stringResource(R.string.island_live_update_toggle_desc),
                 checked = liveUpdateEnabled,
                 onChange = AppSettings::setDynamicIslandLiveUpdate,
+            )
+            SetupSwitch(
+                title = stringResource(R.string.dynamic_island_plus),
+                body = stringResource(R.string.dynamic_island_plus_desc),
+                checked = draft.dynamicPlus,
+                onChange = { on -> update { it.copy(dynamicPlus = on) } },
             )
             if (liveUpdateEnabled) {
                 val liveOn = remember(resumes, asked) { IslandLiveUpdate.allowed(context) }

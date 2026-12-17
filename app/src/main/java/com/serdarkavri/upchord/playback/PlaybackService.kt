@@ -231,6 +231,7 @@ const val EXTRA_SWAP_MEDIA_ITEM = "bitchord.swap.media_item"
 private const val WATCH_SESSION_FOREGROUND_MS = 6 * 60 * 60 * 1000L
 
 const val ACTION_TOGGLE_FAVORITE = "com.serdarkavri.upchord.action.TOGGLE_FAVORITE"
+const val ACTION_TOGGLE_DISLIKE = "com.serdarkavri.upchord.action.TOGGLE_DISLIKE"
 
 /** Session command used by the media notification's and the 4×1 widget's Shuffle button. */
 const val ACTION_TOGGLE_SHUFFLE = "com.serdarkavri.upchord.action.TOGGLE_SHUFFLE"
@@ -856,6 +857,7 @@ class PlaybackService : MediaLibraryService() {
     private val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
     private val clearBoundedContextCommand = SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY)
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
+    private val dislikeCommand = SessionCommand(ACTION_TOGGLE_DISLIKE, Bundle.EMPTY)
     private val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
     private val startStationCommand = SessionCommand(ACTION_START_STATION, Bundle.EMPTY)
@@ -4006,6 +4008,29 @@ class PlaybackService : MediaLibraryService() {
                     LikeState.set(videoId, previous)
                     refreshCustomLayouts()
                     TrackLog.w("UpChord", "notification favorite failed: ${it.message}", about = videoId)
+                }
+        }
+    }
+
+    private fun toggleDislikeFromNotification(videoId: String) {
+        favoriteActionJob?.cancel()
+        val previous = LikeState.overrides.value[videoId] ?: LikeStatus.INDIFFERENT
+        val target = if (previous == LikeStatus.DISLIKE) {
+            LikeStatus.INDIFFERENT
+        } else {
+            LikeStatus.DISLIKE
+        }
+        LikeState.set(videoId, target)
+        refreshCustomLayouts()
+        if (target == LikeStatus.DISLIKE) {
+            player?.takeIf { it.hasNextMediaItem() }?.seekToNextMediaItem()
+        }
+        favoriteActionJob = scope.launch {
+            YtMusicRepository.rate(videoId, target)
+                .onFailure {
+                    LikeState.set(videoId, previous)
+                    refreshCustomLayouts()
+                    TrackLog.w("UpChord", "notification dislike failed: ${it.message}", about = videoId)
                 }
         }
     }
@@ -9535,6 +9560,7 @@ class PlaybackService : MediaLibraryService() {
             val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                 .buildUpon()
                 .add(favoriteCommand)
+                .add(dislikeCommand)
                 .add(boundedContextCommand)
                 .add(clearBoundedContextCommand)
                 .add(autoplayCommand)
@@ -9652,6 +9678,14 @@ class PlaybackService : MediaLibraryService() {
                             OfflinePlaylists.toggleLike(song)
                         } else {
                             toggleFavoriteFromNotification(item.mediaId)
+                        }
+                    }
+                ACTION_TOGGLE_DISLIKE -> session.player.currentMediaItem
+                    ?.let { item ->
+                        if (item.toSong().localUri == null) {
+                            toggleDislikeFromNotification(item.mediaId)
+                        } else {
+                            session.player.takeIf { it.hasNextMediaItem() }?.seekToNextMediaItem()
                         }
                     }
                 else -> return Futures.immediateFuture(
