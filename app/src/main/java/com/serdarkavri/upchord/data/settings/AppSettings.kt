@@ -1339,7 +1339,7 @@ object AppSettings {
             KEY_DYNAMIC_ISLAND_LAYOUT,
             if (storedAlign == 3) IslandConfig.LAYOUT_CAMERA else IslandConfig.LAYOUT_CLASSIC,
         ).coerceIn(0, 2)
-        dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(0, 1)
+        dynamicIslandMode.value = prefs.getInt(KEY_DYNAMIC_ISLAND_MODE, IslandConfig.MODE_UPCHORD).coerceIn(IslandConfig.MODE_UPCHORD, IslandConfig.MODE_GENERAL_SYSTEM)
         dynamicIslandLiveUpdate.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_UPDATE, defaultDynamicIslandLiveUpdate())
         dynamicIslandLiveShowTimer.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_LIVE_SHOW_TIMER, false)
         dynamicIslandLiveStyle.value = prefs.getInt(KEY_DYNAMIC_ISLAND_LIVE_STYLE, 0).coerceIn(0, 3)
@@ -2551,7 +2551,7 @@ object AppSettings {
     }
 
     fun setDynamicIslandMode(value: Int) {
-        val mode = value.coerceIn(0, 1)
+        val mode = value.coerceIn(IslandConfig.MODE_UPCHORD, IslandConfig.MODE_GENERAL_SYSTEM)
         dynamicIslandMode.value = mode
         prefs.edit().putInt(KEY_DYNAMIC_ISLAND_MODE, mode).apply()
     }

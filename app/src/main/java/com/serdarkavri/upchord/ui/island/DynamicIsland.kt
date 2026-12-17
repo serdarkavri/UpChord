@@ -242,6 +242,9 @@ object DynamicIsland {
 
     private fun decide(application: Application, input: Inputs): Mode = when {
         !input.enabled -> Mode.HIDE
+        // General System Dynamic Island (Vivo OriginOS, Samsung Now Bar, HyperOS, OxygenOS):
+        // the phone's own system island renders UpChord's MediaSession notification directly.
+        input.mode == IslandConfig.MODE_GENERAL_SYSTEM -> Mode.HIDE
         // Up over the app too, the player included: only the setup screen, with
         // its own preview in the island's place, sends it away.
         input.setupOpen || isLandscape(application) || isLocked(application) -> Mode.HIDE
@@ -313,16 +316,23 @@ object DynamicIsland {
         } else {
             IslandPlayer.refresh()
         }
-        if (input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported) {
-            removeOverlay()
-            if (input.liveUpdate) {
-                IslandLiveUpdate.show(application, input.track, input.liveOptions)
-            } else {
+        when {
+            input.mode == IslandConfig.MODE_GENERAL_SYSTEM -> {
+                removeOverlay()
                 IslandLiveUpdate.hide(application)
             }
-        } else {
-            IslandLiveUpdate.hide(application)
-            ensureOverlay(application)
+            input.mode == IslandConfig.MODE_SYSTEM && IslandLiveUpdate.supported -> {
+                removeOverlay()
+                if (input.liveUpdate) {
+                    IslandLiveUpdate.show(application, input.track, input.liveOptions)
+                } else {
+                    IslandLiveUpdate.hide(application)
+                }
+            }
+            else -> {
+                IslandLiveUpdate.hide(application)
+                ensureOverlay(application)
+            }
         }
     }
 

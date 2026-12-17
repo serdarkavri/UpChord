@@ -1656,6 +1656,42 @@ fun SettingsScreen(
                 )
             }
             if (islandOn) {
+                val generalSystemActive = islandMode == IslandConfig.MODE_GENERAL_SYSTEM
+                val generalSystemTitle = stringResource(R.string.island_general_system_toggle)
+                val toggleGeneralSystem: (Boolean) -> Unit = { enable ->
+                    if (enable) {
+                        AppSettings.setDynamicIslandMode(IslandConfig.MODE_GENERAL_SYSTEM)
+                        AppSettings.setDynamicIslandLiveUpdate(false)
+                    } else if (islandMode == IslandConfig.MODE_GENERAL_SYSTEM) {
+                        AppSettings.setDynamicIslandMode(IslandConfig.MODE_UPCHORD)
+                    }
+                }
+                row(
+                    generalSystemTitle,
+                    "dynamic island",
+                    "genel",
+                    "sistem",
+                    "system",
+                    "originos",
+                    "vivo",
+                    "hyperos",
+                    "oxygenos",
+                    "now bar",
+                    "ada",
+                ) {
+                    SettingsRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = generalSystemTitle,
+                        subtitle = stringResource(R.string.island_general_system_toggle_desc),
+                        trailing = {
+                            IosSwitch(
+                                checked = generalSystemActive,
+                                onCheckedChange = toggleGeneralSystem,
+                            )
+                        },
+                        onClick = { toggleGeneralSystem(!generalSystemActive) },
+                    )
+                }
                 val islandPlus by AppSettings.dynamicIslandPlus.collectAsStateWithLifecycle()
                 val islandPlusTitle = stringResource(R.string.dynamic_island_plus)
                 row(islandPlusTitle, "dynamic island", "dynamic+", "plus", "glow", "sistem", "ada", "badge") {

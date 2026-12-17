@@ -1669,6 +1669,10 @@
     <string name="dynamic_island_plus">Dynamic+</string>
     <string name="dynamic_island_plus_desc">Album-tinted ambient glow card, mini app badge, clean scrubber, and 5-button controls for both Dynamic Island and System Island</string>
     <string name="island_dislike">Dislike</string>
+    <string name="island_general_system_toggle">Use General System Dynamic Island</string>
+    <string name="island_general_system_toggle_desc">Uses the built-in system media island on supported devices (Vivo OriginOS, Samsung Now Bar, HyperOS, OxygenOS)</string>
+    <string name="island_type_general_system">General System Dynamic Island</string>
+    <string name="island_type_general_system_desc">Lets your phone\'s native media island (OriginOS, One UI Now Bar, HyperOS, OxygenOS) display playback without an overlay.</string>
     <string name="island_system_style">Design style</string>
     <string name="island_system_style_desc">Visual theme for the System Dynamic Island card</string>
     <string name="island_system_style_system">System</string>

@@ -1,5 +1,9 @@
 # Memory.md — UpChord project memory
 
+## v2.0.98 — Genel Sistem Dinamik Adasını Kullan Modu
+- **Yeni Mod (`IslandConfig.MODE_GENERAL_SYSTEM = 2`)**: `IslandConfig.kt`, `AppSettings.kt`, `DynamicIsland.kt`, `SettingsSheet.kt` ve `IslandSetupActivity.kt` içine **Genel Sistem Dinamik Adasını Kullan** seçeneği eklendi.
+- **OEM Yerel Ada Uyumluluğu**: Vivo OriginOS (Atomic Island), Samsung One UI (Now Bar), Xiaomi HyperOS, OnePlus OxygenOS gibi destekleyen cihazlarda UpChord üst katmanını ve Android 16 ek Live Update bildirimini gizleyerek cihazın kendi yerel sistem medya adasının UpChord `MediaSession` bildirimini doğrudan ve çakışmasız göstermesini sağlar.
+
 ## v2.0.97 — Gelişmiş Rust Müzik Tanıma + Arka Plan Tarama ve Bildirim
 - **Rust Akustik Parmak İzi Geliştirmeleri (`native/upchord_dsp/src/shazam.rs`)**: Mikrofon/ortam sesi için DC ofset temizleme, ~80 Hz 1. derece yüksek geçiren filtre (HPF) ve yumuşak `tanh` sınırlayıcılı RMS otomatik kazanç (AGC) ön işleme hattı (`preprocess_mic_audio`) eklendi; 2048 noktalı Hann penceresi `OnceLock` ile önbelleğe alındı; yerel parmak izi eşleştirmesinde ±1 çerçeve kayma toleransı ve düşük sesli mikrofon birim testi eklendi.
 - **Çok Aşamalı Tarama (`RustShazamEngine.kt`)**: 14 saniyeye kadar aşamalı tarama (3s → 6s → 9.5s genişletilmiş pencere → 14s + Whisper yedeği) ve sanatçı+başlık bulunamazsa yalnızca başlıkla ikinci YouTube Music araması eklendi.

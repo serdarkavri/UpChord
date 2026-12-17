@@ -301,7 +301,7 @@ private fun IslandSetupScreen(geo: IslandGeo, resumes: Int, onClose: () -> Unit)
     var saveAsDefaults by remember { mutableStateOf(true) }
     var previewOpen by remember { mutableStateOf(true) }
     val update: Update = { change -> draft = change(draft) }
-    val steps = if (draft.mode == IslandConfig.MODE_SYSTEM) {
+    val steps = if (draft.mode == IslandConfig.MODE_SYSTEM || draft.mode == IslandConfig.MODE_GENERAL_SYSTEM) {
         listOf(Step.TYPE, Step.PERMISSIONS, Step.DONE)
     } else {
         listOf(Step.TYPE, Step.LAYOUT, Step.LOOK, Step.SIZE, Step.PERMISSIONS, Step.DONE)
@@ -321,7 +321,7 @@ private fun IslandSetupScreen(geo: IslandGeo, resumes: Int, onClose: () -> Unit)
 
     val metrics = remember(draft, geo) { islandMetrics(draft, geo) }
     val stageTarget = when {
-        draft.mode == IslandConfig.MODE_SYSTEM -> 230f
+        draft.mode == IslandConfig.MODE_SYSTEM || draft.mode == IslandConfig.MODE_GENERAL_SYSTEM -> 230f
         metrics.layout == IslandConfig.LAYOUT_CORNER -> metrics.expandedH + 2f * CORNER_MARGIN_DP + 96f
         else -> islandTopDp(draft, geo, metrics.compactH, metrics.layout) + metrics.drop + metrics.expandedH + 56f
     }
@@ -509,6 +509,12 @@ private fun TypeStep(draft: IslandConfig, update: Update) {
             enabled = systemSupported,
             onClick = { update { it.copy(mode = IslandConfig.MODE_SYSTEM) } },
         ) { tint -> ChipGlyph(tint) }
+        OptionCard(
+            selected = draft.mode == IslandConfig.MODE_GENERAL_SYSTEM,
+            title = stringResource(R.string.island_type_general_system),
+            body = stringResource(R.string.island_type_general_system_desc),
+            onClick = { update { it.copy(mode = IslandConfig.MODE_GENERAL_SYSTEM) } },
+        ) { tint -> ChipGlyph(tint) }
     }
 }
 
@@ -661,7 +667,23 @@ private fun PermissionsStep(draft: IslandConfig, resumes: Int, update: Update) {
     }
     val above by DynamicIsland.accessibilityConnected.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (draft.mode == IslandConfig.MODE_SYSTEM) {
+        if (draft.mode == IslandConfig.MODE_GENERAL_SYSTEM) {
+            val notificationsOn = remember(resumes, asked) { IslandLiveUpdate.notificationsEnabled(context) }
+            PermissionRow(
+                title = stringResource(R.string.island_permission_notifications),
+                body = stringResource(R.string.island_permission_notifications_desc),
+                granted = notificationsOn,
+            ) {
+                if (Build.VERSION.SDK_INT >= 33 && asked == 0) {
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                }
+            }
+        } else if (draft.mode == IslandConfig.MODE_SYSTEM) {
             val notificationsOn = remember(resumes, asked) { IslandLiveUpdate.notificationsEnabled(context) }
             val liveUpdateEnabled by AppSettings.dynamicIslandLiveUpdate.collectAsState()
             PermissionRow(
@@ -751,7 +773,7 @@ private fun PreviewStage(
     val track = if (live.hasTrack) live else demo
     val controls: IslandControls = if (live.hasTrack) IslandPlayer else demoControls
     Box(modifier) {
-        if (config.mode == IslandConfig.MODE_SYSTEM) {
+        if (config.mode == IslandConfig.MODE_SYSTEM || config.mode == IslandConfig.MODE_GENERAL_SYSTEM) {
             SystemPreview(track, Modifier.fillMaxSize())
         } else {
             val layout = metrics.layout

@@ -1744,6 +1744,10 @@
     <string name="dynamic_island_plus">Dynamic+</string>
     <string name="dynamic_island_plus_desc">Dinamik Ada ve Sistem Adası için kapak renginde parlak kart, mini uygulama rozeti, akıcı ilerleme çubuğu ve 5\'li kontrol çubuğu</string>
     <string name="island_dislike">Beğenme</string>
+    <string name="island_general_system_toggle">Genel Sistem Dinamik Adasını Kullan</string>
+    <string name="island_general_system_toggle_desc">Destekleyen telefonlarda (Vivo OriginOS, Samsung Now Bar, HyperOS, OxygenOS) cihazın kendi sistem dinamik adasını kullanır</string>
+    <string name="island_type_general_system">Genel Sistem Dinamik Adası</string>
+    <string name="island_type_general_system_desc">OriginOS, One UI Now Bar, HyperOS ve OxygenOS gibi cihazlarda telefonun kendi medya adasını üst katman olmadan kullanır.</string>
     <string name="island_system_style">Tasarım stili</string>
     <string name="island_system_style_desc">Sistem Dinamik Adası için görünüm teması</string>
     <string name="island_system_style_system">Sistem</string>

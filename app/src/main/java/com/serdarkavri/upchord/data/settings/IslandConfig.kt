@@ -67,6 +67,14 @@ data class IslandConfig(
         /** The phone's own island: an Android 16+ Live Update, shown as a status bar chip. */
         const val MODE_SYSTEM = 1
 
+        /**
+         * General System Dynamic Island (OEM native media island: Vivo OriginOS Atomic Island,
+         * Samsung One UI Now Bar, Xiaomi HyperOS, OnePlus OxygenOS Live Alerts, Honor Magic Capsule).
+         * Suppresses UpChord's overlay and Android 16 Live Update so the system's built-in island
+         * renders UpChord's MediaSession directly.
+         */
+        const val MODE_GENERAL_SYSTEM = 2
+
         /** A capsule wrapped around the front camera. */
         const val LAYOUT_CAMERA = 0
 
@@ -143,7 +151,7 @@ data class IslandConfig(
             val json = JSONObject(text)
             val base = FACTORY
             IslandConfig(
-                mode = json.optInt("mode", base.mode),
+                mode = json.optInt("mode", base.mode).coerceIn(MODE_UPCHORD, MODE_GENERAL_SYSTEM),
                 layout = json.optInt("layout", base.layout),
                 align = json.optInt("align", base.align),
                 offsetY = json.optInt("offsetY", base.offsetY),
