@@ -651,7 +651,7 @@ internal object RustDsp {
     ): OpenedRoomEvent? {
         if (!available || roomCode.isBlank() || eventJson.isBlank()) return null
         val raw = runCatching { nativeRoomOpenEvent(roomCode, eventJson) }.getOrNull() ?: return null
-        val parts = raw.split('	', limit = 3)
+        val parts = raw.split('\t', limit = 3)
         if (parts.size < 3) return null
         return OpenedRoomEvent(
             pubkey = parts[0],

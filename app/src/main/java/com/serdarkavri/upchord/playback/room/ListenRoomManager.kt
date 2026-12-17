@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -70,13 +69,12 @@ object ListenRoomManager {
 
     private val httpClient by lazy {
         HttpClient(OkHttp) {
-            install(WebSockets) {
-                pingIntervalMillis = 20_000L
-            }
+            install(WebSockets)
             engine {
                 config {
                     connectTimeout(8, TimeUnit.SECONDS)
                     readTimeout(0, TimeUnit.SECONDS)
+                    pingInterval(20, TimeUnit.SECONDS)
                     retryOnConnectionFailure(true)
                 }
             }
@@ -259,7 +257,12 @@ object ListenRoomManager {
         val state = _uiState.value
         if (state.role != RoomRole.HOST || song == null) return
         // Only shareable/resolvable tracks can be synced across devices
-        if (song.videoId.isBlank() || song.isLocal) return
+        val isLocalOnly = song.localUri != null && (
+            song.videoId.startsWith("content://") ||
+                song.videoId.startsWith("file://") ||
+                song.videoId.startsWith("local:")
+            )
+        if (song.videoId.isBlank() || isLocalOnly) return
 
         val now = System.currentTimeMillis()
         val elapsedSinceLast = now - lastHostBroadcastAtMs
