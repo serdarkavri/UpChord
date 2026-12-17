@@ -798,6 +798,13 @@ private fun UpChordApp(
     var songActions by remember { mutableStateOf<Song?>(null) }
     var trackShareSong by remember { mutableStateOf<Song?>(null) }
     var showShazamSheet by remember { mutableStateOf(false) }
+    val openShazamRequested by PlayerDeepLink.shazamPending.collectAsStateWithLifecycle()
+    LaunchedEffect(openShazamRequested) {
+        if (openShazamRequested) {
+            showShazamSheet = true
+            PlayerDeepLink.shazamHandled()
+        }
+    }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.

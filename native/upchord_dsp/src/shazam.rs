@@ -26,6 +26,62 @@ struct ShazamIndex {
 
 static INDEX: Mutex<Option<ShazamIndex>> = Mutex::new(None);
 static HANN_1024: OnceLock<[f32; FFT_SIZE]> = OnceLock::new();
+static HANN_2048: OnceLock<[f32; 2048]> = OnceLock::new();
+
+fn hann_window_2048() -> &'static [f32; 2048] {
+    HANN_2048.get_or_init(|| {
+        let mut w = [0.0f32; 2048];
+        for (i, dst) in w.iter_mut().enumerate() {
+            *dst = 0.5 * (1.0 - (2.0 * PI * (i + 1) as f32 / 2049.0).cos());
+        }
+        w
+    })
+}
+
+/// Cleans microphone/ambient audio before FFT peak extraction:
+/// 1. Removes DC offset
+/// 2. Applies a 1st-order ~80 Hz high-pass filter to reject handling rumble & hum
+/// 3. Applies RMS auto-gain normalization (capped at 18x) + smooth tanh limiter
+///    so quiet room/phone-speaker audio reaches optimal SNR for peak detection.
+fn preprocess_mic_audio(mono: &mut [f32], sample_rate: u32) {
+    if mono.is_empty() || sample_rate == 0 {
+        return;
+    }
+    let len_f = mono.len() as f64;
+    let mean = (mono.iter().map(|&v| v as f64).sum::<f64>() / len_f) as f32;
+
+    // 1st-order high-pass filter (~80 Hz cutoff)
+    let rc = 1.0 / (2.0 * PI * 80.0);
+    let dt = 1.0 / (sample_rate as f32);
+    let alpha = rc / (rc + dt);
+
+    let mut prev_x = 0.0f32;
+    let mut prev_y = 0.0f32;
+    let mut sum_sq = 0.0f64;
+    for s in mono.iter_mut() {
+        let x = *s - mean;
+        let y = alpha * (prev_y + x - prev_x);
+        prev_x = x;
+        prev_y = y;
+        *s = y;
+        sum_sq += (y as f64) * (y as f64);
+    }
+
+    let rms = (sum_sq / len_f).sqrt() as f32;
+    if rms < 1e-4 {
+        return;
+    }
+    let target_rms = 0.14f32;
+    let gain = (target_rms / rms).clamp(0.5, 18.0);
+    for s in mono.iter_mut() {
+        let scaled = *s * gain;
+        *s = if scaled.abs() > 0.85 {
+            scaled.tanh() * 0.96
+        } else {
+            scaled
+        };
+    }
+}
 
 fn hann_window() -> &'static [f32; FFT_SIZE] {
     HANN_1024.get_or_init(|| {
@@ -90,10 +146,14 @@ pub fn match_snippet(samples: &[f32], sample_rate: u32, channels: usize) -> Opti
             }
         }
         let mut best_by_track: HashMap<u32, (i32, usize)> = HashMap::new();
-        for ((tid, delta), votes) in histograms {
+        for (&(tid, delta), &votes) in &histograms {
+            // Sum immediate +/-1 frame neighbors to tolerate slight mic/playback clock drift
+            let cluster_votes = votes
+                + histograms.get(&(tid, delta - 1)).copied().unwrap_or(0)
+                + histograms.get(&(tid, delta + 1)).copied().unwrap_or(0);
             let entry = best_by_track.entry(tid).or_insert((delta, 0));
-            if votes > entry.1 {
-                *entry = (delta, votes);
+            if cluster_votes > entry.1 {
+                *entry = (delta, cluster_votes);
             }
         }
         let mut ranked: Vec<(u32, i32, usize)> = best_by_track
@@ -192,10 +252,11 @@ trait PipeOk: Sized {
 impl<T> PipeOk for T {}
 
 pub fn extract_hashes(samples: &[f32], sample_rate: u32, channels: usize) -> Vec<(u32, u16)> {
-    let mono = downsample_mono_11k(samples, sample_rate, channels);
+    let mut mono = downsample_mono_11k(samples, sample_rate, channels);
     if mono.len() < FFT_SIZE {
         return Vec::new();
     }
+    preprocess_mic_audio(&mut mono, TARGET_SR as u32);
     let hann = hann_window();
     let bands: [(usize, usize); 6] = [
         (3, 8),     // 32 - 86 Hz
@@ -420,21 +481,18 @@ pub fn build_shazam_signature_uri(
     if samples.is_empty() || sample_rate == 0 || channels == 0 {
         return None;
     }
-    let mono = to_mono_16k(samples, sample_rate, channels);
+    let mut mono = to_mono_16k(samples, sample_rate, channels);
     if mono.len() < 16_000 {
         return None;
     }
+    preprocess_mic_audio(&mut mono, 16_000);
 
     let s16_buf: Vec<i16> = mono
         .iter()
         .map(|&v| (v.clamp(-1.0, 1.0) * 32767.0) as i16)
         .collect();
 
-    // Hanning window (2048 entries, omitting leading/trailing zeros)
-    let mut hann = [0.0f32; 2048];
-    for (i, w) in hann.iter_mut().enumerate() {
-        *w = 0.5 * (1.0 - (2.0 * PI * (i + 1) as f32 / 2049.0).cos());
-    }
+    let hann = hann_window_2048();
 
     let mut ring = [0i16; 2048];
     let mut ring_idx: usize = 0;
@@ -710,6 +768,25 @@ mod tests {
             audio.push(0.45 * (2.0 * PI * f1 * t).sin() + 0.35 * (2.0 * PI * f2 * t).sin());
         }
         let uri = build_shazam_signature_uri(&audio, sr, 1).expect("expected signature uri");
+        assert!(uri.starts_with(SHAZAM_SIG_URI_PREFIX));
+        assert!(uri.len() > SHAZAM_SIG_URI_PREFIX.len() + 80);
+    }
+
+    #[test]
+    fn quiet_noisy_mic_audio_produces_valid_shazam_signature() {
+        let sr = 16_000u32;
+        let len = sr as usize * 4;
+        let mut audio = Vec::with_capacity(len);
+        for i in 0..len {
+            let t = i as f32 / sr as f32;
+            let f1 = 520.0 + ((i / 2400) % 6) as f32 * 160.0;
+            let f2 = 1620.0 + ((i / 1800) % 5) as f32 * 260.0;
+            // Very quiet ambient audio (0.015 amplitude) + DC offset + 35 Hz rumble
+            let rumble = 0.04 * (2.0 * PI * 35.0 * t).sin();
+            audio.push(0.05 + rumble + 0.015 * (2.0 * PI * f1 * t).sin() + 0.012 * (2.0 * PI * f2 * t).sin());
+        }
+        let uri = build_shazam_signature_uri(&audio, sr, 1)
+            .expect("AGC + HPF should rescue quiet ambient audio");
         assert!(uri.starts_with(SHAZAM_SIG_URI_PREFIX));
         assert!(uri.len() > SHAZAM_SIG_URI_PREFIX.len() + 80);
     }

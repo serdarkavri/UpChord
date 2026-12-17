@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Saving a track to Music outlives the screen it was asked from. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The Dynamic Island floats over other apps while music plays in the background. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -667,6 +668,12 @@
             android:name=".download.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Background Rust Shazam song recognition while the user browses other apps. -->
+        <service
+            android:name=".playback.smart.ShazamBackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- WorkManager promotes the recovery worker before it starts the
              download service. Android 14+ requires the type to be declared on

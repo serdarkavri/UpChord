@@ -23,21 +23,38 @@ object PlayerDeepLink {
     /** Set on the widget's artwork intent. Nothing else sets it. */
     const val EXTRA_OPEN_PLAYER = "bitchord.openPlayer"
 
+    /** Set on the background Rust Shazam listening notification. */
+    const val EXTRA_OPEN_SHAZAM = "bitchord.openShazam"
+
     private val _pending = MutableStateFlow(false)
 
     /** Whether a request is outstanding. Cleared by [handled]. */
     val pending: StateFlow<Boolean> = _pending.asStateFlow()
 
-    /** Reads an incoming intent, and reports whether it asked for the player. */
+    private val _shazamPending = MutableStateFlow(false)
+
+    /** Whether a request to open the Rust Shazam sheet is outstanding. */
+    val shazamPending: StateFlow<Boolean> = _shazamPending.asStateFlow()
+
+    /** Reads an incoming intent, and reports whether it asked for the player or Shazam sheet. */
     fun consume(intent: Intent?): Boolean {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) return false
-        // Cleared off the intent as well. A singleTask activity keeps the intent
-        // that launched it, and getIntent() returns the same one after every
-        // configuration change — left in place, a widget tap would reopen the
-        // sheet each time the device changed theme or font size.
-        intent.removeExtra(EXTRA_OPEN_PLAYER)
-        _pending.value = true
-        return true
+        if (intent == null) return false
+        var consumed = false
+        if (intent.getBooleanExtra(EXTRA_OPEN_PLAYER, false)) {
+            intent.removeExtra(EXTRA_OPEN_PLAYER)
+            _pending.value = true
+            consumed = true
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_SHAZAM, false)) {
+            intent.removeExtra(EXTRA_OPEN_SHAZAM)
+            _shazamPending.value = true
+            consumed = true
+        }
+        return consumed
+    }
+
+    fun shazamHandled() {
+        _shazamPending.value = false
     }
 
     /**

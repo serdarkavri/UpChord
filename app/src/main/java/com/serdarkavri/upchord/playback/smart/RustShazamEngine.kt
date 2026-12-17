@@ -41,8 +41,11 @@ object RustShazamEngine {
 
     private const val TAG = "RustShazamEngine"
     private const val SAMPLE_RATE = 16_000
-    private const val FAST_CHECK_SAMPLES = SAMPLE_RATE * 3 + (SAMPLE_RATE / 5) // 3.2s
-    private const val MAX_LISTEN_SAMPLES = SAMPLE_RATE * 6 + (SAMPLE_RATE / 2) // 6.5s
+    private const val CHECK_1_SAMPLES = SAMPLE_RATE * 3 // 3.0s fast pass
+    private const val CHECK_2_SAMPLES = SAMPLE_RATE * 6 // 6.0s standard pass
+    private const val CHECK_3_SAMPLES = SAMPLE_RATE * 9 + (SAMPLE_RATE / 2) // 9.5s expanded pass
+    private const val SLIDING_WINDOW_SAMPLES = SAMPLE_RATE * 8 // latest 8.0s for expanded passes
+    private const val DEFAULT_MAX_SECONDS = 14
     private const val INDEX_FILE = "shazam_index.bin"
     private const val INDEX_CLIP_SECONDS = 75.0
 
@@ -150,6 +153,8 @@ object RustShazamEngine {
         context: Context,
         onAmplitude: (Float) -> Unit,
         onStatus: (String) -> Unit,
+        onStage: (Int) -> Unit = {},
+        maxSeconds: Int = DEFAULT_MAX_SECONDS,
     ): Outcome = withContext(Dispatchers.Default) {
         if (!RustDsp.available) {
             return@withContext Outcome.Error(context.getString(R.string.shazam_rust_unavailable))
@@ -169,18 +174,21 @@ object RustShazamEngine {
         val record = openBestAudioRecord(maxOf(minBuf * 2, SAMPLE_RATE * 2))
             ?: return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
 
-        val captured = FloatArray(MAX_LISTEN_SAMPLES)
+        val maxSamples = SAMPLE_RATE * maxSeconds.coerceIn(6, 20)
+        val captured = FloatArray(maxSamples)
         val readBuf = ShortArray(1024)
         var offset = 0
-        var checkedFast = false
+        var nextCheckIdx = 0
+        val checkpoints = intArrayOf(CHECK_1_SAMPLES, CHECK_2_SAMPLES, CHECK_3_SAMPLES)
 
         try {
-            onStatus(context.getString(R.string.shazam_listening))
+            onStage(0)
+            onStatus(context.getString(R.string.shazam_searching_match))
             record.startRecording()
 
-            while (offset < MAX_LISTEN_SAMPLES) {
+            while (offset < maxSamples) {
                 currentCoroutineContext().ensureActive()
-                val toRead = min(readBuf.size, MAX_LISTEN_SAMPLES - offset)
+                val toRead = min(readBuf.size, maxSamples - offset)
                 val read = record.read(readBuf, 0, toRead)
                 if (read > 0) {
                     var sumSq = 0.0
@@ -193,15 +201,24 @@ object RustShazamEngine {
                     val rms = sqrt(sumSq / read.toDouble()).toFloat()
                     onAmplitude((rms * 6.0f).coerceIn(0.06f, 1f))
 
-                    // Fast pass at ~3.2s: local cache + Shazam v5 online signature
-                    if (!checkedFast && offset >= FAST_CHECK_SAMPLES) {
-                        checkedFast = true
-                        val slice = captured.copyOf(offset)
-                        val fastHit = tryMatchSnippet(context, slice, onStatus)
-                        if (fastHit != null) {
-                            return@withContext fastHit
+                    if (nextCheckIdx < checkpoints.size && offset >= checkpoints[nextCheckIdx]) {
+                        val passIndex = nextCheckIdx
+                        nextCheckIdx++
+                        val slice = if (offset > SLIDING_WINDOW_SAMPLES) {
+                            captured.copyOfRange(offset - SLIDING_WINDOW_SAMPLES, offset)
+                        } else {
+                            captured.copyOf(offset)
                         }
-                        onStatus(context.getString(R.string.shazam_listening))
+                        val hit = tryMatchSnippet(context, slice, onStatus)
+                        if (hit != null) {
+                            return@withContext hit
+                        }
+                        if (passIndex >= 1) {
+                            onStage(1)
+                            onStatus(context.getString(R.string.shazam_expanding_search))
+                        } else {
+                            onStatus(context.getString(R.string.shazam_searching_match))
+                        }
                     }
                 } else if (read < 0) {
                     break
@@ -217,7 +234,13 @@ object RustShazamEngine {
             return@withContext Outcome.Error(context.getString(R.string.shazam_mic_init_failed))
         }
 
-        val fullSnippet = if (offset == captured.size) captured else captured.copyOf(offset)
+        val fullSnippet = if (offset > SLIDING_WINDOW_SAMPLES) {
+            captured.copyOfRange(offset - SLIDING_WINDOW_SAMPLES, offset)
+        } else if (offset == captured.size) {
+            captured
+        } else {
+            captured.copyOf(offset)
+        }
         val finalHit = tryMatchSnippet(context, fullSnippet, onStatus)
         if (finalHit != null) {
             return@withContext finalHit
@@ -296,7 +319,9 @@ object RustShazamEngine {
         val online = queryShazamDiscovery(signatureUri, sampleMs) ?: return null
 
         val query = "${online.title} ${online.artist}".trim()
-        val songs = searchTracks(query)
+        val songs = searchTracks(query).ifEmpty {
+            if (online.artist.isNotBlank()) searchTracks(online.title) else emptyList()
+        }
         if (songs.isNotEmpty()) {
             return Outcome.Matched(
                 songs = songs,

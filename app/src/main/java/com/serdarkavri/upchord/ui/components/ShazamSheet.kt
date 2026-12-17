@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.ui.components
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -27,8 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Refresh
@@ -43,9 +46,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +71,7 @@ import coil3.compose.AsyncImage
 import com.serdarkavri.upchord.R
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.playback.smart.RustShazamEngine
+import com.serdarkavri.upchord.playback.smart.ShazamBackgroundService
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,48 +86,58 @@ internal fun ShazamSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    DisposableEffect(Unit) {
+        ShazamBackgroundService.sheetVisible = true
+        onDispose { ShazamBackgroundService.sheetVisible = false }
+    }
+
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED,
         )
     }
-    var listening by remember { mutableStateOf(false) }
     var indexing by remember { mutableStateOf(false) }
-    var amplitude by remember { mutableFloatStateOf(0f) }
-    var statusText by remember { mutableStateOf("") }
     var indexedCount by remember { mutableIntStateOf(RustShazamEngine.ensureIndexLoaded(context)) }
-    var outcome by remember { mutableStateOf<RustShazamEngine.Outcome?>(null) }
+    val session by ShazamBackgroundService.state.collectAsState()
+    val listening = session.listening
+    val amplitude = session.amplitude
+    val statusText = session.statusText
+    val stage = session.stage
+    val outcome = session.outcome
+
+    fun requiredPermissions(): Array<String> = buildList {
+        add(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }.toTypedArray()
 
     fun startListening() {
         if (listening || indexing) return
-        scope.launch {
-            listening = true
-            outcome = null
-            amplitude = 0.1f
-            val res = RustShazamEngine.recognizeFromMic(
-                context = context,
-                onAmplitude = { amplitude = it },
-                onStatus = { statusText = it },
-            )
-            outcome = res
-            listening = false
-            amplitude = 0f
-        }
+        ShazamBackgroundService.startListening(context)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        hasPermission = granted
-        if (granted) startListening()
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        val micGranted = results[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        hasPermission = micGranted
+        if (micGranted) startListening()
     }
 
     LaunchedEffect(Unit) {
         if (hasPermission) {
-            startListening()
+            if (!listening && outcome == null) {
+                startListening()
+            }
         } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            permissionLauncher.launch(requiredPermissions())
         }
     }
 
@@ -197,7 +212,7 @@ internal fun ShazamSheet(
                             if (hasPermission) {
                                 startListening()
                             } else {
-                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                permissionLauncher.launch(requiredPermissions())
                             }
                         },
                 ) {
@@ -211,11 +226,56 @@ internal fun ShazamSheet(
             }
 
             if (listening) {
-                Text(
-                    text = statusText.ifBlank { stringResource(R.string.shazam_listening) },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = statusText.ifBlank { stringResource(R.string.shazam_searching_match) },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (stage >= 1) R.string.shazam_expanding_wait else R.string.shazam_searching_wait,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.shazam_continue_background),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    TextButton(
+                        onClick = { ShazamBackgroundService.stopListening(context) },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
             } else if (!hasPermission) {
                 Text(
                     text = stringResource(R.string.shazam_permission_needed),
@@ -223,7 +283,7 @@ internal fun ShazamSheet(
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                 )
-                Button(onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
+                Button(onClick = { permissionLauncher.launch(requiredPermissions()) }) {
                     Text(stringResource(R.string.shazam_grant_permission))
                 }
             }

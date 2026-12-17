@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.97 — Gelişmiş Rust Müzik Tanıma + Arka Plan Tarama ve Bildirim
+- **Rust Akustik Parmak İzi Geliştirmeleri (`native/upchord_dsp/src/shazam.rs`)**: Mikrofon/ortam sesi için DC ofset temizleme, ~80 Hz 1. derece yüksek geçiren filtre (HPF) ve yumuşak `tanh` sınırlayıcılı RMS otomatik kazanç (AGC) ön işleme hattı (`preprocess_mic_audio`) eklendi; 2048 noktalı Hann penceresi `OnceLock` ile önbelleğe alındı; yerel parmak izi eşleştirmesinde ±1 çerçeve kayma toleransı ve düşük sesli mikrofon birim testi eklendi.
+- **Çok Aşamalı Tarama (`RustShazamEngine.kt`)**: 14 saniyeye kadar aşamalı tarama (3s → 6s → 9.5s genişletilmiş pencere → 14s + Whisper yedeği) ve sanatçı+başlık bulunamazsa yalnızca başlıkla ikinci YouTube Music araması eklendi.
+- **Arka Plan Dinleme Servisi ve Bildirim (`ShazamBackgroundService.kt`, `AndroidManifest.xml`, `ShazamSheet.kt`, `PlayerDeepLink.kt`, `MainActivity.kt`)**: `FOREGROUND_SERVICE_MICROPHONE` ön plan servisiyle uygulama arka plana atıldığında veya başka uygulamaya (Instagram/TikTok vb.) geçildiğinde tarama kesintisiz sürer; bildirim çubuğunda **Dinleme sürüyor… / İptal** bildirimi gösterilir, şarkı bulunduğunda albüm kapaklı yüksek öncelikli (heads-up) bildirimle **Şarkıyı aç** ve **Paylaş** eylemleri sunulur.
+
 ## v2.0.93 — Dynamic+ Modu (Dinamik Ada + Sistem Adası)
 - **Derleme düzeltmesi**: `IslandSetupActivity.kt` içindeki `PermissionsStep` fonksiyonuna eksik `update: Update` parametresi eklendi; `IslandPill.kt` içindeki `IslandColors` sınıfı `data class` yapılarak `colors.copy(...)` hatası giderildi. Ayrıca `IslandPill.kt` içinde `Modifier.background(Color/Brush)` tip uyuşmazlığı `.then(...)` ile ayrıştırılarak düzeltildi. `values-tr/strings.xml` içindeki `5'li` kaçışsız kesme işareti `5\'li` olarak düzeltildi.
 - **Dynamic+ Ayarı (`IslandConfig.kt`, `AppSettings.kt`, `SettingsSheet.kt`, `IslandSetupActivity.kt`)**: Hem **Dinamik Ada** hem **Sistem Adası** için tek anahtarla etkinleştirilebilen **Dynamic+** modu (`dynamicIslandPlus`) eklendi.
