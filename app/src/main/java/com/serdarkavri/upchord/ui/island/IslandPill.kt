@@ -542,7 +542,7 @@ internal fun IslandPill(
                 layout(placeable.width, placeable.height + drop) { placeable.place(0, drop) }
             }
             .clip(shape)
-            .background(if (dynamicPlus) Color(0xFF0A0B0E) else colors.fill)
+            .then(if (dynamicPlus) Modifier.background(Color(0xFF0A0B0E)) else Modifier.background(colors.fill))
             .then(if (!dynamicPlus) colors.sheen?.let { Modifier.background(it) } ?: Modifier else Modifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
