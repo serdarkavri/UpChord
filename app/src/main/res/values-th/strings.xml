@@ -1875,4 +1875,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">ห้องฟังเพลงร่วมกัน</string>
+    <string name="room_subtitle">ซิงก์แบบกระจายศูนย์สูงสุด %1$d คน</string>
+    <string name="room_error_full">ห้องนี้เต็มแล้ว (สูงสุด %1$d คน)</string>
+    <string name="room_error_invalid_code">กรอกรหัสห้องให้ถูกต้อง (เช่น UC-ABCD-1234)</string>
+    <string name="room_host_closed">โฮสต์ปิดห้องแล้ว</string>
+    <string name="room_error_connection">เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</string>
+    <string name="room_tab_create">สร้างห้อง</string>
+    <string name="room_tab_join">เข้าร่วม</string>
+    <string name="room_nickname_label">ชื่อของคุณ</string>
+    <string name="room_e2ee_note">เข้ารหัสต้นทางถึงปลายทางด้วย Rust ChaCha20 + Schnorr ไม่ต้องใช้เซิร์ฟเวอร์ UpChord</string>
+    <string name="room_create_action">สร้างห้อง</string>
+    <string name="room_code_input_label">รหัสห้อง (เช่น UC-ABCD-1234)</string>
+    <string name="room_join_action">เข้าร่วมห้อง</string>
+    <string name="room_status_connected">เชื่อมต่อแล้ว</string>
+    <string name="room_status_connecting">กำลังเชื่อมต่อ…</string>
+    <string name="room_status_reconnecting">กำลังเชื่อมต่อใหม่…</string>
+    <string name="room_status_disconnected">ตัดการเชื่อมต่อ</string>
+    <string name="room_code_label">รหัสห้อง</string>
+    <string name="room_code_copied">คัดลอกรหัสห้องแล้ว</string>
+    <string name="room_copy_code">คัดลอกรหัส</string>
+    <string name="room_share_message">เข้าร่วมห้องฟังเพลง UpChord ของฉันด้วยรหัส: %1$s</string>
+    <string name="room_share_code">แชร์รหัส</string>
+    <string name="room_members_header">ผู้ฟัง (%1$d/%2$d)</string>
+    <string name="room_role_host">โฮสต์</string>
+    <string name="room_close_action">ปิดห้อง</string>
+    <string name="room_leave_action">ออกจากห้อง</string>
 </resources>

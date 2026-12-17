@@ -1799,4 +1799,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Listen Room</string>
+    <string name="room_subtitle">Decentralized sync for up to %1$d listeners</string>
+    <string name="room_error_full">This room is full (max %1$d people).</string>
+    <string name="room_error_invalid_code">Enter a valid room code (e.g. UC-ABCD-1234).</string>
+    <string name="room_host_closed">The host closed the room.</string>
+    <string name="room_error_connection">Connection failed. Check your internet and try again.</string>
+    <string name="room_tab_create">Create Room</string>
+    <string name="room_tab_join">Join Room</string>
+    <string name="room_nickname_label">Your Name</string>
+    <string name="room_e2ee_note">End-to-end encrypted with Rust ChaCha20 + Schnorr. No UpChord server needed.</string>
+    <string name="room_create_action">Create Room</string>
+    <string name="room_code_input_label">Room Code (e.g. UC-ABCD-1234)</string>
+    <string name="room_join_action">Join Room</string>
+    <string name="room_status_connected">Connected</string>
+    <string name="room_status_connecting">Connecting…</string>
+    <string name="room_status_reconnecting">Reconnecting…</string>
+    <string name="room_status_disconnected">Disconnected</string>
+    <string name="room_code_label">Room Code</string>
+    <string name="room_code_copied">Room code copied</string>
+    <string name="room_copy_code">Copy code</string>
+    <string name="room_share_message">Join my UpChord Listen Room with code: %1$s</string>
+    <string name="room_share_code">Share code</string>
+    <string name="room_members_header">Listeners (%1$d/%2$d)</string>
+    <string name="room_role_host">Host</string>
+    <string name="room_close_action">Close Room</string>
+    <string name="room_leave_action">Leave Room</string>
 </resources>

@@ -1904,4 +1904,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Salon d\'écoute</string>
+    <string name="room_subtitle">Synchronisation décentralisée jusqu\'à %1$d auditeurs</string>
+    <string name="room_error_full">Ce salon est complet (max. %1$d personnes).</string>
+    <string name="room_error_invalid_code">Saisissez un code de salon valide (ex. UC-ABCD-1234).</string>
+    <string name="room_host_closed">L\'hôte a fermé le salon.</string>
+    <string name="room_error_connection">Échec de connexion. Vérifiez votre réseau et réessayez.</string>
+    <string name="room_tab_create">Créer</string>
+    <string name="room_tab_join">Rejoindre</string>
+    <string name="room_nickname_label">Votre nom</string>
+    <string name="room_e2ee_note">Chiffré de bout en bout avec Rust ChaCha20 + Schnorr. Aucun serveur UpChord requis.</string>
+    <string name="room_create_action">Créer le salon</string>
+    <string name="room_code_input_label">Code du salon (ex. UC-ABCD-1234)</string>
+    <string name="room_join_action">Rejoindre</string>
+    <string name="room_status_connected">Connecté</string>
+    <string name="room_status_connecting">Connexion…</string>
+    <string name="room_status_reconnecting">Reconnexion…</string>
+    <string name="room_status_disconnected">Déconnecté</string>
+    <string name="room_code_label">Code du salon</string>
+    <string name="room_code_copied">Code copié</string>
+    <string name="room_copy_code">Copier le code</string>
+    <string name="room_share_message">Rejoins mon salon d\'écoute UpChord avec le code : %1$s</string>
+    <string name="room_share_code">Partager le code</string>
+    <string name="room_members_header">Auditeurs (%1$d/%2$d)</string>
+    <string name="room_role_host">Hôte</string>
+    <string name="room_close_action">Fermer le salon</string>
+    <string name="room_leave_action">Quitter le salon</string>
 </resources>

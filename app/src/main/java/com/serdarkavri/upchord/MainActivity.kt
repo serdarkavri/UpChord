@@ -330,11 +330,16 @@ import com.serdarkavri.upchord.ui.player.MusicVideoEngine
 import com.serdarkavri.upchord.data.settings.NavTab
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Nfc
+import androidx.compose.material.icons.rounded.Groups
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.serdarkavri.upchord.playback.beam.BeamSheetMode
+import com.serdarkavri.upchord.playback.room.ListenRoomManager
+import com.serdarkavri.upchord.playback.room.RoomRole
+import com.serdarkavri.upchord.playback.room.RoomSyncCommand
 import com.serdarkavri.upchord.ui.beam.NfcBeamSheet
+import com.serdarkavri.upchord.ui.room.ListenRoomSheet
 import com.serdarkavri.upchord.ui.components.ShazamSheet
 import com.serdarkavri.upchord.ui.player.AndroidTrackShareSheet
 import com.serdarkavri.upchord.ui.player.PlayerSheetMotion
@@ -4190,6 +4195,14 @@ private fun UpChordApp(
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
                         if (route == null && detail == null && (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH)) {
+                            val roomActive = ListenRoomManager.uiState.collectAsStateWithLifecycle().value.isActive
+                            IconButton(onClick = { ListenRoomManager.openSheet() }) {
+                                Icon(
+                                    Icons.Rounded.Groups,
+                                    contentDescription = stringResource(R.string.room_title),
+                                    tint = if (roomActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                             IconButton(onClick = { UpChordBeamState.openBeamSheet(BeamSheetMode.RECEIVE) }) {
                                 Icon(
                                     Icons.Rounded.Nfc,
@@ -6483,6 +6496,71 @@ private fun UpChordBeamAndShareHost(
     LiquidGlassBeamOverlay(
         onAcceptIncoming = acceptIncomingBeam,
     )
+
+    // ---- Decentralized Listen Room (Rust ChaCha20 + Nostr BIP-340 Schnorr) ----
+    val roomUiState by ListenRoomManager.uiState.collectAsStateWithLifecycle()
+    val roomSheetVisible by ListenRoomManager.sheetVisible.collectAsStateWithLifecycle()
+
+    LaunchedEffect(controller, roomUiState.role) {
+        if (roomUiState.role != RoomRole.HOST) return@LaunchedEffect
+        while (true) {
+            val c = controller
+            if (c != null) {
+                ListenRoomManager.onHostPlaybackSnapshot(
+                    song = c.currentMediaItem?.toSong(),
+                    positionMs = c.currentPosition,
+                    isPlaying = c.isPlaying,
+                )
+            }
+            kotlinx.coroutines.delay(500L)
+        }
+    }
+
+    LaunchedEffect(controller) {
+        ListenRoomManager.syncCommands.collect { cmd ->
+            if (cmd is RoomSyncCommand.SyncPlayback) {
+                val c = controller ?: return@collect
+                val track = cmd.track
+                val currentId = c.currentMediaItem?.toSong()?.videoId
+                if (currentId != track.videoId) {
+                    val syncedSong = Song(
+                        videoId = track.videoId,
+                        title = track.title,
+                        artist = track.artist,
+                        thumbnailUrl = track.artworkUrl.ifBlank { null },
+                    )
+                    onPlayBeamed(
+                        listOf(syncedSong),
+                        0,
+                        QueueSource("UpChord Room", PlaybackSourceType.SHARED_LINK, track.videoId),
+                    )
+                    kotlinx.coroutines.delay(900L)
+                    if (cmd.targetPositionMs > 1_000L) {
+                        c.seekTo(cmd.targetPositionMs)
+                    }
+                    if (!track.isPlaying) {
+                        c.pause()
+                    }
+                } else {
+                    if (track.isPlaying && !c.isPlaying) {
+                        c.play()
+                    } else if (!track.isPlaying && c.isPlaying) {
+                        c.pause()
+                    }
+                    val drift = kotlin.math.abs(c.currentPosition - cmd.targetPositionMs)
+                    if (drift > 850L) {
+                        c.seekTo(cmd.targetPositionMs)
+                    }
+                }
+            }
+        }
+    }
+
+    if (roomSheetVisible) {
+        ListenRoomSheet(
+            onDismiss = { ListenRoomManager.closeSheet() },
+        )
+    }
 }
 
 @Composable

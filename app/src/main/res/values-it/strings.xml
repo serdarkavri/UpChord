@@ -1842,4 +1842,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Stanza di ascolto</string>
+    <string name="room_subtitle">Sincronizzazione decentralizzata fino a %1$d ascoltatori</string>
+    <string name="room_error_full">Questa stanza è piena (max %1$d persone).</string>
+    <string name="room_error_invalid_code">Inserisci un codice stanza valido (es. UC-ABCD-1234).</string>
+    <string name="room_host_closed">L\'host ha chiuso la stanza.</string>
+    <string name="room_error_connection">Connessione non riuscita. Controlla la rete e riprova.</string>
+    <string name="room_tab_create">Crea stanza</string>
+    <string name="room_tab_join">Partecipa</string>
+    <string name="room_nickname_label">Il tuo nome</string>
+    <string name="room_e2ee_note">Crittografato end-to-end con Rust ChaCha20 + Schnorr. Nessun server UpChord richiesto.</string>
+    <string name="room_create_action">Crea stanza</string>
+    <string name="room_code_input_label">Codice stanza (es. UC-ABCD-1234)</string>
+    <string name="room_join_action">Partecipa</string>
+    <string name="room_status_connected">Connesso</string>
+    <string name="room_status_connecting">Connessione…</string>
+    <string name="room_status_reconnecting">Riconnessione…</string>
+    <string name="room_status_disconnected">Disconnesso</string>
+    <string name="room_code_label">Codice stanza</string>
+    <string name="room_code_copied">Codice copiato</string>
+    <string name="room_copy_code">Copia codice</string>
+    <string name="room_share_message">Unisciti alla mia stanza di ascolto UpChord con il codice: %1$s</string>
+    <string name="room_share_code">Condividi codice</string>
+    <string name="room_members_header">Ascoltatori (%1$d/%2$d)</string>
+    <string name="room_role_host">Host</string>
+    <string name="room_close_action">Chiudi stanza</string>
+    <string name="room_leave_action">Esci dalla stanza</string>
 </resources>

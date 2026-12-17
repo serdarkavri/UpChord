@@ -1870,4 +1870,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">リスニングルーム</string>
+    <string name="room_subtitle">最大%1$d人までの分散型同時再生</string>
+    <string name="room_error_full">このルームは満員です（最大%1$d人）。</string>
+    <string name="room_error_invalid_code">有効なルームコードを入力してください（例: UC-ABCD-1234）。</string>
+    <string name="room_host_closed">ホストがルームを閉じました。</string>
+    <string name="room_error_connection">接続に失敗しました。通信環境を確認して再試行してください。</string>
+    <string name="room_tab_create">ルーム作成</string>
+    <string name="room_tab_join">参加</string>
+    <string name="room_nickname_label">あなたの名前</string>
+    <string name="room_e2ee_note">Rust ChaCha20 + Schnorrでエンドツーエンド暗号化。UpChordサーバー不要。</string>
+    <string name="room_create_action">ルームを作成</string>
+    <string name="room_code_input_label">ルームコード（例: UC-ABCD-1234）</string>
+    <string name="room_join_action">参加する</string>
+    <string name="room_status_connected">接続済み</string>
+    <string name="room_status_connecting">接続中…</string>
+    <string name="room_status_reconnecting">再接続中…</string>
+    <string name="room_status_disconnected">切断</string>
+    <string name="room_code_label">ルームコード</string>
+    <string name="room_code_copied">ルームコードをコピーしました</string>
+    <string name="room_copy_code">コードをコピー</string>
+    <string name="room_share_message">UpChordリスニングルームに参加しよう。コード: %1$s</string>
+    <string name="room_share_code">コードを共有</string>
+    <string name="room_members_header">リスナー (%1$d/%2$d)</string>
+    <string name="room_role_host">ホスト</string>
+    <string name="room_close_action">ルームを閉じる</string>
+    <string name="room_leave_action">ルームを退出</string>
 </resources>

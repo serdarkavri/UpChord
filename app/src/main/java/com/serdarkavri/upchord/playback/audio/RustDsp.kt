@@ -613,6 +613,113 @@ internal object RustDsp {
     @JvmStatic
     private external fun nativeShazamIndexCount(): Int
 
+
+    // ---- Decentralized Listen Room (ChaCha20+HMAC-SHA256 & Nostr BIP-340 Schnorr) ----
+
+    data class OpenedRoomEvent(
+        val pubkey: String,
+        val createdAtSec: Long,
+        val plaintext: String,
+    )
+
+    fun roomTag(roomCode: String): String? {
+        if (!available || roomCode.isBlank()) return null
+        return runCatching { nativeRoomTag(roomCode) }.getOrNull()
+    }
+
+    fun roomPublicKey(privKeyHex: String): String? {
+        if (!available || privKeyHex.length != 64) return null
+        return runCatching { nativeRoomPublicKey(privKeyHex) }.getOrNull()
+    }
+
+    fun roomBuildEvent(
+        privKeyHex: String,
+        roomCode: String,
+        plaintext: String,
+        createdAtSec: Long,
+        nonce: ByteArray,
+    ): String? {
+        if (!available || privKeyHex.length != 64 || roomCode.isBlank() || nonce.size != 12) return null
+        return runCatching {
+            nativeRoomBuildEvent(privKeyHex, roomCode, plaintext, createdAtSec, nonce)
+        }.getOrNull()
+    }
+
+    fun roomOpenEvent(
+        roomCode: String,
+        eventJson: String,
+    ): OpenedRoomEvent? {
+        if (!available || roomCode.isBlank() || eventJson.isBlank()) return null
+        val raw = runCatching { nativeRoomOpenEvent(roomCode, eventJson) }.getOrNull() ?: return null
+        val parts = raw.split('	', limit = 3)
+        if (parts.size < 3) return null
+        return OpenedRoomEvent(
+            pubkey = parts[0],
+            createdAtSec = parts[1].toLongOrNull() ?: 0L,
+            plaintext = parts[2],
+        )
+    }
+
+    fun roomComputeSyncPos(
+        hostPosMs: Long,
+        isPlaying: Boolean,
+        hostSentMs: Long,
+        localNowMs: Long,
+        clockOffsetMs: Long = 0L,
+    ): Long {
+        if (available) {
+            return runCatching {
+                nativeRoomComputeSyncPos(hostPosMs, isPlaying, hostSentMs, localNowMs, clockOffsetMs)
+            }.getOrElse {
+                fallbackRoomSyncPos(hostPosMs, isPlaying, hostSentMs, localNowMs, clockOffsetMs)
+            }
+        }
+        return fallbackRoomSyncPos(hostPosMs, isPlaying, hostSentMs, localNowMs, clockOffsetMs)
+    }
+
+    private fun fallbackRoomSyncPos(
+        hostPosMs: Long,
+        isPlaying: Boolean,
+        hostSentMs: Long,
+        localNowMs: Long,
+        clockOffsetMs: Long,
+    ): Long {
+        val base = hostPosMs.coerceAtLeast(0L)
+        if (!isPlaying) return base
+        val elapsed = (localNowMs - hostSentMs - clockOffsetMs).coerceIn(-2_000L, 15_000L)
+        return (base + elapsed).coerceAtLeast(0L)
+    }
+
+    @JvmStatic
+    private external fun nativeRoomTag(roomCode: String): String?
+
+    @JvmStatic
+    private external fun nativeRoomPublicKey(privKeyHex: String): String?
+
+    @JvmStatic
+    private external fun nativeRoomBuildEvent(
+        privKeyHex: String,
+        roomCode: String,
+        plaintext: String,
+        createdAtSec: Long,
+        nonce: ByteArray,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeRoomOpenEvent(
+        roomCode: String,
+        eventJson: String,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeRoomComputeSyncPos(
+        hostPosMs: Long,
+        isPlaying: Boolean,
+        hostSentMs: Long,
+        localNowMs: Long,
+        clockOffsetMs: Long,
+    ): Long
+
     @JvmStatic
     private external fun nativeVersion(): String
 }

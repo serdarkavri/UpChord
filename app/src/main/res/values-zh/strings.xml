@@ -1869,4 +1869,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">一起听房间</string>
+    <string name="room_subtitle">去中心化同步，最多支持 %1$d 位听众</string>
+    <string name="room_error_full">该房间已满（最多 %1$d 人）。</string>
+    <string name="room_error_invalid_code">请输入有效的房间码（例如 UC-ABCD-1234）。</string>
+    <string name="room_host_closed">房主已关闭房间。</string>
+    <string name="room_error_connection">连接失败，请检查网络后重试。</string>
+    <string name="room_tab_create">创建房间</string>
+    <string name="room_tab_join">加入房间</string>
+    <string name="room_nickname_label">你的昵称</string>
+    <string name="room_e2ee_note">采用 Rust ChaCha20 + Schnorr 端到端加密，无需 UpChord 服务器。</string>
+    <string name="room_create_action">创建房间</string>
+    <string name="room_code_input_label">房间码（例如 UC-ABCD-1234）</string>
+    <string name="room_join_action">加入</string>
+    <string name="room_status_connected">已连接</string>
+    <string name="room_status_connecting">连接中…</string>
+    <string name="room_status_reconnecting">重新连接中…</string>
+    <string name="room_status_disconnected">已断开</string>
+    <string name="room_code_label">房间码</string>
+    <string name="room_code_copied">房间码已复制</string>
+    <string name="room_copy_code">复制房间码</string>
+    <string name="room_share_message">使用房间码加入我的 UpChord 一起听房间：%1$s</string>
+    <string name="room_share_code">分享房间码</string>
+    <string name="room_members_header">听众 (%1$d/%2$d)</string>
+    <string name="room_role_host">房主</string>
+    <string name="room_close_action">关闭房间</string>
+    <string name="room_leave_action">离开房间</string>
 </resources>

@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.99 — Merkeziyetsiz Rust Ortak Dinleme Odası (Maks. 5 Kişi)
+- **Rust Kripto & Nostr Protokol Çekirdeği (`native/upchord_dsp` v0.8.0, `room.rs`, `lib.rs`, `RustDsp.kt`)**: Saf Rust `k256` (BIP-340 Schnorr) + `sha2` + RFC 8439 ChaCha20 + HMAC-SHA256 (Encrypt-then-MAC) ile oda kodundan alan ayrımlı anahtar türetme, uçtan uca şifreleme, Nostr geçici olay (kind `24242`) imzalama/doğrulama ve ağ gecikmesi telafili senkron pozisyon hesabı eklendi.
+- **Sunucusuz Oda Yöneticisi (`playback/room/ListenRoomModels.kt`, `ListenRoomManager.kt`)**: Ktor OkHttp WebSockets üzerinden halka açık Nostr relay'lerine (`relay.damus.io`, `nos.lol`, `relay.primal.net`, `relay.snort.social`) otomatik yedekli bağlanır; maksimum **5 kişi** sınırını (1 Yönetici + 4 Dinleyici) ve yalnızca yöneticinin oynatma yetkisini kriptografik olarak uygular.
+- **Oda Arayüzü & Canlı Senkron (`ui/room/ListenRoomSheet.kt`, `MainActivity.kt`, `ListenRoomTest.kt`)**: Ana sayfa ve Arama üst çubuğuna Oda kısayolu eklendi; Oda Kur / Kodla Katıl, tek dokunuşla kod kopyalama/paylaşma, canlı üye listesi ve `MediaController` üzerinden otomatik parça/saniye senkronizasyonu bağlandı. Tüm 20 dil kataloğu güncellendi.
+
 ## v2.0.98 — Genel Sistem Dinamik Adasını Kullan Modu
 - **Yeni Mod (`IslandConfig.MODE_GENERAL_SYSTEM = 2`)**: `IslandConfig.kt`, `AppSettings.kt`, `DynamicIsland.kt`, `SettingsSheet.kt` ve `IslandSetupActivity.kt` içine **Genel Sistem Dinamik Adasını Kullan** seçeneği eklendi.
 - **OEM Yerel Ada Uyumluluğu**: Vivo OriginOS (Atomic Island), Samsung One UI (Now Bar), Xiaomi HyperOS, OnePlus OxygenOS gibi destekleyen cihazlarda UpChord üst katmanını ve Android 16 ek Live Update bildirimini gizleyerek cihazın kendi yerel sistem medya adasının UpChord `MediaSession` bildirimini doğrudan ve çakışmasız göstermesini sağlar.

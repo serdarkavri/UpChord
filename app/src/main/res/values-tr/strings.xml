@@ -1874,4 +1874,31 @@
     <string name="videos_category_pick_topics">Listeden içerik konularını seç</string>
     <string name="add">Ekle</string>
     <string name="clear_all">Tümünü temizle</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Ortak Dinleme Odası</string>
+    <string name="room_subtitle">En fazla %1$d kişiyle merkeziyetsiz eşzamanlı dinleme</string>
+    <string name="room_error_full">Bu oda dolu (en fazla %1$d kişi).</string>
+    <string name="room_error_invalid_code">Geçerli bir oda kodu girin (örn. UC-ABCD-1234).</string>
+    <string name="room_host_closed">Oda yöneticisi odayı kapattı.</string>
+    <string name="room_error_connection">Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="room_tab_create">Oda Aç</string>
+    <string name="room_tab_join">Odaya Katıl</string>
+    <string name="room_nickname_label">Adınız</string>
+    <string name="room_e2ee_note">Rust ChaCha20 + Schnorr ile uçtan uca şifreli. UpChord sunucusu gerekmez.</string>
+    <string name="room_create_action">Oda Oluştur</string>
+    <string name="room_code_input_label">Oda Kodu (örn. UC-ABCD-1234)</string>
+    <string name="room_join_action">Katıl</string>
+    <string name="room_status_connected">Bağlandı</string>
+    <string name="room_status_connecting">Bağlanıyor…</string>
+    <string name="room_status_reconnecting">Yeniden bağlanıyor…</string>
+    <string name="room_status_disconnected">Bağlantı kesildi</string>
+    <string name="room_code_label">Oda Kodu</string>
+    <string name="room_code_copied">Oda kodu kopyalandı</string>
+    <string name="room_copy_code">Kodu kopyala</string>
+    <string name="room_share_message">UpChord Ortak Dinleme Odama katıl, oda kodu: %1$s</string>
+    <string name="room_share_code">Kodu paylaş</string>
+    <string name="room_members_header">Dinleyiciler (%1$d/%2$d)</string>
+    <string name="room_role_host">Yönetici</string>
+    <string name="room_close_action">Odayı Kapat</string>
+    <string name="room_leave_action">Odadan Ayrıl</string>
 </resources>

@@ -1898,4 +1898,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">लिसन रूम</string>
+    <string name="room_subtitle">अधिकतम %1$d श्रोताओं के लिए विकेंद्रीकृत सिंक</string>
+    <string name="room_error_full">यह रूम भरा हुआ है (अधिकतम %1$d लोग)।</string>
+    <string name="room_error_invalid_code">मान्य रूम कोड दर्ज करें (उदा. UC-ABCD-1234)।</string>
+    <string name="room_host_closed">होस्ट ने रूम बंद कर दिया।</string>
+    <string name="room_error_connection">कनेक्शन विफल। इंटरनेट जांचें और फिर प्रयास करें।</string>
+    <string name="room_tab_create">रूम बनाएं</string>
+    <string name="room_tab_join">शामिल हों</string>
+    <string name="room_nickname_label">आपका नाम</string>
+    <string name="room_e2ee_note">Rust ChaCha20 + Schnorr से एंड-टू-एंड एन्क्रिप्टेड। किसी UpChord सर्वर की आवश्यकता नहीं।</string>
+    <string name="room_create_action">रूम बनाएं</string>
+    <string name="room_code_input_label">रूम कोड (उदा. UC-ABCD-1234)</string>
+    <string name="room_join_action">शामिल हों</string>
+    <string name="room_status_connected">कनेक्टेड</string>
+    <string name="room_status_connecting">कनेक्ट हो रहा है…</string>
+    <string name="room_status_reconnecting">पुनः कनेक्ट हो रहा है…</string>
+    <string name="room_status_disconnected">डिस्कनेक्टेड</string>
+    <string name="room_code_label">रूम कोड</string>
+    <string name="room_code_copied">रूम कोड कॉपी किया गया</string>
+    <string name="room_copy_code">कोड कॉपी करें</string>
+    <string name="room_share_message">इस कोड से मेरे UpChord लिसन रूम में शामिल हों: %1$s</string>
+    <string name="room_share_code">कोड साझा करें</string>
+    <string name="room_members_header">श्रोता (%1$d/%2$d)</string>
+    <string name="room_role_host">होस्ट</string>
+    <string name="room_close_action">रूम बंद करें</string>
+    <string name="room_leave_action">रूम छोड़ें</string>
 </resources>

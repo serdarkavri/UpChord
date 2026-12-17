@@ -1869,4 +1869,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Ruang Dengar</string>
+    <string name="room_subtitle">Sinkronisasi terdesentralisasi hingga %1$d pendengar</string>
+    <string name="room_error_full">Ruang ini penuh (maks. %1$d orang).</string>
+    <string name="room_error_invalid_code">Masukkan kode ruang yang valid (mis. UC-ABCD-1234).</string>
+    <string name="room_host_closed">Host menutup ruang.</string>
+    <string name="room_error_connection">Koneksi gagal. Periksa internet lalu coba lagi.</string>
+    <string name="room_tab_create">Buat Ruang</string>
+    <string name="room_tab_join">Gabung</string>
+    <string name="room_nickname_label">Nama Anda</string>
+    <string name="room_e2ee_note">Terenkripsi ujung-ke-ujung dengan Rust ChaCha20 + Schnorr. Tanpa server UpChord.</string>
+    <string name="room_create_action">Buat Ruang</string>
+    <string name="room_code_input_label">Kode Ruang (mis. UC-ABCD-1234)</string>
+    <string name="room_join_action">Gabung</string>
+    <string name="room_status_connected">Terhubung</string>
+    <string name="room_status_connecting">Menghubungkan…</string>
+    <string name="room_status_reconnecting">Menghubungkan ulang…</string>
+    <string name="room_status_disconnected">Terputus</string>
+    <string name="room_code_label">Kode Ruang</string>
+    <string name="room_code_copied">Kode ruang disalin</string>
+    <string name="room_copy_code">Salin kode</string>
+    <string name="room_share_message">Gabung ke Ruang Dengar UpChord saya dengan kode: %1$s</string>
+    <string name="room_share_code">Bagikan kode</string>
+    <string name="room_members_header">Pendengar (%1$d/%2$d)</string>
+    <string name="room_role_host">Host</string>
+    <string name="room_close_action">Tutup Ruang</string>
+    <string name="room_leave_action">Keluar Ruang</string>
 </resources>

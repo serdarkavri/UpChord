@@ -10,6 +10,7 @@ mod karaoke;
 mod resampler;
 mod spectrum;
 mod shazam;
+mod room;
 mod whisper;
 
 use audiophile::AudiophileDspState;
@@ -1939,7 +1940,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.7.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam)") {
+    match env.new_string("upchord_dsp 0.8.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam + listen-room)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -2319,6 +2320,136 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         studio_reverb != JNI_FALSE,
     );
     JNI_TRUE
+}
+
+
+// =========================================================================
+// Decentralized Listen Room (ChaCha20+HMAC-SHA256 & Nostr BIP-340 Schnorr) JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeRoomTag<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    room_code: JString<'local>,
+) -> jstring {
+    let code = env
+        .get_string(&room_code)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some(tag) = room::room_tag(&code) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(tag) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeRoomPublicKey<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    priv_hex: JString<'local>,
+) -> jstring {
+    let priv_key = env
+        .get_string(&priv_hex)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some(pk) = room::public_key_hex(&priv_key) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(pk) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeRoomBuildEvent<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    priv_hex: JString<'local>,
+    room_code: JString<'local>,
+    plaintext: JString<'local>,
+    created_at_sec: jlong,
+    nonce: JByteArray<'local>,
+) -> jstring {
+    let priv_key = env
+        .get_string(&priv_hex)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let code = env
+        .get_string(&room_code)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let plain = env
+        .get_string(&plaintext)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Ok(nonce_bytes) = env.convert_byte_array(&nonce) else {
+        return core::ptr::null_mut();
+    };
+    let Some(frame) = room::build_signed_event(&priv_key, &code, &plain, created_at_sec, &nonce_bytes) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(frame) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeRoomOpenEvent<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    room_code: JString<'local>,
+    event_json: JString<'local>,
+) -> jstring {
+    let code = env
+        .get_string(&room_code)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let json = env
+        .get_string(&event_json)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some(opened) = room::verify_and_decrypt_event(&code, &json) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(opened) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeRoomComputeSyncPos<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    host_pos_ms: jlong,
+    is_playing: jboolean,
+    host_sent_ms: jlong,
+    local_now_ms: jlong,
+    clock_offset_ms: jlong,
+) -> jlong {
+    room::compute_sync_position(
+        host_pos_ms,
+        is_playing == JNI_TRUE,
+        host_sent_ms,
+        local_now_ms,
+        clock_offset_ms,
+    )
 }
 
 #[cfg(test)]

@@ -1942,4 +1942,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Комната прослушивания</string>
+    <string name="room_subtitle">Децентрализованная синхронизация до %1$d слушателей</string>
+    <string name="room_error_full">Комната заполнена (макс. %1$d чел.).</string>
+    <string name="room_error_invalid_code">Введите корректный код комнаты (напр. UC-ABCD-1234).</string>
+    <string name="room_host_closed">Организатор закрыл комнату.</string>
+    <string name="room_error_connection">Ошибка подключения. Проверьте интернет и попробуйте снова.</string>
+    <string name="room_tab_create">Создать</string>
+    <string name="room_tab_join">Войти</string>
+    <string name="room_nickname_label">Ваше имя</string>
+    <string name="room_e2ee_note">Сквозное шифрование Rust ChaCha20 + Schnorr. Без сервера UpChord.</string>
+    <string name="room_create_action">Создать комнату</string>
+    <string name="room_code_input_label">Код комнаты (напр. UC-ABCD-1234)</string>
+    <string name="room_join_action">Присоединиться</string>
+    <string name="room_status_connected">Подключено</string>
+    <string name="room_status_connecting">Подключение…</string>
+    <string name="room_status_reconnecting">Переподключение…</string>
+    <string name="room_status_disconnected">Отключено</string>
+    <string name="room_code_label">Код комнаты</string>
+    <string name="room_code_copied">Код скопирован</string>
+    <string name="room_copy_code">Копировать код</string>
+    <string name="room_share_message">Присоединяйся к моей комнате UpChord по коду: %1$s</string>
+    <string name="room_share_code">Поделиться кодом</string>
+    <string name="room_members_header">Слушатели (%1$d/%2$d)</string>
+    <string name="room_role_host">Организатор</string>
+    <string name="room_close_action">Закрыть комнату</string>
+    <string name="room_leave_action">Покинуть комнату</string>
 </resources>

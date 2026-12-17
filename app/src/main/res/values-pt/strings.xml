@@ -1908,4 +1908,31 @@
     <string name="videos_category_pick_topics">Select content topics from the list</string>
     <string name="add">Add</string>
     <string name="clear_all">Clear all</string>
+    <!-- Decentralized Listen Room (v2.0.99) -->
+    <string name="room_title">Sala de escuta</string>
+    <string name="room_subtitle">Sincronização descentralizada para até %1$d ouvintes</string>
+    <string name="room_error_full">Esta sala está cheia (máx. %1$d pessoas).</string>
+    <string name="room_error_invalid_code">Insira um código de sala válido (ex. UC-ABCD-1234).</string>
+    <string name="room_host_closed">O anfitrião fechou a sala.</string>
+    <string name="room_error_connection">Falha na conexão. Verifique sua internet e tente novamente.</string>
+    <string name="room_tab_create">Criar sala</string>
+    <string name="room_tab_join">Entrar</string>
+    <string name="room_nickname_label">Seu nome</string>
+    <string name="room_e2ee_note">Criptografado de ponta a ponta com Rust ChaCha20 + Schnorr. Sem servidor UpChord.</string>
+    <string name="room_create_action">Criar sala</string>
+    <string name="room_code_input_label">Código da sala (ex. UC-ABCD-1234)</string>
+    <string name="room_join_action">Entrar</string>
+    <string name="room_status_connected">Conectado</string>
+    <string name="room_status_connecting">Conectando…</string>
+    <string name="room_status_reconnecting">Reconectando…</string>
+    <string name="room_status_disconnected">Desconectado</string>
+    <string name="room_code_label">Código da sala</string>
+    <string name="room_code_copied">Código copiado</string>
+    <string name="room_copy_code">Copiar código</string>
+    <string name="room_share_message">Entre na minha sala de escuta do UpChord com o código: %1$s</string>
+    <string name="room_share_code">Compartilhar código</string>
+    <string name="room_members_header">Ouvintes (%1$d/%2$d)</string>
+    <string name="room_role_host">Anfitrião</string>
+    <string name="room_close_action">Fechar sala</string>
+    <string name="room_leave_action">Sair da sala</string>
 </resources>
