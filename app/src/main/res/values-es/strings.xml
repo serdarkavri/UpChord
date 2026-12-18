@@ -1902,4 +1902,12 @@
     <string name="room_role_host">Anfitrión</string>
     <string name="room_close_action">Cerrar sala</string>
     <string name="room_leave_action">Salir de la sala</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Sala</string>
+    <string name="room_tab_chat">Chat</string>
+    <string name="room_username_label">Nombre de usuario</string>
+    <string name="room_handle_preview">Tu ID: %1$s</string>
+    <string name="room_chat_empty">Aún no hay mensajes. ¡Saluda o envía una reacción!</string>
+    <string name="room_chat_placeholder">Escribe un mensaje…</string>
+    <string name="room_chat_send">Enviar</string>
 </resources>

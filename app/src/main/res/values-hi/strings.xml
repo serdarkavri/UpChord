@@ -1925,4 +1925,12 @@
     <string name="room_role_host">होस्ट</string>
     <string name="room_close_action">रूम बंद करें</string>
     <string name="room_leave_action">रूम छोड़ें</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">रूम</string>
+    <string name="room_tab_chat">चैट</string>
+    <string name="room_username_label">उपयोगकर्ता नाम</string>
+    <string name="room_handle_preview">आपकी आईडी: %1$s</string>
+    <string name="room_chat_empty">अभी कोई संदेश नहीं। नमस्ते कहें या प्रतिक्रिया भेजें!</string>
+    <string name="room_chat_placeholder">संदेश लिखें…</string>
+    <string name="room_chat_send">भेजें</string>
 </resources>

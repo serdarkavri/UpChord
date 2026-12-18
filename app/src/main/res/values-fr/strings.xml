@@ -1931,4 +1931,12 @@
     <string name="room_role_host">Hôte</string>
     <string name="room_close_action">Fermer le salon</string>
     <string name="room_leave_action">Quitter le salon</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Salon</string>
+    <string name="room_tab_chat">Discussion</string>
+    <string name="room_username_label">Nom d\'utilisateur</string>
+    <string name="room_handle_preview">Votre ID : %1$s</string>
+    <string name="room_chat_empty">Aucun message pour le moment. Dites bonjour ou envoyez une réaction !</string>
+    <string name="room_chat_placeholder">Écrire un message…</string>
+    <string name="room_chat_send">Envoyer</string>
 </resources>

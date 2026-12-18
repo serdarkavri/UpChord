@@ -1896,4 +1896,12 @@
     <string name="room_role_host">Host</string>
     <string name="room_close_action">Tutup Ruang</string>
     <string name="room_leave_action">Keluar Ruang</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Ruang</string>
+    <string name="room_tab_chat">Obrolan</string>
+    <string name="room_username_label">Nama pengguna</string>
+    <string name="room_handle_preview">ID Anda: %1$s</string>
+    <string name="room_chat_empty">Belum ada pesan. Sapa atau kirim reaksi!</string>
+    <string name="room_chat_placeholder">Tulis pesan…</string>
+    <string name="room_chat_send">Kirim</string>
 </resources>

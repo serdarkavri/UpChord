@@ -1902,4 +1902,12 @@
     <string name="room_role_host">โฮสต์</string>
     <string name="room_close_action">ปิดห้อง</string>
     <string name="room_leave_action">ออกจากห้อง</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">ห้อง</string>
+    <string name="room_tab_chat">แชท</string>
+    <string name="room_username_label">ชื่อผู้ใช้</string>
+    <string name="room_handle_preview">ไอดีของคุณ: %1$s</string>
+    <string name="room_chat_empty">ยังไม่มีข้อความ ทักทายหรือส่งรีแอ็กชันได้เลย!</string>
+    <string name="room_chat_placeholder">พิมพ์ข้อความ…</string>
+    <string name="room_chat_send">ส่ง</string>
 </resources>

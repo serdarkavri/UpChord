@@ -1836,4 +1836,12 @@
     <string name="room_role_host">Chủ phòng</string>
     <string name="room_close_action">Đóng phòng</string>
     <string name="room_leave_action">Rời phòng</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Phòng</string>
+    <string name="room_tab_chat">Trò chuyện</string>
+    <string name="room_username_label">Tên người dùng</string>
+    <string name="room_handle_preview">ID của bạn: %1$s</string>
+    <string name="room_chat_empty">Chưa có tin nhắn nào. Hãy chào hỏi hoặc gửi biểu cảm!</string>
+    <string name="room_chat_placeholder">Nhập tin nhắn…</string>
+    <string name="room_chat_send">Gửi</string>
 </resources>

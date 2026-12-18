@@ -1969,4 +1969,12 @@
     <string name="room_role_host">Организатор</string>
     <string name="room_close_action">Закрыть комнату</string>
     <string name="room_leave_action">Покинуть комнату</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Комната</string>
+    <string name="room_tab_chat">Чат</string>
+    <string name="room_username_label">Имя пользователя</string>
+    <string name="room_handle_preview">Ваш ID: %1$s</string>
+    <string name="room_chat_empty">Сообщений пока нет. Поздоровайтесь или отправьте реакцию!</string>
+    <string name="room_chat_placeholder">Написать сообщение…</string>
+    <string name="room_chat_send">Отправить</string>
 </resources>

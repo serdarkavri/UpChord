@@ -1977,4 +1977,12 @@
     <string name="room_role_host">Gospodarz</string>
     <string name="room_close_action">Zamknij pokój</string>
     <string name="room_leave_action">Opuść pokój</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Pokój</string>
+    <string name="room_tab_chat">Czat</string>
+    <string name="room_username_label">Nazwa użytkownika</string>
+    <string name="room_handle_preview">Twoje ID: %1$s</string>
+    <string name="room_chat_empty">Brak wiadomości. Przywitaj się lub wyślij reakcję!</string>
+    <string name="room_chat_placeholder">Napisz wiadomość…</string>
+    <string name="room_chat_send">Wyślij</string>
 </resources>

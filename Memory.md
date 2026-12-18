@@ -1,6 +1,11 @@
 # Memory.md — UpChord project memory
 
 ## v2.0.99 — Merkeziyetsiz Rust Ortak Dinleme Odası (Maks. 5 Kişi)
+- **v2.0.100 — Ortak Dinleme Odası Canlı Sohbet & Kalıcı Kullanıcı Adı:**
+  - `AppSettings` içine kalıcı oda kullanıcı adı (`room_username`) ve cihaz kimlik anahtarı (`room_identity_key`) eklendi; her kullanıcı merkezi sunucu olmadan `@kullanıcıadı#XXXX` benzersiz kimliğiyle tanınır (`RoomHandleCodec`).
+  - `ListenRoomManager` ve `ListenRoomSheet` üzerine oda içi uçtan uca şifreli anlık sohbet (`type = "chat"`, 80 mesajlık geçici bellek tamponu, okunmamış mesaj sayacı) ve tek dokunuşlu hızlı emoji tepkileri (`🔥 ❤️ 🎵 👏 🙌`) eklendi.
+  - 20 dil dosyasının tamamına yeni sohbet ve kullanıcı adı metinleri ile `ListenRoomTest` birim testleri eklendi.
+
 - **Rust Kripto & Nostr Protokol Çekirdeği (`native/upchord_dsp` v0.8.0, `room.rs`, `lib.rs`, `RustDsp.kt`)**: Saf Rust `k256` (BIP-340 Schnorr) + `sha2` + RFC 8439 ChaCha20 + HMAC-SHA256 (Encrypt-then-MAC) ile oda kodundan alan ayrımlı anahtar türetme, uçtan uca şifreleme, Nostr geçici olay (kind `24242`) imzalama/doğrulama ve ağ gecikmesi telafili senkron pozisyon hesabı eklendi.
 - **Sunucusuz Oda Yöneticisi (`playback/room/ListenRoomModels.kt`, `ListenRoomManager.kt`)**: Ktor OkHttp WebSockets üzerinden halka açık Nostr relay'lerine (`relay.damus.io`, `nos.lol`, `relay.primal.net`, `relay.snort.social`) otomatik yedekli bağlanır; maksimum **5 kişi** sınırını (1 Yönetici + 4 Dinleyici) ve yalnızca yöneticinin oynatma yetkisini kriptografik olarak uygular.
 - **Oda Arayüzü & Canlı Senkron (`ui/room/ListenRoomSheet.kt`, `MainActivity.kt`, `ListenRoomTest.kt`)**: Ana sayfa ve Arama üst çubuğuna Oda kısayolu eklendi; Oda Kur / Kodla Katıl, tek dokunuşla kod kopyalama/paylaşma, canlı üye listesi ve `MediaController` üzerinden otomatik parça/saniye senkronizasyonu bağlandı. Tüm 20 dil kataloğu güncellendi.

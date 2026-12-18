@@ -1897,4 +1897,12 @@
     <string name="room_role_host">ホスト</string>
     <string name="room_close_action">ルームを閉じる</string>
     <string name="room_leave_action">ルームを退出</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">ルーム</string>
+    <string name="room_tab_chat">チャット</string>
+    <string name="room_username_label">ユーザー名</string>
+    <string name="room_handle_preview">あなたのID: %1$s</string>
+    <string name="room_chat_empty">まだメッセージがありません。挨拶やリアクションを送ってみましょう！</string>
+    <string name="room_chat_placeholder">メッセージを入力…</string>
+    <string name="room_chat_send">送信</string>
 </resources>

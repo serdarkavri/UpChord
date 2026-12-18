@@ -1826,4 +1826,12 @@
     <string name="room_role_host">Host</string>
     <string name="room_close_action">Close Room</string>
     <string name="room_leave_action">Leave Room</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Room</string>
+    <string name="room_tab_chat">Chat</string>
+    <string name="room_username_label">Username</string>
+    <string name="room_handle_preview">Your ID: %1$s</string>
+    <string name="room_chat_empty">No messages yet. Say hi or send a reaction!</string>
+    <string name="room_chat_placeholder">Write a message…</string>
+    <string name="room_chat_send">Send</string>
 </resources>

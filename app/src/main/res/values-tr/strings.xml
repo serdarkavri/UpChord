@@ -1901,4 +1901,12 @@
     <string name="room_role_host">Yönetici</string>
     <string name="room_close_action">Odayı Kapat</string>
     <string name="room_leave_action">Odadan Ayrıl</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">Oda</string>
+    <string name="room_tab_chat">Sohbet</string>
+    <string name="room_username_label">Kullanıcı Adı</string>
+    <string name="room_handle_preview">Kimliğin: %1$s</string>
+    <string name="room_chat_empty">Henüz mesaj yok. Selam ver veya hızlı tepki gönder!</string>
+    <string name="room_chat_placeholder">Mesaj yaz…</string>
+    <string name="room_chat_send">Gönder</string>
 </resources>

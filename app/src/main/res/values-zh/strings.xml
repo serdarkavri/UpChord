@@ -1896,4 +1896,12 @@
     <string name="room_role_host">房主</string>
     <string name="room_close_action">关闭房间</string>
     <string name="room_leave_action">离开房间</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">房间</string>
+    <string name="room_tab_chat">聊天</string>
+    <string name="room_username_label">用户名</string>
+    <string name="room_handle_preview">你的 ID：%1$s</string>
+    <string name="room_chat_empty">还没有消息，打个招呼或发个表情吧！</string>
+    <string name="room_chat_placeholder">输入消息…</string>
+    <string name="room_chat_send">发送</string>
 </resources>

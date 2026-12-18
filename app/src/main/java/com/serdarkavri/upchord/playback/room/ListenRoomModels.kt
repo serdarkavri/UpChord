@@ -9,6 +9,12 @@ const val MAX_ROOM_MEMBERS = 5
 /** Ephemeral Nostr event kind (20000..29999: relays forward without persisting). */
 const val ROOM_NOSTR_KIND = 24242
 
+/** Maximum ephemeral chat messages retained in memory per active room session. */
+const val MAX_ROOM_CHAT_MESSAGES = 80
+
+/** Maximum length of a single in-room chat message. */
+const val MAX_CHAT_MESSAGE_LENGTH = 240
+
 enum class RoomRole {
     NONE,
     HOST,
@@ -26,8 +32,21 @@ enum class RoomConnectionState {
 data class RoomMember(
     val pubkey: String,
     val name: String,
+    val handle: String = "",
     val isHost: Boolean,
     val lastSeenMs: Long,
+)
+
+data class RoomChatMessage(
+    val id: String,
+    val senderPubkey: String,
+    val senderName: String,
+    val senderHandle: String,
+    val text: String,
+    val sentAtMs: Long,
+    val isSelf: Boolean,
+    val isHost: Boolean,
+    val isReaction: Boolean = false,
 )
 
 data class RoomTrackState(
@@ -48,8 +67,11 @@ data class ListenRoomUiState(
     val activeRelay: String = "",
     val members: List<RoomMember> = emptyList(),
     val currentTrack: RoomTrackState? = null,
+    val chatMessages: List<RoomChatMessage> = emptyList(),
+    val unreadChatCount: Int = 0,
     val errorKey: String? = null,
     val localDisplayName: String = "",
+    val localHandle: String = "",
     val rustCryptoActive: Boolean = false,
 ) {
     val isActive: Boolean get() = role != RoomRole.NONE
@@ -68,6 +90,7 @@ sealed interface RoomSyncCommand {
 internal data class RoomWireMessage(
     val type: String,
     val name: String = "",
+    val handle: String = "",
     val videoId: String = "",
     val title: String = "",
     val artist: String = "",
@@ -78,12 +101,16 @@ internal data class RoomWireMessage(
     val seq: Long = 0L,
     val targetPubkey: String = "",
     val members: List<WireMember> = emptyList(),
+    val msgId: String = "",
+    val text: String = "",
+    val reaction: Boolean = false,
 )
 
 @Serializable
 internal data class WireMember(
     val pubkey: String,
     val name: String,
+    val handle: String = "",
     val isHost: Boolean = false,
 )
 
@@ -112,4 +139,38 @@ object RoomCodeCodec {
     }
 
     fun isValid(raw: String): Boolean = normalize(raw).length >= 6
+}
+
+/**
+ * Normalizes decentralized room usernames into `@name#XXXX` handles so two users
+ * sharing a nickname are always distinguishable without a central registry server.
+ */
+object RoomHandleCodec {
+    fun sanitizeUsername(raw: String): String {
+        val stripped = raw.trim().removePrefix("@")
+        val filtered = buildString(stripped.length) {
+            for (ch in stripped) {
+                if (ch.isLetterOrDigit() || ch == '_' || ch == '.' || ch == '-') {
+                    append(ch)
+                } else if (ch.isWhitespace() && isNotEmpty() && last() != '_') {
+                    append('_')
+                }
+            }
+        }.trim('_', '.', '-')
+        return filtered.take(20)
+    }
+
+    fun shortTag(pubkeyHex: String): String {
+        val hex = pubkeyHex.filter { it.isLetterOrDigit() }
+        return if (hex.length >= 4) hex.takeLast(4).uppercase() else ""
+    }
+
+    fun formatHandle(username: String, pubkeyHex: String): String {
+        val clean = sanitizeUsername(username).ifBlank { "upchord" }
+        val tag = shortTag(pubkeyHex)
+        return if (tag.isNotEmpty()) "@$clean#$tag" else "@$clean"
+    }
+
+    fun sanitizeChatText(raw: String): String =
+        raw.trim().replace(Regex("[\\r\\n]+"), " ").take(MAX_CHAT_MESSAGE_LENGTH)
 }

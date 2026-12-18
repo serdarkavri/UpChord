@@ -4,6 +4,7 @@ import android.os.Build
 import android.util.Log
 import com.serdarkavri.upchord.data.DebugLog
 import com.serdarkavri.upchord.data.model.Song
+import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.audio.RustDsp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -34,17 +35,20 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.SecureRandom
+import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
- * Serverless, end-to-end encrypted Listen Room manager (2-5 participants).
+ * Serverless, end-to-end encrypted Listen Room manager (2-5 participants) with
+ * persistent decentralized `@username#XXXX` identity and ephemeral in-room live chat.
  *
  * - Cryptography & Nostr NIP-01 BIP-340 Schnorr signing run in Rust (`libupchord_dsp.so`, `room.rs`).
  * - Transport uses Ktor OkHttp WebSockets over public Nostr ephemeral relays (kind 24242).
- * - Only the room Host can publish authoritative playback state; Listeners enforce Host pubkey
- *   ownership and automatically synchronize their local player with drift compensation.
+ * - Only the room Host can publish authoritative playback state; all members (up to 5) can
+ *   exchange encrypted live chat messages and quick reactions during the session.
  */
 object ListenRoomManager {
     private const val TAG = "ListenRoom"
@@ -83,7 +87,8 @@ object ListenRoomManager {
 
     private val _uiState = MutableStateFlow(
         ListenRoomUiState(
-            localDisplayName = defaultDeviceName(),
+            localDisplayName = initialUsername(),
+            localHandle = RoomHandleCodec.formatHandle(initialUsername(), ""),
             rustCryptoActive = RustDsp.available,
         ),
     )
@@ -95,12 +100,51 @@ object ListenRoomManager {
     private val _sheetVisible = MutableStateFlow(false)
     val sheetVisible: StateFlow<Boolean> = _sheetVisible.asStateFlow()
 
+    @Volatile
+    private var chatTabVisible: Boolean = false
+
     fun openSheet() {
+        syncSavedIdentityToUi()
         _sheetVisible.value = true
     }
 
     fun closeSheet() {
+        chatTabVisible = false
         _sheetVisible.value = false
+    }
+
+    fun setChatTabVisible(visible: Boolean) {
+        chatTabVisible = visible
+        if (visible && _uiState.value.unreadChatCount > 0) {
+            _uiState.update { it.copy(unreadChatCount = 0) }
+        }
+    }
+
+    fun updateUsername(rawUsername: String) {
+        val clean = RoomHandleCodec.sanitizeUsername(rawUsername).ifBlank { defaultDeviceName() }
+        AppSettings.setRoomUsername(clean)
+        val pk = sessionPubKeyHex.ifBlank { ensurePersistentPubKeyOrEmpty() }
+        val handle = RoomHandleCodec.formatHandle(clean, pk)
+
+        if (_uiState.value.role == RoomRole.HOST && pk.isNotBlank()) {
+            hostMembers[pk]?.let { existing ->
+                hostMembers[pk] = existing.copy(name = clean, handle = handle)
+            }
+        }
+        _uiState.update { state ->
+            val updatedMembers = if (state.isActive && pk.isNotBlank()) {
+                state.members.map { m ->
+                    if (m.pubkey == pk) m.copy(name = clean, handle = handle) else m
+                }
+            } else {
+                state.members
+            }
+            state.copy(
+                localDisplayName = clean,
+                localHandle = handle,
+                members = updatedMembers,
+            )
+        }
     }
 
     private var connectionJob: Job? = null
@@ -120,31 +164,36 @@ object ListenRoomManager {
     private var lastHostBroadcastAtMs: Long = 0L
 
     private val hostMembers = ConcurrentHashMap<String, RoomMember>()
+    private val seenChatIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     @Volatile
     private var latestHostTrack: RoomTrackState? = null
 
-    fun createRoom(displayName: String = defaultDeviceName()): Boolean {
+    fun createRoom(displayName: String = initialUsername()): Boolean {
         if (!RustDsp.available) {
             _uiState.update { it.copy(errorKey = "rust_unavailable", connectionState = RoomConnectionState.ERROR) }
             return false
         }
         leaveRoom(sendNotice = false)
 
-        val cleanName = displayName.trim().ifBlank { defaultDeviceName() }.take(24)
+        val cleanName = RoomHandleCodec.sanitizeUsername(displayName).ifBlank { defaultDeviceName() }
+        AppSettings.setRoomUsername(cleanName)
         val code = RoomCodeCodec.generate()
         if (!initSessionKeys(code)) {
             _uiState.update { it.copy(errorKey = "crypto_error", connectionState = RoomConnectionState.ERROR) }
             return false
         }
 
+        val handle = RoomHandleCodec.formatHandle(cleanName, sessionPubKeyHex)
         hostPubKeyHex = sessionPubKeyHex
         stateSeq = 0L
         hostMembers.clear()
+        seenChatIds.clear()
         val now = System.currentTimeMillis()
         hostMembers[sessionPubKeyHex] = RoomMember(
             pubkey = sessionPubKeyHex,
             name = cleanName,
+            handle = handle,
             isHost = true,
             lastSeenMs = now,
         )
@@ -155,15 +204,16 @@ object ListenRoomManager {
             roomCode = code,
             members = sortedMembers(),
             localDisplayName = cleanName,
+            localHandle = handle,
             rustCryptoActive = true,
         )
-        DebugLog.d(TAG, "Creating room $code (max=$MAX_ROOM_MEMBERS)")
+        DebugLog.d(TAG, "Creating room $code as $handle (max=$MAX_ROOM_MEMBERS)")
         startRelayLoop(code)
         startHostHeartbeat()
         return true
     }
 
-    fun joinRoom(rawCode: String, displayName: String = defaultDeviceName()): Boolean {
+    fun joinRoom(rawCode: String, displayName: String = initialUsername()): Boolean {
         if (!RustDsp.available) {
             _uiState.update { it.copy(errorKey = "rust_unavailable", connectionState = RoomConnectionState.ERROR) }
             return false
@@ -174,16 +224,19 @@ object ListenRoomManager {
         }
         leaveRoom(sendNotice = false)
 
-        val cleanName = displayName.trim().ifBlank { defaultDeviceName() }.take(24)
+        val cleanName = RoomHandleCodec.sanitizeUsername(displayName).ifBlank { defaultDeviceName() }
+        AppSettings.setRoomUsername(cleanName)
         val formattedCode = RoomCodeCodec.formatDisplay(rawCode)
         if (!initSessionKeys(formattedCode)) {
             _uiState.update { it.copy(errorKey = "crypto_error", connectionState = RoomConnectionState.ERROR) }
             return false
         }
 
+        val handle = RoomHandleCodec.formatHandle(cleanName, sessionPubKeyHex)
         hostPubKeyHex = null
         lastAppliedHostSeq = -1L
         hostMembers.clear()
+        seenChatIds.clear()
 
         _uiState.value = ListenRoomUiState(
             role = RoomRole.LISTENER,
@@ -193,14 +246,16 @@ object ListenRoomManager {
                 RoomMember(
                     pubkey = sessionPubKeyHex,
                     name = cleanName,
+                    handle = handle,
                     isHost = false,
                     lastSeenMs = System.currentTimeMillis(),
                 ),
             ),
             localDisplayName = cleanName,
+            localHandle = handle,
             rustCryptoActive = true,
         )
-        DebugLog.d(TAG, "Joining room $formattedCode")
+        DebugLog.d(TAG, "Joining room $formattedCode as $handle")
         startRelayLoop(formattedCode)
         startListenerPing()
         return true
@@ -228,20 +283,69 @@ object ListenRoomManager {
         heartbeatJob = null
         activeSession = null
         hostMembers.clear()
+        seenChatIds.clear()
         hostPubKeyHex = null
         latestHostTrack = null
         lastAppliedHostSeq = -1L
         lastHostBroadcastVideoId = ""
         lastHostBroadcastPosMs = -1L
+        chatTabVisible = false
 
+        val savedName = current.localDisplayName.ifBlank { initialUsername() }
+        val savedHandle = current.localHandle.ifBlank { RoomHandleCodec.formatHandle(savedName, sessionPubKeyHex) }
         _uiState.value = ListenRoomUiState(
-            localDisplayName = current.localDisplayName.ifBlank { defaultDeviceName() },
+            localDisplayName = savedName,
+            localHandle = savedHandle,
             rustCryptoActive = RustDsp.available,
         )
     }
 
     fun clearError() {
         _uiState.update { it.copy(errorKey = null) }
+    }
+
+    /**
+     * Broadcasts an encrypted ephemeral chat message or quick reaction to all room members.
+     */
+    fun sendChatMessage(rawText: String, isReaction: Boolean = false): Boolean {
+        val state = _uiState.value
+        if (!state.isActive || state.roomCode.isBlank()) return false
+        val session = activeSession ?: return false
+        val cleanText = RoomHandleCodec.sanitizeChatText(rawText)
+        if (cleanText.isBlank()) return false
+
+        val msgId = UUID.randomUUID().toString().replace("-", "").take(12)
+        val now = System.currentTimeMillis()
+        val senderName = state.localDisplayName.ifBlank { initialUsername() }
+        val senderHandle = state.localHandle.ifBlank { RoomHandleCodec.formatHandle(senderName, sessionPubKeyHex) }
+
+        val chatMsg = RoomChatMessage(
+            id = msgId,
+            senderPubkey = sessionPubKeyHex,
+            senderName = senderName,
+            senderHandle = senderHandle,
+            text = cleanText,
+            sentAtMs = now,
+            isSelf = true,
+            isHost = state.role == RoomRole.HOST,
+            isReaction = isReaction,
+        )
+        appendChatMessage(chatMsg, countUnread = false)
+
+        val wire = RoomWireMessage(
+            type = "chat",
+            name = senderName,
+            handle = senderHandle,
+            msgId = msgId,
+            text = cleanText,
+            sentAtMs = now,
+            reaction = isReaction,
+        )
+        val roomCode = state.roomCode
+        scope.launch {
+            sendSignedMessage(session, roomCode, wire)
+        }
+        return true
     }
 
     /**
@@ -301,7 +405,7 @@ object ListenRoomManager {
         val session = activeSession ?: return
         val code = _uiState.value.roomCode
         if (code.isBlank()) return
-        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.isHost) }
+        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.handle, it.isHost) }
         val msg = RoomWireMessage(
             type = "state",
             videoId = track.videoId,
@@ -344,7 +448,7 @@ object ListenRoomManager {
                         latestHostTrack = fresh
                         broadcastHostState(fresh)
                     } else {
-                        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.isHost) }
+                        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.handle, it.isHost) }
                         sendSignedMessage(session, code, RoomWireMessage(type = "roster", members = wireMembers))
                     }
                 }
@@ -358,12 +462,16 @@ object ListenRoomManager {
             while (isActive && _uiState.value.role == RoomRole.LISTENER) {
                 delay(LISTENER_PING_MS)
                 val session = activeSession ?: continue
-                val code = _uiState.value.roomCode
-                if (code.isNotBlank()) {
+                val state = _uiState.value
+                if (state.roomCode.isNotBlank()) {
                     sendSignedMessage(
                         session,
-                        code,
-                        RoomWireMessage(type = "ping", name = _uiState.value.localDisplayName),
+                        state.roomCode,
+                        RoomWireMessage(
+                            type = "ping",
+                            name = state.localDisplayName,
+                            handle = state.localHandle,
+                        ),
                     )
                 }
             }
@@ -404,13 +512,18 @@ object ListenRoomManager {
                     DebugLog.d(TAG, "Connected to $relayUrl")
 
                     // Announce presence immediately
-                    if (_uiState.value.role == RoomRole.LISTENER) {
+                    val state = _uiState.value
+                    if (state.role == RoomRole.LISTENER) {
                         sendSignedMessage(
                             session,
                             roomCode,
-                            RoomWireMessage(type = "join", name = _uiState.value.localDisplayName),
+                            RoomWireMessage(
+                                type = "join",
+                                name = state.localDisplayName,
+                                handle = state.localHandle,
+                            ),
                         )
-                    } else if (_uiState.value.role == RoomRole.HOST) {
+                    } else if (state.role == RoomRole.HOST) {
                         latestHostTrack?.let { broadcastHostState(it) }
                     }
 
@@ -449,10 +562,56 @@ object ListenRoomManager {
         val msg = runCatching { json.decodeFromString(RoomWireMessage.serializer(), opened.plaintext) }.getOrNull() ?: return
         val role = _uiState.value.role
 
+        if (msg.type == "chat") {
+            handleIncomingChat(opened.pubkey, msg)
+            return
+        }
+
         when (role) {
             RoomRole.HOST -> handleMessageAsHost(roomCode, opened.pubkey, msg)
             RoomRole.LISTENER -> handleMessageAsListener(opened.pubkey, msg)
             RoomRole.NONE -> Unit
+        }
+    }
+
+    private fun handleIncomingChat(senderPubkey: String, msg: RoomWireMessage) {
+        val cleanText = RoomHandleCodec.sanitizeChatText(msg.text)
+        if (cleanText.isBlank()) return
+
+        val state = _uiState.value
+        if (!state.isActive) return
+        // Host only accepts chat from admitted members (prevents 6th+ rejected user spam)
+        if (state.role == RoomRole.HOST && !hostMembers.containsKey(senderPubkey)) return
+
+        val knownMember = state.members.firstOrNull { it.pubkey == senderPubkey }
+        val senderName = msg.name.trim().ifBlank { knownMember?.name ?: senderPubkey.take(6) }.take(24)
+        val senderHandle = msg.handle.trim().ifBlank {
+            knownMember?.handle?.ifBlank { null } ?: RoomHandleCodec.formatHandle(senderName, senderPubkey)
+        }
+        val msgId = msg.msgId.ifBlank { "${senderPubkey.take(8)}_${msg.sentAtMs}_${cleanText.hashCode()}" }
+
+        val chatMsg = RoomChatMessage(
+            id = msgId,
+            senderPubkey = senderPubkey,
+            senderName = senderName,
+            senderHandle = senderHandle,
+            text = cleanText,
+            sentAtMs = msg.sentAtMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+            isSelf = false,
+            isHost = senderPubkey == hostPubKeyHex || knownMember?.isHost == true,
+            isReaction = msg.reaction,
+        )
+        appendChatMessage(chatMsg, countUnread = !(_sheetVisible.value && chatTabVisible))
+    }
+
+    private fun appendChatMessage(msg: RoomChatMessage, countUnread: Boolean) {
+        if (!seenChatIds.add(msg.id)) return
+        _uiState.update { state ->
+            val updated = (state.chatMessages + msg).takeLast(MAX_ROOM_CHAT_MESSAGES)
+            state.copy(
+                chatMessages = updated,
+                unreadChatCount = if (countUnread) (state.unreadChatCount + 1).coerceAtMost(99) else state.unreadChatCount,
+            )
         }
     }
 
@@ -475,9 +634,11 @@ object ListenRoomManager {
                     return
                 }
                 val memberName = msg.name.trim().ifBlank { senderPubkey.take(6) }.take(24)
+                val memberHandle = msg.handle.trim().ifBlank { RoomHandleCodec.formatHandle(memberName, senderPubkey) }
                 hostMembers[senderPubkey] = RoomMember(
                     pubkey = senderPubkey,
                     name = memberName,
+                    handle = memberHandle,
                     isHost = false,
                     lastSeenMs = now,
                 )
@@ -494,7 +655,7 @@ object ListenRoomManager {
                         broadcastHostState(track.copy(positionMs = estimated, hostSentMs = now, seq = ++stateSeq))
                     } else {
                         val session = activeSession ?: return
-                        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.isHost) }
+                        val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.handle, it.isHost) }
                         scope.launch {
                             sendSignedMessage(session, roomCode, RoomWireMessage(type = "roster", members = wireMembers))
                         }
@@ -506,7 +667,7 @@ object ListenRoomManager {
                 if (hostMembers.remove(senderPubkey) != null) {
                     _uiState.update { it.copy(members = sortedMembers()) }
                     val session = activeSession ?: return
-                    val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.isHost) }
+                    val wireMembers = sortedMembers().map { WireMember(it.pubkey, it.name, it.handle, it.isHost) }
                     scope.launch {
                         sendSignedMessage(session, roomCode, RoomWireMessage(type = "roster", members = wireMembers))
                     }
@@ -579,6 +740,7 @@ object ListenRoomManager {
             RoomMember(
                 pubkey = it.pubkey,
                 name = it.name,
+                handle = it.handle.ifBlank { RoomHandleCodec.formatHandle(it.name, it.pubkey) },
                 isHost = it.isHost,
                 lastSeenMs = now,
             )
@@ -626,8 +788,7 @@ object ListenRoomManager {
     }
 
     private fun initSessionKeys(roomCode: String): Boolean {
-        val privBytes = ByteArray(32).also { rng.nextBytes(it) }
-        val privHex = privBytes.joinToString("") { "%02x".format(it) }
+        val privHex = ensurePersistentPrivKeyHex()
         val pubHex = RustDsp.roomPublicKey(privHex) ?: return false
         val tagHex = RustDsp.roomTag(roomCode) ?: return false
         sessionPrivKeyHex = privHex
@@ -636,9 +797,41 @@ object ListenRoomManager {
         return true
     }
 
+    private fun ensurePersistentPrivKeyHex(): String {
+        val saved = AppSettings.roomIdentityKey.value
+        if (saved.length == 64 && saved.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return saved.lowercase()
+        }
+        val privBytes = ByteArray(32).also { rng.nextBytes(it) }
+        val generated = privBytes.joinToString("") { "%02x".format(it) }
+        AppSettings.setRoomIdentityKey(generated)
+        return generated
+    }
+
+    private fun ensurePersistentPubKeyOrEmpty(): String {
+        if (!RustDsp.available) return ""
+        val privHex = ensurePersistentPrivKeyHex()
+        return RustDsp.roomPublicKey(privHex).orEmpty()
+    }
+
+    private fun syncSavedIdentityToUi() {
+        val current = _uiState.value
+        val name = AppSettings.roomUsername.value.ifBlank { current.localDisplayName.ifBlank { defaultDeviceName() } }
+        val pk = sessionPubKeyHex.ifBlank { ensurePersistentPubKeyOrEmpty() }
+        val handle = RoomHandleCodec.formatHandle(name, pk)
+        if (name != current.localDisplayName || handle != current.localHandle) {
+            _uiState.update { it.copy(localDisplayName = name, localHandle = handle) }
+        }
+    }
+
+    private fun initialUsername(): String {
+        val saved = runCatching { AppSettings.roomUsername.value }.getOrNull().orEmpty()
+        return RoomHandleCodec.sanitizeUsername(saved).ifBlank { defaultDeviceName() }
+    }
+
     private fun defaultDeviceName(): String {
         val model = runCatching { Build.MODEL }.getOrNull().orEmpty().trim()
-        return model.ifBlank { "UpChord" }.take(20)
+        return RoomHandleCodec.sanitizeUsername(model).ifBlank { "upchord" }.take(20)
     }
 
     /** Pure policy helper tested in JVM unit tests. */

@@ -10,17 +10,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,11 +39,13 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +56,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,10 +80,18 @@ import coil3.compose.AsyncImage
 import com.serdarkavri.upchord.R
 import com.serdarkavri.upchord.playback.room.ListenRoomManager
 import com.serdarkavri.upchord.playback.room.ListenRoomUiState
+import com.serdarkavri.upchord.playback.room.MAX_CHAT_MESSAGE_LENGTH
 import com.serdarkavri.upchord.playback.room.MAX_ROOM_MEMBERS
+import com.serdarkavri.upchord.playback.room.RoomChatMessage
 import com.serdarkavri.upchord.playback.room.RoomCodeCodec
 import com.serdarkavri.upchord.playback.room.RoomConnectionState
+import com.serdarkavri.upchord.playback.room.RoomHandleCodec
 import com.serdarkavri.upchord.playback.room.RoomRole
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val QUICK_REACTIONS = listOf("🔥", "❤️", "🎵", "👏", "🙌")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,9 +102,17 @@ fun ListenRoomSheet(
     val uiState by ListenRoomManager.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Create, 1 = Join
-    var nickname by remember(uiState.localDisplayName) { mutableStateOf(uiState.localDisplayName) }
+    var idleTab by remember { mutableIntStateOf(0) } // 0 = Create, 1 = Join
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Room, 1 = Chat
+    var usernameInput by remember(uiState.localDisplayName) { mutableStateOf(uiState.localDisplayName) }
     var joinCode by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.isActive, activeTab) {
+        ListenRoomManager.setChatTabVisible(uiState.isActive && activeTab == 1)
+    }
+    DisposableEffect(Unit) {
+        onDispose { ListenRoomManager.setChatTabVisible(false) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -95,9 +124,9 @@ fun ListenRoomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 20.dp),
         ) {
             // Header
             Row(
@@ -126,14 +155,18 @@ fun ListenRoomSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = stringResource(R.string.room_subtitle, MAX_ROOM_MEMBERS),
+                        text = if (uiState.localHandle.isNotBlank()) {
+                            uiState.localHandle
+                        } else {
+                            stringResource(R.string.room_subtitle, MAX_ROOM_MEMBERS)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             // Error banner
             uiState.errorKey?.let { key ->
@@ -160,24 +193,98 @@ fun ListenRoomSheet(
             }
 
             if (!uiState.isActive) {
-                IdleRoomContent(
-                    selectedTab = selectedTab,
-                    onSelectTab = {
-                        selectedTab = it
-                        ListenRoomManager.clearError()
-                    },
-                    nickname = nickname,
-                    onNicknameChange = { nickname = it.take(24) },
-                    joinCode = joinCode,
-                    onJoinCodeChange = { joinCode = it.uppercase().take(16) },
-                    onCreate = { ListenRoomManager.createRoom(nickname) },
-                    onJoin = { ListenRoomManager.joinRoom(joinCode, nickname) },
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    IdleRoomContent(
+                        selectedTab = idleTab,
+                        onSelectTab = {
+                            idleTab = it
+                            ListenRoomManager.clearError()
+                        },
+                        username = usernameInput,
+                        currentHandle = uiState.localHandle,
+                        onUsernameChange = { raw ->
+                            usernameInput = raw.take(20)
+                            ListenRoomManager.updateUsername(usernameInput)
+                        },
+                        joinCode = joinCode,
+                        onJoinCodeChange = { joinCode = it.uppercase().take(16) },
+                        onCreate = {
+                            activeTab = 0
+                            ListenRoomManager.createRoom(usernameInput)
+                        },
+                        onJoin = {
+                            activeTab = 0
+                            ListenRoomManager.joinRoom(joinCode, usernameInput)
+                        },
+                    )
+                }
             } else {
-                ActiveRoomContent(
-                    context = context,
-                    uiState = uiState,
-                    onLeave = { ListenRoomManager.leaveRoom(sendNotice = true) },
+                // Active room 2-tab switcher: Room / Chat
+                ActiveRoomTabs(
+                    selectedTab = activeTab,
+                    unreadChatCount = uiState.unreadChatCount,
+                    onSelectTab = { activeTab = it },
+                )
+                Spacer(Modifier.height(14.dp))
+
+                if (activeTab == 0) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        ActiveRoomOverview(
+                            context = context,
+                            uiState = uiState,
+                            onLeave = { ListenRoomManager.leaveRoom(sendNotice = true) },
+                        )
+                    }
+                } else {
+                    ActiveRoomChatContent(
+                        messages = uiState.chatMessages,
+                        onSendMessage = { text -> ListenRoomManager.sendChatMessage(text, isReaction = false) },
+                        onSendReaction = { emoji -> ListenRoomManager.sendChatMessage(emoji, isReaction = true) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveRoomTabs(
+    selectedTab: Int,
+    unreadChatCount: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val roomLabel = stringResource(R.string.room_tab_overview)
+        val chatBase = stringResource(R.string.room_tab_chat)
+        val chatLabel = if (unreadChatCount > 0 && selectedTab != 1) "$chatBase ($unreadChatCount)" else chatBase
+
+        listOf(roomLabel, chatLabel).forEachIndexed { idx, label ->
+            val selected = selectedTab == idx
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                    .clickable { onSelectTab(idx) }
+                    .padding(vertical = 10.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -188,8 +295,9 @@ fun ListenRoomSheet(
 private fun IdleRoomContent(
     selectedTab: Int,
     onSelectTab: (Int) -> Unit,
-    nickname: String,
-    onNicknameChange: (String) -> Unit,
+    username: String,
+    currentHandle: String,
+    onUsernameChange: (String) -> Unit,
     joinCode: String,
     onJoinCodeChange: (String) -> Unit,
     onCreate: () -> Unit,
@@ -234,16 +342,30 @@ private fun IdleRoomContent(
 
     Spacer(Modifier.height(16.dp))
 
+    val previewHandle = remember(username, currentHandle) {
+        val tag = currentHandle.substringAfter('#', "")
+        val clean = RoomHandleCodec.sanitizeUsername(username).ifBlank { "upchord" }
+        if (tag.isNotBlank()) "@$clean#$tag" else "@$clean"
+    }
+
     OutlinedTextField(
-        value = nickname,
-        onValueChange = onNicknameChange,
-        label = { Text(stringResource(R.string.room_nickname_label)) },
+        value = username,
+        onValueChange = onUsernameChange,
+        label = { Text(stringResource(R.string.room_username_label)) },
+        supportingText = {
+            Text(
+                text = stringResource(R.string.room_handle_preview, previewHandle),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        },
+        prefix = { Text("@") },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
 
     if (selectedTab == 0) {
         Surface(
@@ -317,7 +439,7 @@ private fun IdleRoomContent(
 }
 
 @Composable
-private fun ActiveRoomContent(
+private fun ActiveRoomOverview(
     context: Context,
     uiState: ListenRoomUiState,
     onLeave: () -> Unit,
@@ -488,7 +610,7 @@ private fun ActiveRoomContent(
         Spacer(Modifier.height(14.dp))
     }
 
-    // Members roster
+    // Members roster with persistent @username#XXXX handles
     Text(
         text = stringResource(R.string.room_members_header, uiState.memberCount, MAX_ROOM_MEMBERS),
         style = MaterialTheme.typography.labelLarge,
@@ -517,14 +639,24 @@ private fun ActiveRoomContent(
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = member.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (member.isHost) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = member.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (member.isHost) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (member.handle.isNotBlank()) {
+                            Text(
+                                text = member.handle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     if (member.isHost) {
                         Text(
                             text = stringResource(R.string.room_role_host),
@@ -560,5 +692,207 @@ private fun ActiveRoomContent(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+@Composable
+private fun ActiveRoomChatContent(
+    messages: List<RoomChatMessage>,
+    onSendMessage: (String) -> Unit,
+    onSendReaction: (String) -> Unit,
+) {
+    var draft by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.lastIndex)
+        }
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 220.dp, max = 320.dp),
+    ) {
+        if (messages.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.room_chat_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(messages, key = { it.id }) { msg ->
+                    ChatMessageRow(msg = msg, timeLabel = timeFormatter.format(Date(msg.sentAtMs)))
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    // Quick reaction bar
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        QUICK_REACTIONS.forEach { emoji ->
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onSendReaction(emoji) },
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                ) {
+                    Text(
+                        text = emoji,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(Modifier.height(10.dp))
+
+    // Message input row
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it.take(MAX_CHAT_MESSAGE_LENGTH) },
+            placeholder = { Text(stringResource(R.string.room_chat_placeholder)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(
+                onSend = {
+                    if (draft.isNotBlank()) {
+                        onSendMessage(draft)
+                        draft = ""
+                    }
+                },
+            ),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f),
+        )
+        FilledIconButton(
+            onClick = {
+                if (draft.isNotBlank()) {
+                    onSendMessage(draft)
+                    draft = ""
+                }
+            },
+            enabled = draft.isNotBlank(),
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Send,
+                contentDescription = stringResource(R.string.room_chat_send),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageRow(
+    msg: RoomChatMessage,
+    timeLabel: String,
+) {
+    if (msg.isReaction) {
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text(
+                    text = "${msg.senderName} ${msg.text}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+        return
+    }
+
+    Row(
+        horizontalArrangement = if (msg.isSelf) Arrangement.End else Arrangement.Start,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Surface(
+            color = if (msg.isSelf) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            },
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (msg.isSelf) 16.dp else 4.dp,
+                bottomEnd = if (msg.isSelf) 4.dp else 16.dp,
+            ),
+            modifier = Modifier.widthIn(max = 260.dp),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = msg.senderHandle.ifBlank { msg.senderName },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (msg.isSelf) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = timeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = msg.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (msg.isSelf) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
+        }
     }
 }

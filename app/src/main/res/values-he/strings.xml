@@ -1935,4 +1935,12 @@
     <string name="room_role_host">מארח</string>
     <string name="room_close_action">סגור חדר</string>
     <string name="room_leave_action">עזוב חדר</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">חדר</string>
+    <string name="room_tab_chat">צ׳אט</string>
+    <string name="room_username_label">שם משתמש</string>
+    <string name="room_handle_preview">המזהה שלך: %1$s</string>
+    <string name="room_chat_empty">אין הודעות עדיין. שלח שלום או תגובה מהירה!</string>
+    <string name="room_chat_placeholder">כתוב הודעה…</string>
+    <string name="room_chat_send">שלח</string>
 </resources>

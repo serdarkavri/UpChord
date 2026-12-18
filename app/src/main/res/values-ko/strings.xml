@@ -1772,4 +1772,12 @@
     <string name="room_role_host">호스트</string>
     <string name="room_close_action">방 닫기</string>
     <string name="room_leave_action">방 나가기</string>
+    <!-- Listen Room Chat & Persistent Username (v2.0.100) -->
+    <string name="room_tab_overview">방</string>
+    <string name="room_tab_chat">채팅</string>
+    <string name="room_username_label">사용자 이름</string>
+    <string name="room_handle_preview">내 ID: %1$s</string>
+    <string name="room_chat_empty">아직 메시지가 없습니다. 인사를 건네거나 반응을 보내보세요!</string>
+    <string name="room_chat_placeholder">메시지 입력…</string>
+    <string name="room_chat_send">보내기</string>
 </resources>

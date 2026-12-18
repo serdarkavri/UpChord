@@ -1077,6 +1077,10 @@ object AppSettings {
     val discordName = MutableStateFlow("")
     val discordAvatar = MutableStateFlow("")
 
+    /** Persistent Listen Room username and secp256k1 identity key (v2.0.100). */
+    val roomUsername = MutableStateFlow("")
+    val roomIdentityKey = MutableStateFlow("")
+
     val discordRpcEnabled = MutableStateFlow(true)
 
     /** Put the track title on the bold profile line, in place of the artist. */
@@ -1544,6 +1548,8 @@ object AppSettings {
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
         discordAvatar.value = prefs.getString(KEY_DISCORD_AVATAR, "").orEmpty()
+        roomUsername.value = prefs.getString(KEY_ROOM_USERNAME, "").orEmpty()
+        roomIdentityKey.value = prefs.getString(KEY_ROOM_IDENTITY_KEY, "").orEmpty()
         discordRpcEnabled.value = prefs.getBoolean(KEY_DISCORD_RPC_ENABLED, true)
         discordUseDetails.value = prefs.getBoolean(KEY_DISCORD_USE_DETAILS, false)
         discordShowAudioQuality.value = prefs.getBoolean(KEY_DISCORD_SHOW_AUDIO_QUALITY, true)
@@ -3016,6 +3022,22 @@ object AppSettings {
             .apply()
     }
 
+    fun setRoomUsername(username: String) {
+        val clean = username.trim().take(20)
+        roomUsername.value = clean
+        if (this::prefs.isInitialized) {
+            prefs.edit().putString(KEY_ROOM_USERNAME, clean).apply()
+        }
+    }
+
+    fun setRoomIdentityKey(privKeyHex: String) {
+        if (privKeyHex.length != 64) return
+        roomIdentityKey.value = privKeyHex
+        if (this::prefs.isInitialized) {
+            prefs.edit().putString(KEY_ROOM_IDENTITY_KEY, privKeyHex).apply()
+        }
+    }
+
     fun setDiscordRpcEnabled(value: Boolean) {
         discordRpcEnabled.value = value
         prefs.edit().putBoolean(KEY_DISCORD_RPC_ENABLED, value).apply()
@@ -3595,6 +3617,8 @@ object AppSettings {
     private const val KEY_CONTENT_BLOCKED_KEYWORDS = "content_blocked_keywords"
     private const val KEY_CUSTOM_VIDEO_CATEGORIES = "custom_video_categories"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
+    private const val KEY_ROOM_USERNAME = "room_username"
+    private const val KEY_ROOM_IDENTITY_KEY = "room_identity_key"
 }
 
 
