@@ -34,6 +34,69 @@ fn bessel_i0(x: f64) -> f64 {
     sum
 }
 
+/// Explicit 8-wide ARM64 NEON FMA dot-product (2x4 accumulators) for contiguous
+/// FIR tap slices. Breaks the serial IEEE-754 addition dependency chain that
+/// prevents Rust/LLVM from auto-vectorizing naive `sum += a[i] * b[i]` loops.
+#[inline]
+fn dot_f32_slice(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len().min(b.len());
+    #[cfg(target_arch = "aarch64")]
+    {
+        // SAFETY: NEON is mandatory on all AArch64 targets; pointer bounds are
+        // strictly guarded by `i + 8 <= n` and `i + 4 <= n`.
+        unsafe {
+            use std::arch::aarch64::*;
+            let pa = a.as_ptr();
+            let pb = b.as_ptr();
+            let mut acc0 = vdupq_n_f32(0.0);
+            let mut acc1 = vdupq_n_f32(0.0);
+            let mut i = 0usize;
+            while i + 8 <= n {
+                let va0 = vld1q_f32(pa.add(i));
+                let vb0 = vld1q_f32(pb.add(i));
+                acc0 = vfmaq_f32(acc0, va0, vb0);
+                let va1 = vld1q_f32(pa.add(i + 4));
+                let vb1 = vld1q_f32(pb.add(i + 4));
+                acc1 = vfmaq_f32(acc1, va1, vb1);
+                i += 8;
+            }
+            if i + 4 <= n {
+                let va = vld1q_f32(pa.add(i));
+                let vb = vld1q_f32(pb.add(i));
+                acc0 = vfmaq_f32(acc0, va, vb);
+                i += 4;
+            }
+            let mut sum = vaddvq_f32(vaddq_f32(acc0, acc1));
+            while i < n {
+                sum += *pa.add(i) * *pb.add(i);
+                i += 1;
+            }
+            return sum;
+        }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let mut s0 = 0.0f32;
+        let mut s1 = 0.0f32;
+        let mut s2 = 0.0f32;
+        let mut s3 = 0.0f32;
+        let mut i = 0usize;
+        while i + 4 <= n {
+            s0 += a[i] * b[i];
+            s1 += a[i + 1] * b[i + 1];
+            s2 += a[i + 2] * b[i + 2];
+            s3 += a[i + 3] * b[i + 3];
+            i += 4;
+        }
+        let mut sum = (s0 + s1) + (s2 + s3);
+        while i < n {
+            sum += a[i] * b[i];
+            i += 1;
+        }
+        sum
+    }
+}
+
 /// Rational-ratio 128+-tap Kaiser-windowed sinc polyphase resampler matching
 /// `StreamingResampler.kt`, compiled with `-O3` + LTO for NEON SIMD throughput.
 ///
@@ -155,12 +218,7 @@ impl RustPolyphaseResampler {
 
         for c in 0..self.channels {
             let hist = &self.history[c][s..e];
-            // Contiguous slice dot-product: LLVM auto-vectorizes cleanly to NEON vfmaq_f32
-            let mut sum = 0.0f32;
-            for tap in 0..self.taps {
-                sum += coeffs[tap] * hist[tap];
-            }
-            out[out_offset + c] = sum;
+            out[out_offset + c] = dot_f32_slice(coeffs, hist);
         }
 
         self.phase += self.down_factor;
@@ -242,5 +300,19 @@ mod tests {
         // Interior samples must stay at unity DC = 0.5
         let mid = out[2000 * 2];
         assert!((mid - 0.5).abs() < 1e-3, "DC drift in resampler: {mid}");
+    }
+
+    #[test]
+    fn resampler_dot_product_matches_scalar_reference() {
+        for &len in &[1usize, 3, 4, 7, 8, 15, 128, 131] {
+            let a: Vec<f32> = (0..len).map(|i| ((i as f32) * 0.13).sin()).collect();
+            let b: Vec<f32> = (0..len).map(|i| ((i as f32) * 0.29).cos()).collect();
+            let expected: f32 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+            let got = dot_f32_slice(&a, &b);
+            assert!(
+                (got - expected).abs() < 1e-4,
+                "dot_f32_slice mismatch for len={len}: got={got}, expected={expected}"
+            );
+        }
     }
 }

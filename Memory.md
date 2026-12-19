@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.108 — Rust ARM64 NEON Whisper & Resampler Hızlandırma + VAD/Halüsinasyon Koruması
+- **Whisper ARM64 NEON SIMD & Akıllı İş Parçacığı (`native/upchord_dsp/src/whisper.rs`)**: Encoder matris çarpımları (`dot_f32`, 8-genişlikli `vfmaq_f32`) ve `Q8_0` / `F32` decoder ağırlık iç çarpımları (`dot_q8_0_block`, `vld1q_s8` → `vcvtq_f32_s32` → `vfmaq_f32`) açık ARM64 NEON intrinsics ile vektörleştirildi; küçük projeksiyonlarda (`out_dim < 512`) gereksiz OS thread oluşturma kaldırıldı.
+- **VAD Enerji Atlama & `no_speech` Halüsinasyon Koruması (`whisper.rs`)**: 20 ms pencereli RMS eşiği (`has_speech_energy`, `-52 dBFS`) ile sessiz/enstrümantal 30 sn bloklar doğrudan atlanır; ilk token adımında Whisper'ın kendi `no_speech` olasılığı `%72` üzerindeyse decode erken sonlandırılarak enstrümantal bölümlerde sahte söz halüsinasyonu önlenir.
+- **Polyphase Resampler ARM64 NEON (`native/upchord_dsp/src/resampler.rs`)**: 128+ tap Kaiser-pencereli sinc FIR iç çarpımı (`dot_f32_slice`) seri kayan nokta toplama bağımlılığını kıran 2×4 akümülatörlü açık NEON `vfmaq_f32` döngüsüne taşındı ve yeni Rust birim testleri eklendi.
+
 ## v2.0.107 — Performans, Pil & 120 Hz Akıcılık Paketi
 - **Gözlemciye Duyarlı Sıfır-İş Rust FFT Baypası (`AudioEnhancerProcessor.kt`, `RustSpectrumFeed.kt`, `LiveAudioSpectrum.kt`, `MeshGradient.kt`)**: Ekran kapalıyken veya hiçbir görsel yüzey (Dinamik Ada, Sistem Adası glifi, AGSL mesh) spektrumu dinlemiyorken 1024 noktalı Rust FFT (`RustDsp.feedSpectrum`) tamamen atlanır; aktif olduğunda da yalnızca abonesi bulunan `StateFlow` kanalları tahsis edilip yayınlanır ve `bassPulse` için `0.015f` ölü bant uygulanır.
 - **120 Hz Çizim Fazı İzolasyonu (`IslandPill.kt`)**: `EqualizerBars` spektrum verisini yalnızca `playing && liveSpectrum` iken ve aktif animasyon stilinin gerektirdiği tek akıştan `State` nesnesi olarak toplar; `.value` yalnızca `Modifier.drawBehind` içinde okunarak 30 Hz Compose yeniden birleştirmeleri (recomposition) sıfırlanır ve her karede oluşan dizi tahsisleri kaldırılır.

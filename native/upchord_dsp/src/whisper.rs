@@ -252,7 +252,7 @@ impl WhisperModel {
         language_code: Option<&str>,
     ) -> Vec<WhisperSegment> {
         let pcm16k = prepare_whisper_pcm_16k(samples, sample_rate, channels);
-        if pcm16k.iter().all(|&s| s.abs() < 1e-4) {
+        if !has_speech_energy(&pcm16k) {
             return Vec::new();
         }
         let mel = compute_log_mel(&pcm16k, &self.mel_filters, self.hparams.n_mels);
@@ -602,6 +602,29 @@ impl WhisperModel {
                 continue;
             }
 
+            // Early no-speech gate on the first token: if Whisper strongly
+            // predicts silence/instrumental (> 72% softmax probability), stop
+            // immediately instead of forcing hallucinated lyrics.
+            if generated.is_empty() && self.tok_no_speech < logits.len() {
+                let no_speech_logit = logits[self.tok_no_speech];
+                let max_logit = logits
+                    .iter()
+                    .copied()
+                    .fold(f32::NEG_INFINITY, f32::max);
+                if max_logit.is_finite() && no_speech_logit.is_finite() {
+                    let denom: f32 = logits
+                        .iter()
+                        .map(|&v| if v.is_finite() { (v - max_logit).exp() } else { 0.0 })
+                        .sum();
+                    if denom > 0.0 {
+                        let no_speech_prob = (no_speech_logit - max_logit).exp() / denom;
+                        if no_speech_prob > 0.72 {
+                            return Vec::new();
+                        }
+                    }
+                }
+            }
+
             // Suppress non-speech / special control tokens (except EOT and timestamps)
             logits[self.tok_sot] = f32::NEG_INFINITY;
             logits[self.tok_no_timestamps] = f32::NEG_INFINITY;
@@ -931,6 +954,18 @@ fn linear_proj_biased(
 
     if seq == 1 {
         let x = &input[..in_dim];
+        let bias_ref = bias_vec.as_deref();
+        // Avoid OS thread-spawn overhead on small single-token projections.
+        if out_dim < 512 {
+            for (row, dst) in out.iter_mut().enumerate() {
+                let mut sum = dot_tensor_row(weight, row, x);
+                if let Some(b) = bias_ref {
+                    sum += b[row];
+                }
+                *dst = sum;
+            }
+            return out;
+        }
         let n_threads = std::thread::available_parallelism()
             .map(|n| n.get().clamp(1, 4))
             .unwrap_or(2);
@@ -938,7 +973,6 @@ fn linear_proj_biased(
         std::thread::scope(|s| {
             for (c_idx, out_chunk) in out.chunks_mut(rows_per_thread).enumerate() {
                 let row_start = c_idx * rows_per_thread;
-                let bias_ref = bias_vec.as_deref();
                 s.spawn(move || {
                     for (local_r, dst) in out_chunk.iter_mut().enumerate() {
                         let row = row_start + local_r;
@@ -954,7 +988,7 @@ fn linear_proj_biased(
         return out;
     }
 
-    // seq > 1 (encoder): parallelize across output rows
+    // seq > 1 (encoder): parallelize across output rows with NEON-accelerated dot products
     let n_threads = std::thread::available_parallelism()
         .map(|n| n.get().clamp(1, 4))
         .unwrap_or(2);
@@ -973,11 +1007,7 @@ fn linear_proj_biased(
                     let b = bias_ref.map_or(0.0, |bv| bv[row]);
                     for t in 0..seq {
                         let x = &input[t * in_dim..(t + 1) * in_dim];
-                        let mut sum = b;
-                        for i in 0..in_dim {
-                            sum += x[i] * w_row[i];
-                        }
-                        dst_seq[t] = sum;
+                        dst_seq[t] = b + dot_f32(x, &w_row);
                     }
                 }
             });
@@ -992,18 +1022,181 @@ fn linear_proj_biased(
     out
 }
 
+/// Returns true when at least one 20 ms frame (320 samples at 16 kHz) exceeds
+/// the `-52 dBFS` RMS speech energy floor, allowing silent/quiet instrumental
+/// chunks to bypass the full Whisper encoder + decoder.
+fn has_speech_energy(pcm16k: &[f32]) -> bool {
+    const FRAME: usize = 320;
+    const MIN_RMS_SQ: f32 = 0.0025 * 0.0025;
+    for chunk in pcm16k.chunks(FRAME) {
+        if chunk.is_empty() {
+            continue;
+        }
+        let mut energy = 0.0f32;
+        for &s in chunk {
+            energy += s * s;
+        }
+        if energy / (chunk.len() as f32) >= MIN_RMS_SQ {
+            return true;
+        }
+    }
+    false
+}
+
+/// 8-wide ARM64 NEON FMA dot-product (2x4 accumulators) for Whisper encoder and
+/// dequantized projection inner loops.
+#[inline]
+fn dot_f32(a: &[f32], b: &[f32]) -> f32 {
+    let n = a.len().min(b.len());
+    #[cfg(target_arch = "aarch64")]
+    {
+        // SAFETY: NEON is mandatory on all AArch64 targets; pointer bounds are
+        // strictly guarded by `i + 8 <= n` and `i + 4 <= n`.
+        unsafe {
+            use std::arch::aarch64::*;
+            let pa = a.as_ptr();
+            let pb = b.as_ptr();
+            let mut acc0 = vdupq_n_f32(0.0);
+            let mut acc1 = vdupq_n_f32(0.0);
+            let mut i = 0usize;
+            while i + 8 <= n {
+                acc0 = vfmaq_f32(acc0, vld1q_f32(pa.add(i)), vld1q_f32(pb.add(i)));
+                acc1 = vfmaq_f32(acc1, vld1q_f32(pa.add(i + 4)), vld1q_f32(pb.add(i + 4)));
+                i += 8;
+            }
+            if i + 4 <= n {
+                acc0 = vfmaq_f32(acc0, vld1q_f32(pa.add(i)), vld1q_f32(pb.add(i)));
+                i += 4;
+            }
+            let mut sum = vaddvq_f32(vaddq_f32(acc0, acc1));
+            while i < n {
+                sum += *pa.add(i) * *pb.add(i);
+                i += 1;
+            }
+            return sum;
+        }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let mut s0 = 0.0f32;
+        let mut s1 = 0.0f32;
+        let mut s2 = 0.0f32;
+        let mut s3 = 0.0f32;
+        let mut i = 0usize;
+        while i + 4 <= n {
+            s0 += a[i] * b[i];
+            s1 += a[i + 1] * b[i + 1];
+            s2 += a[i + 2] * b[i + 2];
+            s3 += a[i + 3] * b[i + 3];
+            i += 4;
+        }
+        let mut sum = (s0 + s1) + (s2 + s3);
+        while i < n {
+            sum += a[i] * b[i];
+            i += 1;
+        }
+        sum
+    }
+}
+
+/// ARM64 NEON dot-product for one 32-element GGML `Q8_0` block (`i8[32] · f32[32]`).
+#[inline]
+fn dot_q8_0_block(q32: &[u8], x32: &[f32]) -> f32 {
+    debug_assert!(q32.len() >= 32 && x32.len() >= 32);
+    #[cfg(target_arch = "aarch64")]
+    {
+        // SAFETY: NEON is mandatory on all AArch64 targets; caller slices hold
+        // at least 32 bytes / 32 f32s.
+        unsafe {
+            use std::arch::aarch64::*;
+            let pq = q32.as_ptr() as *const i8;
+            let px = x32.as_ptr();
+            let mut acc0 = vdupq_n_f32(0.0);
+            let mut acc1 = vdupq_n_f32(0.0);
+
+            for half in 0..2 {
+                let off = half * 16;
+                let q16 = vld1q_s8(pq.add(off));
+                let q16_lo = vmovl_s8(vget_low_s8(q16));
+                let q16_hi = vmovl_high_s8(q16);
+
+                let f0 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q16_lo)));
+                let f1 = vcvtq_f32_s32(vmovl_high_s16(q16_lo));
+                let f2 = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q16_hi)));
+                let f3 = vcvtq_f32_s32(vmovl_high_s16(q16_hi));
+
+                acc0 = vfmaq_f32(acc0, f0, vld1q_f32(px.add(off)));
+                acc1 = vfmaq_f32(acc1, f1, vld1q_f32(px.add(off + 4)));
+                acc0 = vfmaq_f32(acc0, f2, vld1q_f32(px.add(off + 8)));
+                acc1 = vfmaq_f32(acc1, f3, vld1q_f32(px.add(off + 12)));
+            }
+            return vaddvq_f32(vaddq_f32(acc0, acc1));
+        }
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    {
+        let mut s0 = 0.0f32;
+        let mut s1 = 0.0f32;
+        let mut s2 = 0.0f32;
+        let mut s3 = 0.0f32;
+        let mut i = 0usize;
+        while i < 32 {
+            s0 += (q32[i] as i8 as f32) * x32[i];
+            s1 += (q32[i + 1] as i8 as f32) * x32[i + 1];
+            s2 += (q32[i + 2] as i8 as f32) * x32[i + 2];
+            s3 += (q32[i + 3] as i8 as f32) * x32[i + 3];
+            i += 4;
+        }
+        (s0 + s1) + (s2 + s3)
+    }
+}
+
 fn dot_tensor_row(weight: &Tensor, row: usize, x: &[f32]) -> f32 {
-    let cols = weight.ne0();
+    let cols = weight.ne0().min(x.len());
     match weight.ftype {
         FTYPE_F32 => {
             let start = row * cols * 4;
-            let mut sum = 0.0f32;
-            for i in 0..cols {
-                let b = &weight.data[start + i * 4..start + i * 4 + 4];
-                let w = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-                sum += w * x[i];
+            let bytes = &weight.data[start..start + cols * 4];
+            #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
+            {
+                // SAFETY: `bytes` has `cols * 4` bytes; `vld1q_f32` supports
+                // unaligned loads on AArch64 little-endian.
+                unsafe {
+                    use std::arch::aarch64::*;
+                    let pw = bytes.as_ptr() as *const f32;
+                    let px = x.as_ptr();
+                    let mut acc0 = vdupq_n_f32(0.0);
+                    let mut acc1 = vdupq_n_f32(0.0);
+                    let mut i = 0usize;
+                    while i + 8 <= cols {
+                        acc0 = vfmaq_f32(acc0, vld1q_f32(pw.add(i)), vld1q_f32(px.add(i)));
+                        acc1 = vfmaq_f32(acc1, vld1q_f32(pw.add(i + 4)), vld1q_f32(px.add(i + 4)));
+                        i += 8;
+                    }
+                    if i + 4 <= cols {
+                        acc0 = vfmaq_f32(acc0, vld1q_f32(pw.add(i)), vld1q_f32(px.add(i)));
+                        i += 4;
+                    }
+                    let mut sum = vaddvq_f32(vaddq_f32(acc0, acc1));
+                    while i < cols {
+                        let b = &bytes[i * 4..i * 4 + 4];
+                        let w = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                        sum += w * x[i];
+                        i += 1;
+                    }
+                    return sum;
+                }
             }
-            sum
+            #[cfg(not(all(target_arch = "aarch64", target_endian = "little")))]
+            {
+                let mut sum = 0.0f32;
+                for i in 0..cols {
+                    let b = &bytes[i * 4..i * 4 + 4];
+                    let w = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+                    sum += w * x[i];
+                }
+                sum
+            }
         }
         FTYPE_F16 => {
             let start = row * cols * 2;
@@ -1022,22 +1215,14 @@ fn dot_tensor_row(weight: &Tensor, row: usize, x: &[f32]) -> f32 {
                 let blk = &weight.data[start + b * 34..start + (b + 1) * 34];
                 let scale = f16_to_f32(u16::from_le_bytes([blk[0], blk[1]]));
                 let x_blk = &x[b * 32..(b + 1) * 32];
-                let mut acc = 0.0f32;
-                for i in 0..32 {
-                    acc += (blk[2 + i] as i8 as f32) * x_blk[i];
-                }
-                sum += acc * scale;
+                sum += dot_q8_0_block(&blk[2..34], x_blk) * scale;
             }
             sum
         }
         _ => {
             let mut row_buf = vec![0.0f32; cols];
             weight.row_f32(row, &mut row_buf);
-            let mut sum = 0.0f32;
-            for i in 0..cols {
-                sum += row_buf[i] * x[i];
-            }
-            sum
+            dot_f32(&row_buf, x)
         }
     }
 }
@@ -1360,5 +1545,34 @@ mod tests {
         assert_eq!(language_token_id("en"), Some(50259));
         assert_eq!(language_token_id("tr"), Some(50268));
         assert_eq!(language_token_id("TR"), Some(50268));
+    }
+
+    #[test]
+    fn dot_f32_and_q8_0_block_match_scalar() {
+        for &len in &[1usize, 5, 8, 31, 64, 384] {
+            let a: Vec<f32> = (0..len).map(|i| ((i as f32) * 0.17).sin()).collect();
+            let b: Vec<f32> = (0..len).map(|i| ((i as f32) * 0.23).cos()).collect();
+            let expected: f32 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+            let got = dot_f32(&a, &b);
+            assert!((got - expected).abs() < 1e-4, "dot_f32 mismatch len={len}: {got} vs {expected}");
+        }
+
+        let q: Vec<u8> = (0..32).map(|i| (((i as i32) * 7 - 100) as i8) as u8).collect();
+        let x: Vec<f32> = (0..32).map(|i| ((i as f32) * 0.19).cos()).collect();
+        let expected_q: f32 = q.iter().zip(x.iter()).map(|(&qb, &xv)| (qb as i8 as f32) * xv).sum();
+        let got_q = dot_q8_0_block(&q, &x);
+        assert!((got_q - expected_q).abs() < 1e-3, "q8_0 dot mismatch: {got_q} vs {expected_q}");
+    }
+
+    #[test]
+    fn speech_energy_skips_near_silence_and_passes_voice() {
+        let quiet = vec![0.0008f32; 1600];
+        assert!(!has_speech_energy(&quiet));
+
+        let mut voiced = vec![0.0f32; 1600];
+        for i in 320..640 {
+            voiced[i] = 0.05 * ((i as f32) * 0.1).sin();
+        }
+        assert!(has_speech_energy(&voiced));
     }
 }
