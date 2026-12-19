@@ -206,6 +206,7 @@ object ListenRoomManager {
             localDisplayName = cleanName,
             localHandle = handle,
             rustCryptoActive = true,
+            isHostVerified = true,
         )
         DebugLog.d(TAG, "Creating room $code as $handle (max=$MAX_ROOM_MEMBERS)")
         startRelayLoop(code)
@@ -459,15 +460,14 @@ object ListenRoomManager {
     private fun startListenerPing() {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
-            // Host discovery phase: re-send join every 2.5s up to 10s; if no host replies, fail cleanly
+            // Host discovery phase: re-send join every 1.5s up to 5s; never enter active room until host replies
             var waitedMs = 0L
             while (isActive && _uiState.value.role == RoomRole.LISTENER && hostPubKeyHex == null) {
-                delay(2_500L)
+                delay(1_500L)
                 val state = _uiState.value
-                if (state.connectionState == RoomConnectionState.CONNECTED) {
-                    waitedMs += 2_500L
-                    if (waitedMs >= 10_000L && hostPubKeyHex == null) {
-                        DebugLog.d(TAG, "No host responded for ${state.roomCode} within 10s")
+                waitedMs += 1_500L
+                if (waitedMs >= 5_000L && hostPubKeyHex == null) {
+                    DebugLog.d(TAG, "No host responded for ${state.roomCode} within 5s")
                         leaveRoom(sendNotice = false)
                         _uiState.update {
                             it.copy(
@@ -475,8 +475,9 @@ object ListenRoomManager {
                                 connectionState = RoomConnectionState.ERROR,
                             )
                         }
-                        return@launch
-                    }
+                    return@launch
+                }
+                if (state.connectionState == RoomConnectionState.CONNECTED) {
                     activeSession?.let { session ->
                         if (state.roomCode.isNotBlank()) {
                             sendSignedMessage(
@@ -729,6 +730,7 @@ object ListenRoomManager {
             "roster" -> {
                 if (hostPubKeyHex == null) hostPubKeyHex = senderPubkey
                 if (hostPubKeyHex != senderPubkey) return
+                _uiState.update { it.copy(isHostVerified = true, errorKey = null) }
                 applyRoster(msg.members, now)
             }
 
@@ -742,6 +744,7 @@ object ListenRoomManager {
                 if (msg.members.isNotEmpty()) {
                     applyRoster(msg.members, now)
                 }
+                _uiState.update { it.copy(isHostVerified = true, errorKey = null) }
                 if (msg.videoId.isBlank()) return
 
                 val track = RoomTrackState(
@@ -761,7 +764,7 @@ object ListenRoomManager {
                     localNowMs = now,
                     clockOffsetMs = 0L,
                 )
-                _uiState.update { it.copy(currentTrack = track, errorKey = null) }
+                _uiState.update { it.copy(currentTrack = track, isHostVerified = true, errorKey = null) }
                 _syncCommands.tryEmit(RoomSyncCommand.SyncPlayback(track, targetPosMs))
             }
         }

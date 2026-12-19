@@ -1,5 +1,9 @@
 # Memory.md — UpChord project memory
 
+## v2.0.104 — Oda Katılımında Yönetici Doğrulaması & Çift Sağlama Basamağı
+- **Çift Sağlama Basamağı (`ListenRoomModels.kt`)**: `RoomCodeCodec` 2 bağımsız doğrulama karakterine (`UC-XXXX-XXCC`, 1/1024) yükseltildi; rastgele yazılan kodlar neredeyse hiç ağa çıkmadan reddedilir.
+- **Yönetici Yanıtı Gelmeden Odaya Girmeme (`ListenRoomManager.kt`, `ListenRoomSheet.kt`)**: `isHostVerified` eklendi; dinleyici Katıl'a bastığında yönetici gerçekten yanıt verene kadar aktif oda ekranına (`1/5`) geçmez, Katıl düğmesinde **Bağlanıyor…** göstergesiyle en fazla 5 saniye bekler ve yönetici yoksa **Oda bulunamadı** hatasıyla olduğu yerde kalır.
+
 ## v2.0.103 — Oda Kodu Doğrulama, Arka Plan Senkron & Çoklu Relay Sosyal İyileştirmeleri
 - **Oda Kodu Sağlama Basamağı & Yönetici Zaman Aşımı (`ListenRoomModels.kt`, `ListenRoomManager.kt`, `ListenRoomSheet.kt`, 20 dil `strings.xml`)**: `RoomCodeCodec` 8. karaktere ağırlıklı doğrulama basamağı ekledi; tek harf değiştirilmiş kodlar ağa çıkmadan anında reddedilir. Geçerli ancak çevrimdışı odalarda ise 10 saniye içinde yönetici yanıt vermezse bağlantı kapatılıp `room_error_not_found` hatası gösterilir.
 - **Kesintisiz Arka Plan Oynatma (`MainActivity.kt`)**: Yönetici oynatma durumu `c.playWhenReady` üzerinden bildirilir (tamponlama anında yanlış duraklatma göndermez); dinleyici senkron toleransı 2,5 saniyeye çıkarıldı ve parça değişiminde `Player.STATE_READY` beklenerek gereksiz atlama/kesilme engellendi.

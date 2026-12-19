@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -234,6 +235,7 @@ fun ListenRoomSheet(
                                 ListenRoomManager.updateUsername(usernameInput)
                             },
                             joinCode = joinCode,
+                            isSearching = uiState.isSearchingRoom,
                             onJoinCodeChange = { joinCode = it.uppercase().take(16) },
                             onCreate = {
                                 activeTab = 0
@@ -390,6 +392,7 @@ private fun IdleRoomContent(
     currentHandle: String,
     onUsernameChange: (String) -> Unit,
     joinCode: String,
+    isSearching: Boolean,
     onJoinCodeChange: (String) -> Unit,
     onCreate: () -> Unit,
     onJoin: () -> Unit,
@@ -476,17 +479,30 @@ private fun IdleRoomContent(
 
         Button(
             onClick = onJoin,
-            enabled = RoomCodeCodec.isValid(joinCode),
+            enabled = !isSearching && RoomCodeCodec.isValid(joinCode),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
         ) {
-            Text(
-                text = stringResource(R.string.room_join_action),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
+            if (isSearching) {
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.room_connecting),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.room_join_action),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
     }
 }

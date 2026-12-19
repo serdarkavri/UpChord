@@ -73,8 +73,10 @@ data class ListenRoomUiState(
     val localDisplayName: String = "",
     val localHandle: String = "",
     val rustCryptoActive: Boolean = false,
+    val isHostVerified: Boolean = false,
 ) {
-    val isActive: Boolean get() = role != RoomRole.NONE
+    val isActive: Boolean get() = role == RoomRole.HOST || (role == RoomRole.LISTENER && isHostVerified)
+    val isSearchingRoom: Boolean get() = role == RoomRole.LISTENER && !isHostVerified
     val memberCount: Int get() = members.size
 }
 
@@ -116,25 +118,28 @@ internal data class WireMember(
 
 object RoomCodeCodec {
     private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    private val CHECK_WEIGHTS = intArrayOf(3, 7, 11, 13, 17, 19, 23)
+    private val WEIGHTS_1 = intArrayOf(3, 7, 11, 13, 17, 19)
+    private val WEIGHTS_2 = intArrayOf(5, 13, 17, 23, 29, 31)
     private val rng = SecureRandom()
 
-    private fun computeCheckChar(body7: String): Char {
-        var acc = 5
-        for (i in 0 until 7) {
-            val idx = ALPHABET.indexOf(body7[i])
-            if (idx < 0) return '!'
-            acc = (acc + (idx + 1) * CHECK_WEIGHTS[i]) % ALPHABET.length
+    private fun computeCheckPair(body6: String): Pair<Char, Char>? {
+        var acc1 = 5
+        var acc2 = 11
+        for (i in 0 until 6) {
+            val idx = ALPHABET.indexOf(body6[i])
+            if (idx < 0) return null
+            acc1 = (acc1 + (idx + 1) * WEIGHTS_1[i]) % ALPHABET.length
+            acc2 = (acc2 + (idx + 3) * WEIGHTS_2[i]) % ALPHABET.length
         }
-        return ALPHABET[acc]
+        return ALPHABET[acc1] to ALPHABET[acc2]
     }
 
     fun generate(): String {
-        val body7 = buildString(7) {
-            repeat(7) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
+        val body6 = buildString(6) {
+            repeat(6) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
         }
-        val check = computeCheckChar(body7)
-        val body8 = body7 + check
+        val (c1, c2) = computeCheckPair(body6) ?: ('A' to 'A')
+        val body8 = "$body6$c1$c2"
         return "UC-${body8.substring(0, 4)}-${body8.substring(4, 8)}"
     }
 
@@ -154,7 +159,8 @@ object RoomCodeCodec {
         if (clean.length != 10 || !clean.startsWith("UC")) return false
         val body = clean.substring(2)
         if (body.any { it !in ALPHABET }) return false
-        return body[7] == computeCheckChar(body.substring(0, 7))
+        val expected = computeCheckPair(body.substring(0, 6)) ?: return false
+        return body[6] == expected.first && body[7] == expected.second
     }
 }
 
