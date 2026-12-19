@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UpChord — Odyofil YouTube Music İstemcisi | Rust NEON DSP, USB DAC & AI</title>
+  <meta name="description" content="UpChord: Android için açık kaynak, reklamsız ve odyofil YouTube Music istemcisi. Rust ARM64 NEON Float32 DSP, Bit-Perfect USB DAC, cihaz içi Whisper AI şarkı sözü, Automix DJ geçişleri, sunucusuz şifreli Ortak Dinleme Odaları ve Liquid Glass arayüz.">
+  <meta name="keywords" content="UpChord, YouTube Music Android client, audiophile music player, Rust DSP, ARM64 NEON, Bit-Perfect USB DAC, DSD, Automix, Whisper AI synced lyrics, Dynamic Island Android, serverless listen room, Nostr ChaCha20, open source music app">
+  <meta name="author" content="Serdar Kavri">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://serdarkavri.github.io/UpChord/">
+  <link rel="alternate" hreflang="tr" href="https://serdarkavri.github.io/UpChord/">
+  <link rel="alternate" hreflang="en" href="https://serdarkavri.github.io/UpChord/?lang=en">
+  <link rel="alternate" hreflang="x-default" href="https://serdarkavri.github.io/UpChord/">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="UpChord">
+  <meta property="og:url" content="https://serdarkavri.github.io/UpChord/">
+  <meta property="og:title" content="UpChord — Odyofil YouTube Music İstemcisi">
+  <meta property="og:description" content="Rust ARM64 NEON Float32 DSP, Bit-Perfect USB DAC, cihaz içi AI şarkı sözü, Automix ve sunucusuz şifreli Ortak Dinleme Odaları — açık kaynak ve reklamsız.">
+  <meta property="og:image" content="https://serdarkavri.github.io/UpChord/assets/og-banner.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:locale:alternate" content="en_US">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="UpChord — Odyofil YouTube Music İstemcisi">
+  <meta name="twitter:description" content="Rust ARM64 NEON Float32 DSP, Bit-Perfect USB DAC, AI şarkı sözü, Automix ve sunucusuz şifreli Ortak Dinleme Odaları.">
+  <meta name="twitter:image" content="https://serdarkavri.github.io/UpChord/assets/og-banner.jpg">
+
+  <link rel="stylesheet" href="./styles.css">
+
+  <!-- Structured Data (JSON-LD) for Google Rich Results -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "UpChord",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Android 9.0+, Android TV, Wear OS, Android Auto",
+        "url": "https://serdarkavri.github.io/UpChord/",
+        "downloadUrl": "https://github.com/serdarkavri/UpChord/releases/latest",
+        "codeRepository": "https://github.com/serdarkavri/UpChord",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "image": "https://serdarkavri.github.io/UpChord/assets/og-banner.jpg",
+        "screenshot": [
+          "https://serdarkavri.github.io/UpChord/assets/screenshots/01-home.jpg",
+          "https://serdarkavri.github.io/UpChord/assets/screenshots/02-now-playing.jpg",
+          "https://serdarkavri.github.io/UpChord/assets/screenshots/04-listen-room-create.jpg",
+          "https://serdarkavri.github.io/UpChord/assets/screenshots/10-replay-26.jpg"
+        ],
+        "description": "Açık kaynak, reklamsız ve odyofil Android YouTube Music istemcisi. Rust ARM64 NEON Float32 DSP, Bit-Perfect USB DAC, cihaz içi Whisper AI şarkı sözü, Automix DJ geçişleri ve sunucusuz uçtan uca şifreli Ortak Dinleme Odaları.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "author": {
+          "@type": "Person",
+          "name": "Serdar Kavri",
+          "url": "https://github.com/serdarkavri"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "UpChord tamamen ücretsiz ve açık kaynak mı?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Evet. UpChord GPL-3.0 lisansıyla tamamen açık kaynak olarak geliştirilir; reklam, izleyici veya merkezi kullanıcı telemetrisi içermez."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Bit-Perfect USB DAC desteği nasıl çalışır?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "UpChord, Oboe ve libusb tabanlı doğrudan USB DAC ses yolu ile Android sistem mikserini atlayarak 32-bit/Hi-Res ve DSD akışlarını harici DAC cihazınıza bit-birebir iletir."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Ortak Dinleme Odası ve şifreli DM için merkezi sunucu gerekiyor mu?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Hayır. UpChord, Rust k256 (BIP-340 Schnorr + ECDH) ve ChaCha20-HMAC uçtan uca şifreleme ile halka açık Nostr relay'leri üzerinden sunucusuz çalışır."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "AI şarkı sözü üretimi çevrimdışı çalışır mı?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Evet. İsteğe bağlı indirilen Whisper GGML modeli, ARM64 NEON hızlandırmalı saf Rust motoru üzerinden tamamen cihaz içinde ve internetsiz senkron şarkı sözü üretir."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- Liquid Glass Floating Navbar -->
+  <header class="nav-wrap">
+    <nav class="navbar" aria-label="Ana gezinme">
+      <a href="#top" class="brand">
+        <svg viewBox="0 0 644 672" fill="none" aria-hidden="true">
+          <path fill="#FFFFFF" d="M0.00,38.00L0.00,350.00A322.00,322.00 0 0,0 644.00,350.00L644.00,38.00A38.00,38.00 0 0,0 568.00,38.00L568.00,350.00A246.00,246.00 0 0,1 76.00,350.00L76.00,38.00A38.00,38.00 0 0,0 0.00,38.00Z M115.00,72.00L115.00,350.00A207.00,207.00 0 0,0 529.00,350.00L529.00,72.00A31.00,31.00 0 0,0 467.00,72.00L467.00,350.00A145.00,145.00 0 0,1 177.00,350.00L177.00,72.00A31.00,31.00 0 0,0 115.00,72.00Z M217.00,106.00L217.00,350.00A105.00,105.00 0 0,0 427.00,350.00L427.00,106.00A25.00,25.00 0 0,0 377.00,106.00L377.00,350.00A55.00,55.00 0 0,1 267.00,350.00L267.00,106.00A25.00,25.00 0 0,0 217.00,106.00Z"/>
+        </svg>
+        <span>UpChord</span>
+      </a>
+
+      <div class="nav-links" id="navLinks">
+        <a href="#screens" data-i18n="nav_screens">Ekranlar</a>
+        <a href="#features" data-i18n="nav_features">Özellikler</a>
+        <a href="#audio-engine" data-i18n="nav_audio">Ses Motoru</a>
+        <a href="#releases" data-i18n="nav_releases">Sürümler</a>
+        <a href="#faq" data-i18n="nav_faq">SSS</a>
+      </div>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Dil seçimi">
+          <button type="button" class="lang-btn active" data-lang="tr">TR</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <a id="navDownloadBtn" href="https://github.com/serdarkavri/UpChord/releases/latest" class="btn btn-primary" rel="noopener">
+          <span class="nav-cta-text" data-i18n="nav_download">APK İndir</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Menü">☰</button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <a href="#releases" class="live-pill">
+              <span class="live-dot"></span>
+              <span id="heroVersionBadge">v2.0.110 Yayında · Android + TV + Wear</span>
+            </a>
+            <h1>
+              <span data-i18n="hero_title_1">YouTube Music,</span><br>
+              <span class="gradient-text" data-i18n="hero_title_2">Odyofil Standartlarında.</span>
+            </h1>
+            <p class="hero-sub" data-i18n="hero_sub">
+              Rust ARM64 NEON Float32 DSP ses motoru, Bit-Perfect USB DAC çıkışı, cihaz içi Whisper AI şarkı sözü, Automix DJ geçişleri, sunucusuz uçtan uca şifreli Ortak Dinleme Odaları ve akıcı 120 Hz Liquid Glass arayüz. Tamamen açık kaynak, reklamsız ve gizlilik odaklı.
+            </p>
+            <div class="hero-cta">
+              <a id="heroDownloadBtn" href="https://github.com/serdarkavri/UpChord/releases/latest" class="btn btn-primary btn-lg" rel="noopener">
+                <span id="heroDownloadLabel" data-i18n="hero_cta_download">Son Sürümü İndir (APK)</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+              <a href="https://github.com/serdarkavri/UpChord" target="_blank" rel="noopener" class="btn btn-glass btn-lg">
+                <span data-i18n="hero_cta_github">GitHub Deposu</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a href="#screens" class="btn btn-glass btn-lg" data-i18n="hero_cta_screens">Ekranları Gör</a>
+            </div>
+            <div class="hero-meta">
+              <span>✓ <strong data-i18n="meta_gpl">GPL-3.0 Açık Kaynak</strong></span>
+              <span>✓ <span data-i18n="meta_noads">Sıfır Reklam &amp; Telemetri</span></span>
+              <span>✓ <span data-i18n="meta_langs">20 Dil Desteği</span></span>
+              <span id="heroApkSize">✓ Android 9.0+</span>
+            </div>
+          </div>
+
+          <div class="hero-stage" aria-label="UpChord uygulama ekran önizlemesi">
+            <div class="phone-mock phone-left">
+              <img src="./assets/screenshots/01-home.jpg" alt="UpChord Ana Sayfa ve Liquid Glass Alt Çubuk" width="498" height="1080" loading="eager">
+            </div>
+            <div class="phone-mock phone-center">
+              <img src="./assets/screenshots/02-now-playing.jpg" alt="UpChord Şimdi Çalınıyor ve Automix BPM ekranı" width="498" height="1080" loading="eager">
+            </div>
+            <div class="phone-mock phone-right">
+              <img src="./assets/screenshots/10-replay-26.jpg" alt="UpChord Replay 26 Yıllık Özet ekranı" width="498" height="1080" loading="eager">
+            </div>
+          </div>
+        </div>
+
+        <div class="telemetry-strip reveal">
+          <div class="telemetry-item">
+            <strong>Float32 + NEON</strong>
+            <span data-i18n="stat_dsp">Rust ARM64 DSP Çekirdeği</span>
+          </div>
+          <div class="telemetry-item">
+            <strong>Bit-Perfect</strong>
+            <span data-i18n="stat_dac">USB DAC &amp; DSD Çıkışı</span>
+          </div>
+          <div class="telemetry-item">
+            <strong>Whisper AI</strong>
+            <span data-i18n="stat_ai">Çevrimdışı Senkron Söz</span>
+          </div>
+          <div class="telemetry-item">
+            <strong>ChaCha20 E2EE</strong>
+            <span data-i18n="stat_room">Sunucusuz Oda &amp; DM</span>
+          </div>
+          <div class="telemetry-item">
+            <strong>120 Hz Glass</strong>
+            <span data-i18n="stat_ui">Dinamik Ada &amp; AGSL Mesh</span>
+          </div>
+          <div class="telemetry-item">
+            <strong>20 Dil</strong>
+            <span data-i18n="stat_multi">Telefon · TV · Wear · Auto</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Swipeable App Screenshot Carousel -->
+    <section class="section" id="screens">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <div class="eyebrow" data-i18n="screens_eyebrow">Uygulama İçi Ekranlar</div>
+            <h2 data-i18n="screens_title">Her Pikselde Liquid Glass Zarafeti</h2>
+            <p class="section-desc" data-i18n="screens_desc">
+              Kartları yana kaydırarak veya kategori seçerek gerçek UpChord ekranlarını inceleyin. Büyütmek için herhangi bir ekrana tıklayın.
+            </p>
+          </div>
+          <div class="filter-pills" role="tablist" aria-label="Ekran kategorileri">
+            <button type="button" class="filter-pill active" data-filter="all" data-i18n="filter_all">Tümü (10)</button>
+            <button type="button" class="filter-pill" data-filter="player" data-i18n="filter_player">Oynatıcı</button>
+            <button type="button" class="filter-pill" data-filter="social" data-i18n="filter_social">Oda &amp; Sosyal</button>
+            <button type="button" class="filter-pill" data-filter="explore" data-i18n="filter_explore">Keşif &amp; Kitaplık</button>
+          </div>
+        </div>
+
+        <div class="carousel-shell reveal">
+          <div class="carousel-track" id="carouselTrack" tabindex="0" aria-label="Kaydırılabilir ekran görüntüleri">
+            <!-- Populated cleanly via app.js so TR/EN titles & captions stay in sync -->
+          </div>
+          <div class="carousel-controls">
+            <div class="carousel-dots" id="carouselDots" aria-label="Slayt göstergeleri"></div>
+            <div class="carousel-arrows">
+              <button type="button" class="arrow-btn" id="prevSlide" aria-label="Önceki kart">←</button>
+              <button type="button" class="arrow-btn" id="nextSlide" aria-label="Sonraki kart">→</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Deep Feature Architecture Bento Grid -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <div class="eyebrow" data-i18n="feat_eyebrow">Kapsamlı Özellik Analizi</div>
+            <h2 data-i18n="feat_title">Sıradan Bir Müzik İstemcisinden Çok Daha Fazlası</h2>
+            <p class="section-desc" data-i18n="feat_desc">
+              UpChord, ses mühendisliği, yerel yapay zekâ ve merkeziyetsiz kriptografiyi tek bir 120 Hz Jetpack Compose arayüzünde birleştirir.
+            </p>
+          </div>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-wide reveal">
+            <div class="bento-icon">⚡</div>
+            <h3 data-i18n="f1_title">Rust ARM64 NEON Float32 DSP Çekirdeği</h3>
+            <p data-i18n="f1_desc">
+              Tamamen 32-bit kayan nokta hassasiyetli ses hattı; ARM64 NEON SIMD ile hızlandırılmış 10-bant parametrik SVF EQ, 4× aşırı örneklemeli True-Peak sınırlayıcı, 128+ tap Kaiser-pencereli Polyphase Resampler ve tahsisatsız xorshift32 TPDF Dithering içerir. Stüdyo Yankı, Crossfeed, Gece Modu, RNNoise Gürültü Azaltma ve Çıtırtı Giderme doğrudan yerel Rust kütüphanesinde çalışır.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">libupchord_dsp.so v0.9.0</span>
+              <span class="spec-chip">ARM64 NEON SIMD</span>
+              <span class="spec-chip">TPDF Dithering</span>
+              <span class="spec-chip">10-Band SVF EQ</span>
+            </div>
+          </article>
+
+          <article class="bento-card bento-wide reveal">
+            <div class="bento-icon emerald">🎧</div>
+            <h3 data-i18n="f2_title">Bit-Perfect USB DAC, DSD &amp; Çoklu Kaynak</h3>
+            <p data-i18n="f2_desc">
+              Harici USB-C DAC bağlandığında Oboe ve libusb tabanlı doğrudan ses çıkışı Android'in yeniden örnekleme mikserini baypas ederek bit-birebir aktarım sağlar. YouTube Music akışlarına ek olarak Lossless kaynak ikamesi, DSD/FFmpeg çözümleme, WebDAV, SMB ağ paylaşımları, yerel cihaz müzikleri ve Spotify kitaplık aktarımı tek çatıda birleşir.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">Oboe / libusb</span>
+              <span class="spec-chip">DSD &amp; FFmpeg</span>
+              <span class="spec-chip">WebDAV &amp; SMB</span>
+              <span class="spec-chip">Lossless İkame</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon red">🎛️</div>
+            <h3 data-i18n="f3_title">ONNX Automix &amp; Çift Oynatıcı</h3>
+            <p data-i18n="f3_desc">
+              İki bağımsız Media3/ExoPlayer motoru ile sıfır kesintili DJ geçişleri. İsteğe bağlı ONNX BeatTracker ve VocalTracker modelleri BPM, ölçü (bar) ve vokal bitişlerini analiz ederek şarkıları tam ritminde harmanlar.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">ONNX Runtime</span>
+              <span class="spec-chip">BPM &amp; Bar Hizalama</span>
+              <span class="spec-chip">Dual ExoPlayer</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon purple">🧠</div>
+            <h3 data-i18n="f4_title">Cihaz İçi Whisper AI Söz &amp; Paylaşım</h3>
+            <p data-i18n="f4_desc">
+              Paralel söz yarışı (BetterLyrics, LrcLib, SimpMusic, KuGou) ve 48 parçalık LRU önbelleğe ek olarak; sözü bulunmayan şarkı ve videolarda NEON hızlandırmalı çevrimdışı Rust Whisper motoru VAD korumasıyla zaman damgalı söz üretir. Satır içi çeviri ve Apple/Spotify/Gradyan söz paylaşım kartları dahildir.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">Whisper NEON + VAD</span>
+              <span class="spec-chip">Söz Çevirisi</span>
+              <span class="spec-chip">Video &amp; Kart Paylaşımı</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon">🔐</div>
+            <h3 data-i18n="f5_title">Sunucusuz Ortak Dinleme Odası &amp; DM</h3>
+            <p data-i18n="f5_desc">
+              Merkezi sunucu veya hesap gerekmeden Rust k256 (BIP-340 Schnorr + ECDH) ve ChaCha20-HMAC ile uçtan uca şifreli, 5 kişiye kadar canlı senkron dinleme odaları (UC-XXXX-XXXX). Oda içi canlı sohbet, hızlı emoji tepkileri, 1'e 1 şifreli DM, tek dokunuşlu oda daveti ve NFC Beam desteği sunar.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">ChaCha20 + Schnorr</span>
+              <span class="spec-chip">Nostr Multi-Relay</span>
+              <span class="spec-chip">ECDH Şifreli DM</span>
+              <span class="spec-chip">NFC Beam</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon red">🏝️</div>
+            <h3 data-i18n="f6_title">Dinamik Ada, Dynamic+ &amp; Sistem Adası</h3>
+            <p data-i18n="f6_desc">
+              Sıfır-boyutlandırmalı çift katmanlı akıcı Dinamik Ada; 120 Hz çizim-fazında çalışan canlı Rust FFT dalga çubukları, Dynamic+ 5'li kontrol kartı, Android 16 Live Update Sistem Adası ve Samsung Now Bar / OriginOS / HyperOS yerel ada modu sunar.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">Dynamic+ Modu</span>
+              <span class="spec-chip">Android 16 Live Update</span>
+              <span class="spec-chip">120 Hz Draw-Phase</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon emerald">🎙️</div>
+            <h3 data-i18n="f7_title">Rust Müzik Tanıma (Shazam)</h3>
+            <p data-i18n="f7_desc">
+              2048-pt Hann akustik parmak izi, 80 Hz HPF ve AGC mikrofon ön işleme ile 14 saniyeye kadar çok aşamalı tarama yapar. Arka plan ön-plan servisi sayesinde Instagram/TikTok gibi diğer uygulamalardaki şarkıları kesintisiz tanır ve heads-up bildirimle açar.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">Rust Akustik Parmak İzi</span>
+              <span class="spec-chip">Arka Plan Tarama</span>
+              <span class="spec-chip">Whisper Yedeği</span>
+            </div>
+          </article>
+
+          <article class="bento-card reveal">
+            <div class="bento-icon purple">🛡️</div>
+            <h3 data-i18n="f8_title">AI Song Guard, Replay '26 &amp; Çoklu Platform</h3>
+            <p data-i18n="f8_desc">
+              Gerçek zamanlı spektral analizle yapay zekâ üretimi şarkıları tespit eden AI Song Guard, yıllık paylaşılabilir Replay '26 hikaye kartları, Apple Music / Spotify Canvas video kapakları, Last.fm / ListenBrainz scrobbling, 20 dil ve Android TV / Wear OS / Auto desteği.
+            </p>
+            <div class="chip-row">
+              <span class="spec-chip">AI Song Guard</span>
+              <span class="spec-chip">Replay '26</span>
+              <span class="spec-chip">Android TV &amp; Auto</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Signal Chain Architecture -->
+    <section class="section" id="audio-engine">
+      <div class="container">
+        <div class="pipeline-card reveal">
+          <div class="eyebrow" data-i18n="pipe_eyebrow">Teknik Mimari</div>
+          <h2 data-i18n="pipe_title">Uçtan Uca Odyofil Sinyal Zinciri</h2>
+          <p class="section-desc" data-i18n="pipe_desc">
+            Her nota, akış çözümlemeden kulaklığınıza ulaşana kadar sıfır gereksiz tahsis ve donanım vektörleştirmesiyle işlenir.
+          </p>
+
+          <div class="pipeline-steps">
+            <div class="pipe-step">
+              <span class="pipe-num">01 · SOURCE</span>
+              <h4 data-i18n="p1_t">Çoklu Kaynak &amp; Ön-Isıtma</h4>
+              <p data-i18n="p1_d">InnerTubeX, Lossless ikame, WebDAV/SMB ve yerel dosyalar; sıradaki parça ve sözü 4 sn içinde arka planda ön-ısıtılır.</p>
+            </div>
+            <div class="pipe-step">
+              <span class="pipe-num">02 · DECODE</span>
+              <h4 data-i18n="p2_t">Media3 1.11 + Çift Oynatıcı</h4>
+              <p data-i18n="p2_d">Opus, FLAC, ALAC ve DSD/FFmpeg çözümleme; ONNX Automix ile BPM ve ölçü hizalı kesintisiz çapraz geçiş.</p>
+            </div>
+            <div class="pipe-step">
+              <span class="pipe-num">03 · RUST DSP</span>
+              <h4 data-i18n="p3_t">Float32 + ARM64 NEON</h4>
+              <p data-i18n="p3_d">NEON 10-bant SVF EQ, 4× True-Peak sınırlayıcı, 128+ tap Polyphase Resampler ve gözlemciye duyarlı sıfır-iş FFT.</p>
+            </div>
+            <div class="pipe-step">
+              <span class="pipe-num">04 · OUTPUT</span>
+              <h4 data-i18n="p4_t">TPDF Dither &amp; USB DAC</h4>
+              <p data-i18n="p4_d">16-bit sınırında tahsisatsız xorshift32 TPDF dithering veya harici DAC'lara Oboe/libusb Bit-Perfect doğrudan çıkış.</p>
+            </div>
+            <div class="pipe-step">
+              <span class="pipe-num">05 · RENDER</span>
+              <h4 data-i18n="p5_t">120 Hz Liquid Glass UI</h4>
+              <p data-i18n="p5_d">AGSL dinamik mesh arka plan, çizim-fazında izole Dinamik Ada spektrumu ve Coil 3 bellek paylaşımı.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Automatic GitHub Releases & Changelog -->
+    <section class="section" id="releases">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <div class="eyebrow" data-i18n="rel_eyebrow">Canlı GitHub Sürümleri</div>
+            <h2 data-i18n="rel_title">Sürümler &amp; Otomatik Değişiklik Günlüğü</h2>
+            <p class="section-desc" data-i18n="rel_desc">
+              GitHub Releases üzerinden gerçek zamanlı çekilir. Yeni bir güncelleme yayınlandığı anda indirme bağlantısı ve sürüm notları burada otomatik görünür.
+            </p>
+          </div>
+          <div class="nav-actions">
+            <button type="button" id="refreshReleasesBtn" class="btn btn-glass">
+              <span data-i18n="rel_refresh">Yenile</span> ↻
+            </button>
+            <a href="https://github.com/serdarkavri/UpChord/releases" target="_blank" rel="noopener" class="btn btn-white">
+              <span data-i18n="rel_all_gh">Tüm Sürümler (GitHub)</span> ↗
+            </a>
+          </div>
+        </div>
+
+        <div id="latestReleaseContainer" class="reveal">
+          <div class="skeleton-box" aria-label="Son sürüm yükleniyor"></div>
+        </div>
+
+        <div id="changelogList" class="changelog-list reveal" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <div class="eyebrow" data-i18n="faq_eyebrow">Sıkça Sorulan Sorular</div>
+            <h2 data-i18n="faq_title">Merak Edilenler</h2>
+          </div>
+        </div>
+
+        <div class="faq-grid reveal">
+          <details class="faq-item" open>
+            <summary><span data-i18n="q1">UpChord ücretsiz ve açık kaynak mı?</span><span>+</span></summary>
+            <p data-i18n="a1">Evet. UpChord tamamen GPL-3.0 lisansıyla açık kaynak olarak geliştirilir; reklam, izleyici veya merkezi kullanıcı analitiği içermez.</p>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="q2">Güncellemeleri nasıl alırım?</span><span>+</span></summary>
+            <p data-i18n="a2">Uygulama içindeki dahili güncelleme denetleyicisi yeni sürümleri otomatik bildirir; ayrıca bu sayfadaki Sürümler bölümü GitHub Releases ile canlı senkron çalışır.</p>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="q3">Ortak Dinleme Odası için hesap veya sunucu gerekiyor mu?</span><span>+</span></summary>
+            <p data-i18n="a3">Hayır. UpChord hiçbir merkezi sunucu kullanmaz. Cihazınızda yerel üretilen kriptografik kimlikle (@kullanıcı#XXXX) Rust ChaCha20 + Schnorr + ECDH şifrelemesi üzerinden halka açık Nostr relay'leri ile çalışır.</p>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="q4">Bit-Perfect USB DAC modu her telefonda çalışır mı?</span><span>+</span></summary>
+            <p data-i18n="a4">USB OTG destekleyen Android cihazlarda harici USB-C DAC/dongle bağlandığında Oboe/libusb yolu devreye girer ve Android mikserini atlayarak doğrudan örnekleme hızında çıkış verir.</p>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="q5">AI şarkı sözü üretimi internet gerektiriyor mu?</span><span>+</span></summary>
+            <p data-i18n="a5">Model bir kez indirildikten sonra tamamen çevrimdışı çalışır. Saf Rust ARM64 NEON Whisper motoru sesi cihazınızda analiz ederek zaman damgalı sözleri yerel önbelleğe kaydeder.</p>
+          </details>
+          <details class="faq-item">
+            <summary><span data-i18n="q6">Hangi platformlar destekleniyor?</span><span>+</span></summary>
+            <p data-i18n="a6">Android 9.0+ telefon ve tabletler ana hedeftir; buna ek olarak Android TV (özel TV APK), Wear OS medya kontrolü, Android Auto ve ortak kod tabanlı masaüstü/web istemcisi mevcuttur.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fullscreen Screenshot Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Ekran görüntüsü yakınlaştırma">
+    <button type="button" class="lightbox-close" id="lbClose" aria-label="Kapat">✕</button>
+    <button type="button" class="lightbox-nav lightbox-prev" id="lbPrev" aria-label="Önceki">←</button>
+    <div class="lightbox-inner">
+      <img class="lightbox-img" id="lbImg" src="" alt="">
+      <div class="lightbox-caption">
+        <strong id="lbTitle"></strong>
+        <span id="lbDesc"></span>
+      </div>
+    </div>
+    <button type="button" class="lightbox-nav lightbox-next" id="lbNext" aria-label="Sonraki">→</button>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-row">
+        <a href="#top" class="brand">
+          <svg viewBox="0 0 644 672" fill="none" aria-hidden="true">
+            <path fill="#FFFFFF" d="M0.00,38.00L0.00,350.00A322.00,322.00 0 0,0 644.00,350.00L644.00,38.00A38.00,38.00 0 0,0 568.00,38.00L568.00,350.00A246.00,246.00 0 0,1 76.00,350.00L76.00,38.00A38.00,38.00 0 0,0 0.00,38.00Z M115.00,72.00L115.00,350.00A207.00,207.00 0 0,0 529.00,350.00L529.00,72.00A31.00,31.00 0 0,0 467.00,72.00L467.00,350.00A145.00,145.00 0 0,1 177.00,350.00L177.00,72.00A31.00,31.00 0 0,0 115.00,72.00Z M217.00,106.00L217.00,350.00A105.00,105.00 0 0,0 427.00,350.00L427.00,106.00A25.00,25.00 0 0,0 377.00,106.00L377.00,350.00A55.00,55.00 0 0,1 267.00,350.00L267.00,106.00A25.00,25.00 0 0,0 217.00,106.00Z"/>
+          </svg>
+          <span>UpChord</span>
+        </a>
+
+        <div class="footer-links">
+          <a href="https://github.com/serdarkavri/UpChord" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/serdarkavri/UpChord/releases" target="_blank" rel="noopener" data-i18n="nav_releases">Sürümler</a>
+          <a href="https://github.com/serdarkavri/UpChord/issues" target="_blank" rel="noopener" data-i18n="foot_issues">Sorun Bildir</a>
+          <a href="./sitemap.xml">Sitemap</a>
+          <span>GPL-3.0</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "UpChord — Odyofil YouTube Music İstemcisi",
+  "short_name": "UpChord",
+  "description": "Rust ARM64 NEON Float32 DSP, Bit-Perfect USB DAC, AI Şarkı Sözü, Automix ve Sunucusuz Şifreli Ortak Dinleme Odaları sunan açık kaynak Android müzik istemcisi.",
+  "start_url": "/UpChord/",
+  "scope": "/UpChord/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

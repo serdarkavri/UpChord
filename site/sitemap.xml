@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://serdarkavri.github.io/UpChord/</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://serdarkavri.github.io/UpChord/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://serdarkavri.github.io/UpChord/?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://serdarkavri.github.io/UpChord/"/>
+    <image:image>
+      <image:loc>https://serdarkavri.github.io/UpChord/assets/og-banner.jpg</image:loc>
+      <image:title>UpChord — Odyofil YouTube Music İstemcisi</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://serdarkavri.github.io/UpChord/assets/screenshots/01-home.jpg</image:loc>
+      <image:title>UpChord Ana Sayfa ve Liquid Glass Arayüz</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://serdarkavri.github.io/UpChord/assets/screenshots/02-now-playing.jpg</image:loc>
+      <image:title>UpChord Şimdi Çalınıyor ve Automix</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://serdarkavri.github.io/UpChord/assets/screenshots/04-listen-room-create.jpg</image:loc>
+      <image:title>UpChord Ortak Dinleme Odası (ChaCha20 + Schnorr)</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://serdarkavri.github.io/UpChord/assets/screenshots/10-replay-26.jpg</image:loc>
+      <image:title>UpChord Replay 26 Yıllık Özet</image:title>
+    </image:image>
+  </url>
+</urlset>

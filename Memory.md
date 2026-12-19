@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.111 — Resmi UpChord Tanıtım Sitesi (GitHub Pages + SEO + Canlı Sürümler)
+- **Resmi Tanıtım Sitesi (`site/index.html`, `site/styles.css`, `site/app.js`, `site/assets/screenshots/`)**: UpChord'un kendi OLED siyah + Liquid Glass tasarım dili ve `SF Pro Display` tipografisiyle (`app/src/main/res/font/` CI kopyası) birebir uyumlu, TR/EN çift dilli resmi tanıtım sitesi oluşturuldu. 10 uygulama içi ekran görüntüsü kategorili, sürükle/kaydır destekli kart karuseli ve tam ekran lightbox ile sunulur.
+- **SEO & Arama Motoru Optimizasyonu (`site/sitemap.xml`, `site/robots.txt`, `site/manifest.webmanifest`, `site/assets/og-banner.jpg`)**: Canonical URL, `hreflang`, Open Graph / Twitter Card görseli ve Google zengin sonuçları için `SoftwareApplication` + `FAQPage` JSON-LD şeması eklendi.
+- **Otomatik Canlı Sürümler & Dağıtım (`.github/workflows/pages.yml`, `site/app.js`)**: GitHub Releases API üzerinden son sürüm APK indirme düğmesi ve değişiklik günlüğü gerçek zamanlı güncellenir; GitHub Pages (`https://serdarkavri.github.io/UpChord/`) her `site/**` ve yeni `release` yayınında otomatik dağıtılır.
+
 ## v2.0.108 — Rust ARM64 NEON Whisper & Resampler Hızlandırma + VAD/Halüsinasyon Koruması
 - **Whisper ARM64 NEON SIMD & Akıllı İş Parçacığı (`native/upchord_dsp/src/whisper.rs`)**: Encoder matris çarpımları (`dot_f32`, 8-genişlikli `vfmaq_f32`) ve `Q8_0` / `F32` decoder ağırlık iç çarpımları (`dot_q8_0_block`, `vld1q_s8` → `vcvtq_f32_s32` → `vfmaq_f32`) açık ARM64 NEON intrinsics ile vektörleştirildi; küçük projeksiyonlarda (`out_dim < 512`) gereksiz OS thread oluşturma kaldırıldı.
 - **VAD Enerji Atlama & `no_speech` Halüsinasyon Koruması (`whisper.rs`)**: 20 ms pencereli RMS eşiği (`has_speech_energy`, `-52 dBFS`) ile sessiz/enstrümantal 30 sn bloklar doğrudan atlanır; ilk token adımında Whisper'ın kendi `no_speech` olasılığı `%72` üzerindeyse decode erken sonlandırılarak enstrümantal bölümlerde sahte söz halüsinasyonu önlenir.
