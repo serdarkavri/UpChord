@@ -114,16 +114,29 @@ object LyricsRepository {
         val searchTitle = title.forLyricsSearch()
         val searchArtist = artist.artistForLyricsSearch()
 
-        // Settled before anyone is asked for words, so every source that can
-        // name the recording does. What the caller knows beats what we worked
-        // out last time, and both beat asking again.
-        val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
-        val hit = if (known == null) {
-            identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+        val cacheKey = if (videoId.isNotBlank()) {
+            LyricsCacheKey(videoId, sequence, prioritizeSyllableSync)
         } else {
             null
         }
-        val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
+        cacheKey?.let { key ->
+            resultCache[key]?.let { cached ->
+                onSourceStarted?.invoke(cached.source)
+                onSourceResult?.invoke(cached.source, cached)
+                return@coroutineScope cached
+            }
+        }
+
+        // Start ISRC identification in parallel so non-ISRC providers (BetterLyrics,
+        // SimpMusic, LrcLib, KuGou, etc.) never wait up to 2.5s before starting.
+        val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
+        val identifyDeferred: Deferred<BiniLyrics.Hit?>? = if (known == null && LyricsSource.BINI_LYRICS in sequence) {
+            async(Dispatchers.IO) {
+                identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+            }
+        } else {
+            null
+        }
         val documents = SharedDocuments(this)
 
         // Genius is a plain text web scraper. To preserve bandwidth and avoid rate-limiting,
@@ -133,6 +146,11 @@ object LyricsRepository {
             source to async(Dispatchers.IO, start = startMode) {
                 onSourceStarted?.invoke(source)
                 try {
+                    val needsIdentify = source == LyricsSource.LRC_RED ||
+                        source == LyricsSource.BINI_LYRICS ||
+                        source == LyricsSource.LYRICS_PLUS
+                    val hit = if (needsIdentify) runCatching { identifyDeferred?.await() }.getOrNull() else null
+                    val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
                     val found = fetch(
                         source,
                         videoId,
@@ -157,12 +175,55 @@ object LyricsRepository {
         }
 
         try {
-            pick(racing.map { (source, job) -> source to suspend { job.await() } }, prioritizeSyllableSync)
+            val winner = pick(
+                racing.map { (source, job) -> source to suspend { job.await() } },
+                prioritizeSyllableSync,
+            )
+            if (winner != null && cacheKey != null) {
+                resultCache[cacheKey] = winner
+            }
+            winner
         } finally {
             // Whoever lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they are still running.
+            identifyDeferred?.cancel()
             racing.forEach { it.second.cancel() }
             documents.cancel()
+        }
+    }
+
+    /**
+     * Silently warms the in-memory lyrics cache for an upcoming queue track so
+     * skipping or crossfading displays synced lyrics with zero network wait.
+     */
+    suspend fun prefetch(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        album: String? = null,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+    ) {
+        if (videoId.isBlank() || title.isBlank()) return
+        val sequence = (order + LyricsSource.offered)
+            .distinct()
+            .filter { it in sources && !it.hidden }
+        if (sequence.isEmpty()) return
+        val key = LyricsCacheKey(videoId, sequence, prioritizeSyllableSync)
+        if (resultCache.containsKey(key)) return
+        runCatching {
+            lyrics(
+                videoId = videoId,
+                title = title,
+                artist = artist,
+                durationMs = durationMs,
+                album = album,
+                sources = sources,
+                order = order,
+                prioritizeSyllableSync = prioritizeSyllableSync,
+            )
         }
     }
 
@@ -177,6 +238,7 @@ object LyricsRepository {
     internal suspend fun pick(
         racing: List<Pair<LyricsSource, suspend () -> Result?>>,
         prioritizeSyllableSync: Boolean,
+        perSourceTimeoutMs: Long = PROVIDER_AWAIT_TIMEOUT_MS,
     ): Result? {
         var lineSynced: Result? = null
         var plain: Result? = null
@@ -184,7 +246,11 @@ object LyricsRepository {
             // If we already found a line-synced or better result, skip Genius completely
             if ((lineSynced ?: plain) != null && source == LyricsSource.GENIUS) continue
 
-            val found = runCatching { await() }.getOrNull() ?: continue
+            val found = if (perSourceTimeoutMs > 0L) {
+                withTimeoutOrNull(perSourceTimeoutMs) { runCatching { await() }.getOrNull() }
+            } else {
+                runCatching { await() }.getOrNull()
+            } ?: continue
             if (found.lines.any { it.isWordSynced }) return found
             if (found.lines.any { it.timeMs > 0 }) {
                 if (!prioritizeSyllableSync) return found
@@ -276,6 +342,24 @@ object LyricsRepository {
         remember(videoId, hit.isrc)
         return hit
     }
+
+    /** Max wait per individual provider during [pick] so one hung host never stalls ready answers. */
+    private const val PROVIDER_AWAIT_TIMEOUT_MS = 4_500L
+
+    /** Max completed lyrics lookups retained in memory for instant UI/service reuse and queue pre-warming. */
+    private const val RESULT_CACHE_SIZE = 48
+
+    private data class LyricsCacheKey(
+        val videoId: String,
+        val sequence: List<LyricsSource>,
+        val prioritizeSyllableSync: Boolean,
+    )
+
+    private val resultCache: MutableMap<LyricsCacheKey, Result> = Collections.synchronizedMap(
+        object : LinkedHashMap<LyricsCacheKey, Result>(RESULT_CACHE_SIZE, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<LyricsCacheKey, Result>) = size > RESULT_CACHE_SIZE
+        },
+    )
 
     /** How many recordings to keep in hand; see [isrcs]. */
     private const val REMEMBERED = 100

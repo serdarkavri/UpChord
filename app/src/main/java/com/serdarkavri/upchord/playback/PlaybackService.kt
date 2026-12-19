@@ -8893,6 +8893,28 @@ class PlaybackService : MediaLibraryService() {
                     updateLyricSubtitle()
                 }
             }
+            // Pre-warm the immediate next track's lyrics into LyricsRepository's LRU cache
+            val nextSong = withContext(Dispatchers.Main) {
+                val p = player ?: return@withContext null
+                val nextIdx = p.nextMediaItemIndex
+                if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until p.mediaItemCount) {
+                    p.getMediaItemAt(nextIdx).toSong()
+                } else {
+                    null
+                }
+            }
+            if (nextSong != null && nextSong.videoId != currentSong.videoId && nextSong.localUri == null) {
+                LyricsRepository.prefetch(
+                    videoId = nextSong.videoId,
+                    title = nextSong.title,
+                    artist = nextSong.artist,
+                    durationMs = 0L,
+                    album = nextSong.albumName,
+                    sources = AppSettings.lyricsSources.value,
+                    order = AppSettings.lyricsSourceOrder.value,
+                    prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                )
+            }
         }
     }
 

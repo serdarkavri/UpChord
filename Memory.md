@@ -1,5 +1,9 @@
 # Memory.md — UpChord project memory
 
+## v2.0.105 — Hız Paketi: Sıradaki Parça & Söz Ön-Isıtma, Paralel ISRC ve Sağlayıcı Zaman Aşımı
+- **Paralel Şarkı Sözü Yarışı & Bellek Önbelleği (`LyricsRepository.kt`, `LyricsPickTest.kt`)**: ISRC kimlik tespiti (`BiniLyrics.identify`) artık tüm sağlayıcıları 2,5 sn bloke etmek yerine paralel çalışır; ISRC kullanmayan sağlayıcılar (BetterLyrics, SimpMusic, LrcLib, KuGou vb.) t=0 anında başlar. Sağlayıcı başına 4,5 sn bekleme sınırı eklendi ve 48 parçalık bellek içi LRU önbelleğiyle `MainViewModel` + `PlaybackService` çift ağ isteği kaldırıldı.
+- **Sıradaki Parça Ses & Söz Ön-Isıtma (`AudioCache.kt`, `PlaybackService.kt`)**: `AudioCache` ön-yükleme gecikmesi 8 sn → 4 sn, kuyruk çözümleme aralığı 500 ms → 250 ms olarak hızlandırıldı; çalan parçanın sözleri yüklendikten hemen sonra kuyruktaki bir sonraki parçanın sözleri arka planda önbelleğe (`LyricsRepository.prefetch`) alınarak anlık geçiş sağlandı.
+
 ## v2.0.104 — Oda Katılımında Yönetici Doğrulaması & Çift Sağlama Basamağı
 - **Çift Sağlama Basamağı (`ListenRoomModels.kt`)**: `RoomCodeCodec` 2 bağımsız doğrulama karakterine (`UC-XXXX-XXCC`, 1/1024) yükseltildi; rastgele yazılan kodlar neredeyse hiç ağa çıkmadan reddedilir.
 - **Yönetici Yanıtı Gelmeden Odaya Girmeme (`ListenRoomManager.kt`, `ListenRoomSheet.kt`)**: `isHostVerified` eklendi; dinleyici Katıl'a bastığında yönetici gerçekten yanıt verene kadar aktif oda ekranına (`1/5`) geçmez, Katıl düğmesinde **Bağlanıyor…** göstergesiyle en fazla 5 saniye bekler ve yönetici yoksa **Oda bulunamadı** hatasıyla olduğu yerde kalır.

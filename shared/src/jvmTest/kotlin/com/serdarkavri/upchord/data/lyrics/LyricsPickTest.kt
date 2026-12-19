@@ -1,5 +1,6 @@
 package com.serdarkavri.upchord.data.lyrics
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.Test
@@ -30,5 +31,22 @@ class LyricsPickTest {
         )
 
         assertEquals(LyricsSource.YOUTUBE_MUSIC, picked?.source)
+    }
+
+    @Test
+    fun `hung top-priority source times out instead of blocking ready synced lyrics`() = runBlocking {
+        val picked = LyricsRepository.pick(
+            listOf(
+                LyricsSource.LYRICS_PLUS to suspend {
+                    delay(500L)
+                    result(LyricsSource.LYRICS_PLUS, 1_000L)
+                },
+                LyricsSource.LRCLIB to suspend { result(LyricsSource.LRCLIB, 1_000L) },
+            ),
+            prioritizeSyllableSync = false,
+            perSourceTimeoutMs = 50L,
+        )
+
+        assertEquals(LyricsSource.LRCLIB, picked?.source)
     }
 }
