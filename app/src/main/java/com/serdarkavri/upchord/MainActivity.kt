@@ -4195,7 +4195,7 @@ private fun UpChordApp(
                     actions = {
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
-                        if (route == null && detail == null && (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH)) {
+                        if (route == null && detail == null && selectedTab == TAB_HOME) {
                             val roomActive = ListenRoomManager.uiState.collectAsStateWithLifecycle().value.isActive
                             IconButton(onClick = { ListenRoomManager.openSheet() }) {
                                 Icon(
@@ -4211,6 +4211,8 @@ private fun UpChordApp(
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
+                        }
+                        if (route == null && detail == null && (selectedTab == TAB_HOME || selectedTab == TAB_SEARCH)) {
                             IconButton(onClick = { showShazamSheet = true }) {
                                 Icon(
                                     Icons.Rounded.GraphicEq,
