@@ -246,17 +246,54 @@
           </div>
         </div>
 
-        <div class="carousel-shell reveal">
-          <div class="carousel-track" id="carouselTrack" tabindex="0" aria-label="Kaydırılabilir ekran görüntüleri">
-            <!-- Populated cleanly via app.js so TR/EN titles & captions stay in sync -->
-          </div>
-          <div class="carousel-controls">
-            <div class="carousel-dots" id="carouselDots" aria-label="Slayt göstergeleri"></div>
-            <div class="carousel-arrows">
-              <button type="button" class="arrow-btn" id="prevSlide" aria-label="Önceki kart">←</button>
-              <button type="button" class="arrow-btn" id="nextSlide" aria-label="Sonraki kart">→</button>
+        <div class="ig-showcase reveal">
+          <article class="ig-post" aria-label="UpChord ekran görüntüleri">
+            <header class="ig-header">
+              <div class="ig-author">
+                <span class="ig-avatar" aria-hidden="true">
+                  <svg viewBox="0 0 644 672" fill="none">
+                    <path fill="#FFFFFF" d="M0.00,38.00L0.00,350.00A322.00,322.00 0 0,0 644.00,350.00L644.00,38.00A38.00,38.00 0 0,0 568.00,38.00L568.00,350.00A246.00,246.00 0 0,1 76.00,350.00L76.00,38.00A38.00,38.00 0 0,0 0.00,38.00Z M115.00,72.00L115.00,350.00A207.00,207.00 0 0,0 529.00,350.00L529.00,72.00A31.00,31.00 0 0,0 467.00,72.00L467.00,350.00A145.00,145.00 0 0,1 177.00,350.00L177.00,72.00A31.00,31.00 0 0,0 115.00,72.00Z M217.00,106.00L217.00,350.00A105.00,105.00 0 0,0 427.00,350.00L427.00,106.00A25.00,25.00 0 0,0 377.00,106.00L377.00,350.00A55.00,55.00 0 0,1 267.00,350.00L267.00,106.00A25.00,25.00 0 0,0 217.00,106.00Z"/>
+                  </svg>
+                </span>
+                <div>
+                  <div class="ig-handle-row">
+                    <strong>upchord</strong>
+                    <span class="ig-verified" title="Verified" aria-hidden="true">✓</span>
+                  </div>
+                  <span class="ig-sub" id="igActiveTag">Ana Sayfa</span>
+                </div>
+              </div>
+              <span class="ig-counter" id="igCounter">1 / 10</span>
+            </header>
+
+            <div class="ig-media-wrap">
+              <div class="ig-track" id="carouselTrack" tabindex="0" aria-label="Kaydırılabilir ekran görüntüleri">
+                <!-- Populated via app.js -->
+              </div>
+              <button type="button" class="ig-arrow ig-prev" id="prevSlide" aria-label="Önceki kart">‹</button>
+              <button type="button" class="ig-arrow ig-next" id="nextSlide" aria-label="Sonraki kart">›</button>
             </div>
-          </div>
+
+            <div class="ig-footer">
+              <div class="ig-bar">
+                <div class="ig-bar-left">
+                  <button type="button" class="ig-action-pill" id="igZoomBtn">
+                    <span>⊕</span> <span data-i18n="zoom_label">Büyüt</span>
+                  </button>
+                </div>
+                <div class="carousel-dots" id="carouselDots" aria-label="Slayt göstergeleri"></div>
+                <div class="ig-bar-right">
+                  <span class="ig-swipe-hint" data-i18n="swipe_hint">Kaydır ↔</span>
+                </div>
+              </div>
+              <div class="ig-caption">
+                <h3 id="igActiveTitle">Liquid Glass Ana Ekran</h3>
+                <p id="igActiveDesc"></p>
+              </div>
+            </div>
+          </article>
+
+          <div class="ig-thumbs" id="igThumbs" aria-label="Hızlı ekran seçimi"></div>
         </div>
       </div>
     </section>

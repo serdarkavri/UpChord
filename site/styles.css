@@ -66,6 +66,8 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
   background: var(--bg);
   color: var(--on-surface);
   font-family: var(--font-main);
@@ -78,7 +80,8 @@ body {
   background: var(--bg);
   color: var(--on-surface);
   line-height: 1.55;
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   letter-spacing: 0.012em;
 }
 
@@ -395,61 +398,66 @@ button {
   gap: 6px;
 }
 
-/* Hero 3-Phone Mockup Stage */
+/* Hero 3-Phone Mockup Stage — strictly bounded so it never overlaps text or telemetry */
 .hero-stage {
   position: relative;
-  height: 520px;
+  width: 100%;
+  max-width: 460px;
+  height: 460px;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
 }
 
 .phone-mock {
   position: absolute;
-  width: 224px;
-  border-radius: 32px;
-  padding: 7px;
+  width: 178px;
+  border-radius: 28px;
+  padding: 6px;
   background: linear-gradient(155deg, rgba(255,255,255,0.22), rgba(255,255,255,0.04));
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .phone-mock img {
   width: 100%;
-  border-radius: 26px;
+  height: auto;
+  border-radius: 22px;
   aspect-ratio: 498 / 1080;
   object-fit: cover;
 }
 
 .phone-left {
-  transform: translateX(-140px) translateY(18px) rotate(-7deg) scale(0.88);
-  opacity: 0.88;
+  transform: translateX(-108px) translateY(14px) rotate(-7deg) scale(0.88);
+  opacity: 0.86;
   z-index: 1;
 }
 
 .phone-right {
-  transform: translateX(140px) translateY(22px) rotate(7deg) scale(0.88);
-  opacity: 0.88;
+  transform: translateX(108px) translateY(16px) rotate(7deg) scale(0.88);
+  opacity: 0.86;
   z-index: 1;
 }
 
 .phone-center {
-  width: 246px;
+  width: 196px;
   z-index: 3;
-  transform: translateY(-6px);
-  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.9), 0 0 60px rgba(10, 132, 255, 0.22);
+  transform: translateY(0);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.9), 0 0 54px rgba(10, 132, 255, 0.22);
 }
 
 .hero-stage:hover .phone-left {
-  transform: translateX(-154px) translateY(12px) rotate(-9deg) scale(0.9);
+  transform: translateX(-118px) translateY(10px) rotate(-8.5deg) scale(0.9);
 }
 
 .hero-stage:hover .phone-right {
-  transform: translateX(154px) translateY(16px) rotate(9deg) scale(0.9);
+  transform: translateX(118px) translateY(12px) rotate(8.5deg) scale(0.9);
 }
 
 .hero-stage:hover .phone-center {
-  transform: translateY(-12px) scale(1.02);
+  transform: translateY(-6px) scale(1.02);
 }
 
 /* Telemetry Strip */
@@ -525,7 +533,7 @@ button {
 }
 
 /* ==========================================================================
-   Interactive Swipeable Screenshot Card Carousel
+   Instagram-Post Style Responsive Swipeable Screenshot Carousel
    ========================================================================== */
 .filter-pills {
   display: flex;
@@ -534,11 +542,11 @@ button {
 }
 
 .filter-pill {
-  padding: 8px 15px;
+  padding: 8px 14px;
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.09);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--on-surface-soft);
   transition: all 0.2s ease;
@@ -554,168 +562,316 @@ button {
   color: #FFFFFF;
 }
 
-.carousel-shell {
-  position: relative;
+.ig-showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
 }
 
-.carousel-track {
+.ig-post {
+  width: 100%;
+  max-width: 460px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(24, 24, 28, 0.92), rgba(12, 12, 15, 0.97));
+  border: 1px solid var(--outline-glass);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.ig-header {
   display: flex;
-  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ig-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ig-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 7px;
+  background: linear-gradient(135deg, #0A84FF, #FA2D48);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ig-avatar svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ig-handle-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+
+.ig-verified {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  color: #FFFFFF;
+  font-size: 0.62rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ig-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--on-surface-muted);
+}
+
+.ig-counter {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--on-surface-soft);
+  flex-shrink: 0;
+}
+
+/* Instagram 4:5 Portrait Media Viewport */
+.ig-media-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 62vh;
+  background: radial-gradient(circle at 50% 35%, rgba(10, 132, 255, 0.14), #050507 72%);
+  overflow: hidden;
+}
+
+.ig-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  padding: 10px 4px 26px;
-  cursor: grab;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  cursor: grab;
 }
 
-.carousel-track::-webkit-scrollbar {
+.ig-track::-webkit-scrollbar {
   display: none;
 }
 
-.carousel-track.dragging {
+.ig-track.dragging {
   cursor: grabbing;
   scroll-snap-type: none;
   scroll-behavior: auto;
   user-select: none;
 }
 
-.shot-card {
-  flex: 0 0 296px;
-  scroll-snap-align: start;
-  border-radius: var(--radius-xl);
-  background: linear-gradient(180deg, rgba(28, 28, 32, 0.82), rgba(14, 14, 17, 0.94));
-  border: 1px solid var(--outline-glass);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.shot-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
-}
-
-.shot-card.hidden {
-  display: none;
-}
-
-.shot-frame {
-  position: relative;
-  border-radius: 22px;
-  overflow: hidden;
-  background: #000;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  cursor: zoom-in;
-}
-
-.shot-frame img {
+.ig-slide {
+  flex: 0 0 100%;
   width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ig-phone-frame {
+  height: 100%;
+  max-height: 100%;
   aspect-ratio: 498 / 1080;
+  border-radius: 22px;
+  padding: 5px;
+  background: linear-gradient(155deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8);
+  cursor: zoom-in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ig-phone-frame img {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
   object-fit: cover;
-  transition: transform 0.35s ease;
   pointer-events: none;
 }
 
-.shot-card:hover .shot-frame img {
-  transform: scale(1.02);
-}
-
-.shot-zoom-badge {
+.ig-arrow {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  background: rgba(0, 0, 0, 0.68);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(18, 18, 22, 0.78);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  font-size: 0.72rem;
-  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #FFFFFF;
-}
-
-.shot-info {
-  padding: 0 4px 4px;
-}
-
-.shot-tag {
-  display: inline-block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent-blue);
-  margin-bottom: 4px;
-}
-
-.shot-info h3 {
-  margin: 0 0 6px;
-  font-size: 1.08rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.shot-info p {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--on-surface-muted);
-  line-height: 1.48;
-}
-
-.carousel-controls {
-  display: flex;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 8px;
+  justify-content: center;
+  z-index: 4;
+  transition: background 0.2s ease, opacity 0.2s ease, transform 0.18s ease;
+}
+
+.ig-arrow:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-50%) scale(1.07);
+}
+
+.ig-arrow.disabled {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.ig-prev { left: 10px; }
+.ig-next { right: 10px; }
+
+.ig-footer {
+  padding: 12px 16px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ig-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ig-bar-left { justify-self: start; }
+.ig-bar-right { justify-self: end; }
+
+.ig-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--on-surface-soft);
+  transition: background 0.2s ease;
+}
+
+.ig-action-pill:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ig-swipe-hint {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--on-surface-muted);
 }
 
 .carousel-dots {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
 
 .carousel-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.22);
-  transition: all 0.25s ease;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  transition: all 0.22s ease;
+  padding: 0;
 }
 
 .carousel-dot.active {
-  width: 26px;
+  width: 18px;
+  border-radius: var(--radius-pill);
   background: var(--accent-blue);
 }
 
-.carousel-arrows {
+.ig-caption h3 {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.ig-caption p {
+  margin: 0;
+  font-size: 0.87rem;
+  color: var(--on-surface-muted);
+  line-height: 1.5;
+}
+
+/* Quick Jump Thumbnail Strip */
+.ig-thumbs {
+  width: 100%;
+  max-width: 680px;
   display: flex;
-  gap: 10px;
-}
-
-.arrow-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--outline-glass);
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
-  transition: background 0.2s ease, transform 0.18s ease;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: none;
 }
 
-.arrow-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  transform: scale(1.06);
+.ig-thumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.ig-thumb {
+  flex: 0 0 44px;
+  height: 76px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  opacity: 0.52;
+  transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  padding: 0;
+  background: #000;
+}
+
+.ig-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ig-thumb:hover {
+  opacity: 0.85;
+}
+
+.ig-thumb.active {
+  opacity: 1;
+  border-color: var(--accent-blue);
+  transform: translateY(-2px);
 }
 
 /* ==========================================================================
@@ -1187,7 +1343,7 @@ button {
   .pipeline-steps { grid-template-columns: repeat(2, 1fr); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 860px) {
   .nav-links {
     display: none;
     position: absolute;
@@ -1204,17 +1360,24 @@ button {
   .nav-links.open { display: flex; }
   .menu-btn { display: inline-flex; }
   .nav-cta-text { display: none; }
-  .hero { padding-top: 38px; }
-  .hero-stage { height: 420px; }
-  .phone-mock { width: 174px; border-radius: 24px; }
-  .phone-center { width: 194px; }
-  .phone-left { transform: translateX(-96px) translateY(14px) rotate(-6deg) scale(0.86); }
-  .phone-right { transform: translateX(96px) translateY(18px) rotate(6deg) scale(0.86); }
-  .telemetry-strip { grid-template-columns: repeat(2, 1fr); }
-  .bento-card, .bento-wide { grid-column: span 12; }
+  .section { padding: 54px 0; }
+  .hero { padding: 28px 0 36px; }
+  .hero-grid { gap: 28px; }
+  .hero-stage { height: 320px; max-width: 320px; }
+  .phone-mock { width: 128px; border-radius: 22px; padding: 4px; }
+  .phone-mock img { border-radius: 18px; }
+  .phone-center { width: 142px; }
+  .phone-left { transform: translateX(-76px) translateY(10px) rotate(-6deg) scale(0.86); }
+  .phone-right { transform: translateX(76px) translateY(12px) rotate(6deg) scale(0.86); }
+  .hero-stage:hover .phone-left { transform: translateX(-76px) translateY(10px) rotate(-6deg) scale(0.86); }
+  .hero-stage:hover .phone-right { transform: translateX(76px) translateY(12px) rotate(6deg) scale(0.86); }
+  .telemetry-strip { grid-template-columns: repeat(2, 1fr); margin-top: 18px; }
+  .bento-card, .bento-wide { grid-column: span 12; padding: 20px; }
+  .pipeline-card { padding: 22px; }
   .pipeline-steps { grid-template-columns: 1fr; }
   .faq-grid { grid-template-columns: 1fr; }
-  .shot-card { flex: 0 0 264px; }
+  .ig-post { border-radius: 22px; }
+  .ig-thumbs { justify-content: flex-start; }
   .lightbox-nav { display: none; }
 }
 

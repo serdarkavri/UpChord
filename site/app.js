@@ -144,6 +144,7 @@
       rel_empty_notes: 'Bu sürüm için detaylı değişiklik günlüğü GitHub üzerinde yer almaktadır.',
       rel_error: 'GitHub API hız sınırına ulaşıldı. Sürümleri doğrudan GitHub Releases sayfasından görüntüleyebilirsiniz.',
       zoom_label: 'Büyüt',
+      swipe_hint: 'Kaydır ↔',
       faq_eyebrow: 'Sıkça Sorulan Sorular',
       faq_title: 'Merak Edilenler',
       q1: 'UpChord ücretsiz ve açık kaynak mı?',
@@ -234,6 +235,7 @@
       rel_empty_notes: 'Detailed release notes for this version are available on GitHub.',
       rel_error: 'GitHub API rate limit reached. You can view and download all releases directly on GitHub.',
       zoom_label: 'Zoom',
+      swipe_hint: 'Swipe ↔',
       faq_eyebrow: 'Frequently Asked Questions',
       faq_title: 'Good to Know',
       q1: 'Is UpChord free and open source?',
@@ -281,15 +283,24 @@
   }
 
   /* ========================================================================
-     Swipeable Screenshot Card Carousel & Lightbox
+     Instagram-Post Style Swipeable Screenshot Carousel & Lightbox
      ======================================================================== */
   const track = document.getElementById('carouselTrack');
   const dotsWrap = document.getElementById('carouselDots');
+  const thumbsWrap = document.getElementById('igThumbs');
+  const igCounter = document.getElementById('igCounter');
+  const igActiveTag = document.getElementById('igActiveTag');
+  const igActiveTitle = document.getElementById('igActiveTitle');
+  const igActiveDesc = document.getElementById('igActiveDesc');
+  const prevBtn = document.getElementById('prevSlide');
+  const nextBtn = document.getElementById('nextSlide');
+  let activeSlide = 0;
 
   function renderScreenshots() {
     if (!track || !dotsWrap) return;
     track.innerHTML = '';
     dotsWrap.innerHTML = '';
+    if (thumbsWrap) thumbsWrap.innerHTML = '';
     visibleIndices = [];
 
     SCREENSHOTS.forEach((shot, idx) => {
@@ -298,65 +309,80 @@
       visibleIndices.push(idx);
       const copy = shot[currentLang];
 
-      const card = document.createElement('article');
-      card.className = 'shot-card';
-      card.innerHTML = `
-        <div class="shot-frame" data-vidx="${vIdx}" role="button" tabindex="0" aria-label="${escapeHtml(copy.title)}">
-          <img src="${shot.src}" alt="${escapeHtml(copy.title)}" width="498" height="1080" loading="lazy">
-          <span class="shot-zoom-badge">⊕ ${escapeHtml(t('zoom_label'))}</span>
-        </div>
-        <div class="shot-info">
-          <span class="shot-tag">${escapeHtml(copy.tag)}</span>
-          <h3>${escapeHtml(copy.title)}</h3>
-          <p>${escapeHtml(copy.desc)}</p>
+      const slide = document.createElement('div');
+      slide.className = 'ig-slide';
+      slide.innerHTML = `
+        <div class="ig-phone-frame" data-vidx="${vIdx}" role="button" tabindex="0" aria-label="${escapeHtml(copy.title)}">
+          <img src="${shot.src}" alt="${escapeHtml(copy.title)}" width="498" height="1080" loading="${vIdx < 2 ? 'eager' : 'lazy'}">
         </div>
       `;
-      track.appendChild(card);
+      track.appendChild(slide);
 
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.className = 'carousel-dot' + (vIdx === 0 ? ' active' : '');
-      dot.setAttribute('aria-label', `${copy.title}`);
-      dot.addEventListener('click', () => scrollToCard(vIdx));
+      dot.setAttribute('aria-label', copy.title);
+      dot.addEventListener('click', () => scrollToSlide(vIdx));
       dotsWrap.appendChild(dot);
-    });
 
-    track.scrollLeft = 0;
-    updateActiveDot();
-  }
-
-  function scrollToCard(vIdx) {
-    const cards = track.querySelectorAll('.shot-card');
-    const target = cards[vIdx];
-    if (!target) return;
-    track.scrollTo({ left: target.offsetLeft - 4, behavior: 'smooth' });
-  }
-
-  function updateActiveDot() {
-    const cards = Array.from(track.querySelectorAll('.shot-card'));
-    if (!cards.length) return;
-    let best = 0;
-    let bestDist = Infinity;
-    cards.forEach((c, i) => {
-      const dist = Math.abs(c.offsetLeft - track.scrollLeft);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = i;
+      if (thumbsWrap) {
+        const th = document.createElement('button');
+        th.type = 'button';
+        th.className = 'ig-thumb' + (vIdx === 0 ? ' active' : '');
+        th.setAttribute('aria-label', copy.title);
+        th.innerHTML = `<img src="${shot.src}" alt="" loading="lazy">`;
+        th.addEventListener('click', () => scrollToSlide(vIdx));
+        thumbsWrap.appendChild(th);
       }
     });
-    dotsWrap.querySelectorAll('.carousel-dot').forEach((d, i) => {
-      d.classList.toggle('active', i === best);
-    });
+
+    activeSlide = 0;
+    track.scrollLeft = 0;
+    syncActiveSlideUI(0);
   }
 
-  // Smooth mouse drag-to-scroll on desktop
+  function scrollToSlide(vIdx) {
+    if (!track || !visibleIndices.length) return;
+    const clamped = Math.max(0, Math.min(visibleIndices.length - 1, vIdx));
+    track.scrollTo({ left: clamped * track.clientWidth, behavior: 'smooth' });
+    syncActiveSlideUI(clamped);
+  }
+
+  function syncActiveSlideUI(idx) {
+    if (!visibleIndices.length) return;
+    activeSlide = Math.max(0, Math.min(visibleIndices.length - 1, idx));
+    const shot = SCREENSHOTS[visibleIndices[activeSlide]];
+    const copy = shot[currentLang];
+
+    if (igCounter) igCounter.textContent = `${activeSlide + 1} / ${visibleIndices.length}`;
+    if (igActiveTag) igActiveTag.textContent = copy.tag;
+    if (igActiveTitle) igActiveTitle.textContent = copy.title;
+    if (igActiveDesc) igActiveDesc.textContent = copy.desc;
+
+    dotsWrap?.querySelectorAll('.carousel-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === activeSlide);
+    });
+    thumbsWrap?.querySelectorAll('.ig-thumb').forEach((th, i) => {
+      th.classList.toggle('active', i === activeSlide);
+    });
+    prevBtn?.classList.toggle('disabled', activeSlide === 0);
+    nextBtn?.classList.toggle('disabled', activeSlide >= visibleIndices.length - 1);
+  }
+
+  function updateFromScroll() {
+    if (!track || track.clientWidth <= 0) return;
+    const idx = Math.round(track.scrollLeft / track.clientWidth);
+    if (idx !== activeSlide) syncActiveSlideUI(idx);
+  }
+
+  // Smooth mouse drag-to-swipe on desktop + native touch swipe on mobile
   let isDragging = false;
   let dragStartX = 0;
   let dragStartScroll = 0;
   let dragMoved = false;
 
   if (track) {
-    track.addEventListener('scroll', () => requestAnimationFrame(updateActiveDot), { passive: true });
+    track.addEventListener('scroll', () => requestAnimationFrame(updateFromScroll), { passive: true });
     track.addEventListener('mousedown', e => {
       isDragging = true;
       dragMoved = false;
@@ -368,33 +394,41 @@
       if (!isDragging) return;
       const dx = e.pageX - dragStartX;
       if (Math.abs(dx) > 6) dragMoved = true;
-      track.scrollLeft = dragStartScroll - dx * 1.15;
+      track.scrollLeft = dragStartScroll - dx;
     });
     window.addEventListener('mouseup', () => {
       if (!isDragging) return;
       isDragging = false;
       track.classList.remove('dragging');
+      const dx = track.scrollLeft - dragStartScroll;
+      if (Math.abs(dx) > 40) {
+        scrollToSlide(activeSlide + (dx > 0 ? 1 : -1));
+      } else {
+        scrollToSlide(activeSlide);
+      }
     });
     track.addEventListener('click', e => {
       if (dragMoved) return;
-      const frame = e.target.closest('.shot-frame');
+      const frame = e.target.closest('.ig-phone-frame');
       if (frame) openLightbox(Number(frame.dataset.vidx));
     });
     track.addEventListener('keydown', e => {
-      if (e.key === 'ArrowRight') track.scrollBy({ left: 316, behavior: 'smooth' });
-      if (e.key === 'ArrowLeft') track.scrollBy({ left: -316, behavior: 'smooth' });
-      if (e.key === 'Enter' && e.target.classList.contains('shot-frame')) {
+      if (e.key === 'ArrowRight') scrollToSlide(activeSlide + 1);
+      if (e.key === 'ArrowLeft') scrollToSlide(activeSlide - 1);
+      if (e.key === 'Enter' && e.target.classList.contains('ig-phone-frame')) {
         openLightbox(Number(e.target.dataset.vidx));
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (track.clientWidth > 0) {
+        track.scrollLeft = activeSlide * track.clientWidth;
       }
     });
   }
 
-  document.getElementById('prevSlide')?.addEventListener('click', () => {
-    track?.scrollBy({ left: -316, behavior: 'smooth' });
-  });
-  document.getElementById('nextSlide')?.addEventListener('click', () => {
-    track?.scrollBy({ left: 316, behavior: 'smooth' });
-  });
+  prevBtn?.addEventListener('click', () => scrollToSlide(activeSlide - 1));
+  nextBtn?.addEventListener('click', () => scrollToSlide(activeSlide + 1));
+  document.getElementById('igZoomBtn')?.addEventListener('click', () => openLightbox(activeSlide));
 
   document.querySelectorAll('.filter-pill').forEach(btn => {
     btn.addEventListener('click', () => {
