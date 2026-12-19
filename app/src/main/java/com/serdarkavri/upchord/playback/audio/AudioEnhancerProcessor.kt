@@ -77,7 +77,7 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         }
 
         // 2) Read-only Live FFT Spectrum & Beat tap (never mutates samples).
-        if (AppSettings.rustLiveSpectrum.value && RustDsp.available) {
+        if (AppSettings.rustLiveSpectrum.value && RustDsp.available && RustSpectrumFeed.hasActiveObservers()) {
             if (spectrumHandle == 0L) {
                 spectrumHandle = RustDsp.createSpectrum()
                 RustDsp.resetSpectrum(spectrumHandle, sampleRate)

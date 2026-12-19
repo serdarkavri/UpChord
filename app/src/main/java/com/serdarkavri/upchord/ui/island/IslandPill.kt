@@ -1463,13 +1463,36 @@ private fun IslandButton(
     }
 }
 
+private val IOS_WAVE_ENVELOPE = floatArrayOf(0.44f, 0.78f, 1.0f, 0.86f, 0.56f, 0.36f)
+private val IOS_WAVE_RESTING = floatArrayOf(0.24f, 0.42f, 0.62f, 0.34f, 0.22f, 0.20f)
+
 /** Side micro-animation on the closed capsule (iOS 6-bar wave, classic 3-bar, pulse dots, or orbit ring). */
 @Composable
 private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = IslandConfig.BAR_ANIM_IOS_WAVE) {
     val liveSpectrum by com.serdarkavri.upchord.data.settings.AppSettings.rustLiveSpectrum.collectAsState()
-    val liveBars3 by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.islandBars3.collectAsState()
-    val liveBands16 by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bands.collectAsState()
-    val bassPulse by com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bassPulse.collectAsState()
+    val collectLive = playing && liveSpectrum
+    // Keep spectrum values as State objects read strictly inside drawBehind so
+    // 30 Hz FFT updates trigger draw-only invalidation (zero Compose recomposition)
+    // and subscribe only to the flow needed for the active animation style.
+    val liveBars3State: State<FloatArray>? = if (collectLive && animStyle == IslandConfig.BAR_ANIM_CLASSIC_3) {
+        com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.islandBars3.collectAsState()
+    } else {
+        null
+    }
+    val liveBands16State: State<FloatArray>? = if (
+        collectLive &&
+        animStyle != IslandConfig.BAR_ANIM_CLASSIC_3 &&
+        animStyle != IslandConfig.BAR_ANIM_ORBIT_RING
+    ) {
+        com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bands.collectAsState()
+    } else {
+        null
+    }
+    val bassPulseState: State<Float>? = if (collectLive && animStyle == IslandConfig.BAR_ANIM_ORBIT_RING) {
+        com.serdarkavri.upchord.playback.audio.RustSpectrumFeed.bassPulse.collectAsState()
+    } else {
+        null
+    }
 
     val transition = if (playing) rememberInfiniteTransition(label = "island-anim") else null
     val wavePhase = transition?.animateFloat(
@@ -1497,11 +1520,12 @@ private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = Islan
             .drawBehind {
                 when (animStyle) {
                     IslandConfig.BAR_ANIM_CLASSIC_3 -> {
+                        val liveBars3 = liveBars3State?.value
                         val barWidth = size.width * 3f / 13f
                         val gap = (size.width - 3f * barWidth) / 2f
                         for (index in 0 until 3) {
                             val level = when {
-                                playing && liveSpectrum -> liveBars3.getOrElse(index) { 0.25f }
+                                playing && liveSpectrum && liveBars3 != null -> liveBars3.getOrElse(index) { 0.25f }
                                 else -> classicLevels?.get(index)?.value ?: 0.25f
                             }
                             val barHeight = size.height * level
@@ -1515,6 +1539,7 @@ private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = Islan
                     }
 
                     IslandConfig.BAR_ANIM_PULSE_DOTS -> {
+                        val liveBands16 = liveBands16State?.value
                         val count = 4
                         val step = size.width / count
                         val maxR = min(step * 0.34f, size.height * 0.28f)
@@ -1522,7 +1547,7 @@ private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = Islan
                         val phase = wavePhase?.value ?: 0f
                         for (i in 0 until count) {
                             val energy = when {
-                                playing && liveSpectrum -> {
+                                playing && liveSpectrum && liveBands16 != null -> {
                                     val idx = (i * 4).coerceAtMost(liveBands16.lastIndex)
                                     (0.35f + liveBands16.getOrElse(idx) { 0f } * 0.65f).coerceIn(0.35f, 1f)
                                 }
@@ -1544,7 +1569,7 @@ private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = Islan
                     IslandConfig.BAR_ANIM_ORBIT_RING -> {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val pulse = if (playing && liveSpectrum) bassPulse else 0f
+                        val pulse = if (playing && liveSpectrum) (bassPulseState?.value ?: 0f) else 0f
                         val radius = min(cx, cy) * (0.76f + 0.12f * pulse)
                         val strokeW = max(1.6f, radius * 0.24f)
                         val sweepDeg = 72f
@@ -1568,29 +1593,27 @@ private fun EqualizerBars(playing: Boolean, color: Color, animStyle: Int = Islan
 
                     else -> {
                         // iOS-style centered 6-bar waveform (•|‖|••)
+                        val liveBands16 = liveBands16State?.value
                         val count = 6
                         val barWidth = (size.width * 0.115f).coerceAtLeast(1.8f)
                         val gap = (size.width - count * barWidth) / (count - 1)
                         val cy = size.height / 2f
                         val phase = wavePhase?.value ?: 0f
-                        // Natural bell-shaped envelope so inner bars rise taller and outer bars stay compact like iOS.
-                        val envelope = floatArrayOf(0.44f, 0.78f, 1.0f, 0.86f, 0.56f, 0.36f)
-                        val resting = floatArrayOf(0.24f, 0.42f, 0.62f, 0.34f, 0.22f, 0.20f)
                         for (index in 0 until count) {
                             val level = when {
-                                playing && liveSpectrum -> {
+                                playing && liveSpectrum && liveBands16 != null -> {
                                     val b0 = liveBands16.getOrElse(index * 2) { 0f }
                                     val b1 = liveBands16.getOrElse((index * 2 + 1).coerceAtMost(liveBands16.lastIndex)) { 0f }
                                     val raw = ((b0 + b1) * 0.5f).coerceIn(0f, 1f)
-                                    (0.18f + raw * 0.82f * envelope[index]).coerceIn(0.18f, 1f)
+                                    (0.18f + raw * 0.82f * IOS_WAVE_ENVELOPE[index]).coerceIn(0.18f, 1f)
                                 }
                                 playing -> {
                                     val wave1 = 0.5f + 0.5f * sin(phase * 1.4f + index * 0.95f)
                                     val wave2 = 0.5f + 0.5f * cos(phase * 2.1f - index * 0.65f)
                                     val combined = (wave1 * 0.65f + wave2 * 0.35f)
-                                    (0.20f + combined * 0.80f * envelope[index]).coerceIn(0.20f, 1f)
+                                    (0.20f + combined * 0.80f * IOS_WAVE_ENVELOPE[index]).coerceIn(0.20f, 1f)
                                 }
-                                else -> resting[index]
+                                else -> IOS_WAVE_RESTING[index]
                             }
                             val barHeight = max(barWidth, size.height * level)
                             drawRoundRect(

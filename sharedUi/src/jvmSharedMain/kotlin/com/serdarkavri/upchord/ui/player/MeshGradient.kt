@@ -212,7 +212,7 @@ internal fun MeshGradientBackground(
             val c3 = ambientColor(slots[3], target?.slots?.getOrNull(3), e)
             val maxDim = size.maxDimension.coerceAtLeast(1f)
             val beatPulse = if (LiveAudioSpectrum.enabled.value && !reduceAnimation && animated && !paused) {
-                LiveAudioSpectrum.bassPulse.value.coerceIn(0f, 1f)
+                LiveAudioSpectrum.readBassPulse().coerceIn(0f, 1f)
             } else {
                 0f
             }

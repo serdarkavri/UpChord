@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.107 — Performans, Pil & 120 Hz Akıcılık Paketi
+- **Gözlemciye Duyarlı Sıfır-İş Rust FFT Baypası (`AudioEnhancerProcessor.kt`, `RustSpectrumFeed.kt`, `LiveAudioSpectrum.kt`, `MeshGradient.kt`)**: Ekran kapalıyken veya hiçbir görsel yüzey (Dinamik Ada, Sistem Adası glifi, AGSL mesh) spektrumu dinlemiyorken 1024 noktalı Rust FFT (`RustDsp.feedSpectrum`) tamamen atlanır; aktif olduğunda da yalnızca abonesi bulunan `StateFlow` kanalları tahsis edilip yayınlanır ve `bassPulse` için `0.015f` ölü bant uygulanır.
+- **120 Hz Çizim Fazı İzolasyonu (`IslandPill.kt`)**: `EqualizerBars` spektrum verisini yalnızca `playing && liveSpectrum` iken ve aktif animasyon stilinin gerektirdiği tek akıştan `State` nesnesi olarak toplar; `.value` yalnızca `Modifier.drawBehind` içinde okunarak 30 Hz Compose yeniden birleştirmeleri (recomposition) sıfırlanır ve her karede oluşan dizi tahsisleri kaldırılır.
+- **Coil 3 Bellek & Çözümleme Optimizasyonu (`UpChordApplication.kt`)**: `Precision.INEXACT` ile bellekte daha büyük boyutta çözülmüş albüm kapakları Ana Sayfa, MiniPlayer ve Kuyruk satırlarında yeniden çözülmeden doğrudan paylaşılır; kaydırma akıcılığı için crossfade süresi `200 ms` → `150 ms` olarak sıkılaştırıldı.
+
 ## v2.0.106 — Ses Kalitesi & Rust ARM64 NEON DSP Paketi
 - **Tahsisatsız TPDF Dithering & Tam DSP Kapsamı (`PcmBoundary.kt`, `PrecisionAudioSink.kt`, `DspChain.kt`)**: `PCM_16BIT` çıkışında DSP (`DspChain.hasActiveProcessing`) veya yeniden örnekleyici aktifken tüm alt-LSB hassasiyetli örneklere TPDF dither uygulanır (DSP kapalıyken ve 16-bit ızgarasındaki örneklerde bit-exact korunur). Sıcak döngüdeki saniyede 192 bin `ThreadLocalRandom` + lambda çağrısı sıfır tahsisli satır içi `xorshift32` PRNG ile değiştirildi.
 - **ARM64 NEON SIMD Hızlandırması (`native/upchord_dsp/src/lib.rs`)**: Stereo 4x 16-tap `compute_true_peak_block` (`vld2q_f32` + `vfmaq_f32`) ve 10-bant `process_eq_svf_sub_block` (L/R paralel `float32x2_t` NEON) vektörleştirilerek DSP açıkken CPU yükü ve pil tüketimi düşürüldü.
