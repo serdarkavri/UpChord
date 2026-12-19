@@ -1904,4 +1904,30 @@
     <string name="room_chat_empty">Belum ada pesan. Sapa atau kirim reaksi!</string>
     <string name="room_chat_placeholder">Tulis pesan…</string>
     <string name="room_chat_send">Kirim</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Accept</string>
+    <string name="social_add_code_placeholder">Paste friend code (upchord:friend:...)</string>
+    <string name="social_add_friend">Add friend</string>
+    <string name="social_bg_push_subtitle">Check for new messages and invites periodically while closed</string>
+    <string name="social_bg_push_title">Background notifications</string>
+    <string name="social_code_copied">Friend code copied</string>
+    <string name="social_decline_request">Decline</string>
+    <string name="social_dm_empty">No messages yet. Say hi or send a Listen Room invite!</string>
+    <string name="social_friends_empty">No friends yet. Share your Friend Code or tap + next to a member in a Listen Room.</string>
+    <string name="social_friends_header">Friends (%1$d)</string>
+    <string name="social_invite_card_title">Listen Room Invite — Tap to join</string>
+    <string name="social_invite_room">Invite to current room</string>
+    <string name="social_invite_sent">Room invite sent</string>
+    <string name="social_my_code_label">My Friend Code</string>
+    <string name="social_notif_accepted_body">%1$s accepted your follow request</string>
+    <string name="social_notif_accepted_title">Friend request accepted</string>
+    <string name="social_notif_channel_desc">Direct messages, follow requests, and Listen Room invites</string>
+    <string name="social_notif_channel_name">Friends &amp; Messages</string>
+    <string name="social_notif_follow_body">%1$s wants to add you as a friend</string>
+    <string name="social_notif_follow_title">New follow request</string>
+    <string name="social_notif_invite_body">%1$s invited you to a Listen Room: %2$s</string>
+    <string name="social_request_sent">Follow request sent</string>
+    <string name="social_requests_header">Follow requests (%1$d)</string>
+    <string name="social_tab_friends">Friends</string>
 </resources>

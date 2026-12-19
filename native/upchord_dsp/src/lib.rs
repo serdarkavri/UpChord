@@ -1940,7 +1940,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.8.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam + listen-room)") {
+    match env.new_string("upchord_dsp 0.9.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam + listen-room + social-ecdh)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -2450,6 +2450,70 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         local_now_ms,
         clock_offset_ms,
     )
+}
+
+
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSocialBuildEvent<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    priv_hex: JString<'local>,
+    recipient_pub_hex: JString<'local>,
+    plaintext: JString<'local>,
+    created_at_sec: jlong,
+    nonce: JByteArray<'local>,
+) -> jstring {
+    let priv_key = env
+        .get_string(&priv_hex)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let recip = env
+        .get_string(&recipient_pub_hex)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let plain = env
+        .get_string(&plaintext)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Ok(nonce_bytes) = env.convert_byte_array(&nonce) else {
+        return core::ptr::null_mut();
+    };
+    let Some(frame) = room::build_social_event(&priv_key, &recip, &plain, created_at_sec, &nonce_bytes) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(frame) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeSocialOpenEvent<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    priv_hex: JString<'local>,
+    event_json: JString<'local>,
+) -> jstring {
+    let priv_key = env
+        .get_string(&priv_hex)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let json = env
+        .get_string(&event_json)
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let Some(opened) = room::verify_and_decrypt_social_event(&priv_key, &json) else {
+        return core::ptr::null_mut();
+    };
+    match env.new_string(opened) {
+        Ok(s) => s.into_raw(),
+        Err(_) => core::ptr::null_mut(),
+    }
 }
 
 #[cfg(test)]

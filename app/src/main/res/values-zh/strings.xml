@@ -1904,4 +1904,30 @@
     <string name="room_chat_empty">还没有消息，打个招呼或发个表情吧！</string>
     <string name="room_chat_placeholder">输入消息…</string>
     <string name="room_chat_send">发送</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">接受</string>
+    <string name="social_add_code_placeholder">粘贴好友码 (upchord:friend:...)</string>
+    <string name="social_add_friend">添加好友</string>
+    <string name="social_bg_push_subtitle">应用关闭时定期检查新消息和房间邀请</string>
+    <string name="social_bg_push_title">后台通知</string>
+    <string name="social_code_copied">好友码已复制</string>
+    <string name="social_decline_request">拒绝</string>
+    <string name="social_dm_empty">暂无消息。打个招呼或发送房间邀请吧！</string>
+    <string name="social_friends_empty">暂无好友。分享你的好友码或在听歌房间点击成员旁的 + 按钮。</string>
+    <string name="social_friends_header">好友 (%1$d)</string>
+    <string name="social_invite_card_title">听歌房间邀请 — 点击加入</string>
+    <string name="social_invite_room">邀请加入当前房间</string>
+    <string name="social_invite_sent">房间邀请已发送</string>
+    <string name="social_my_code_label">我的好友码</string>
+    <string name="social_notif_accepted_body">%1$s 接受了你的关注请求</string>
+    <string name="social_notif_accepted_title">请求已接受</string>
+    <string name="social_notif_channel_desc">私信、关注请求和听歌房间邀请</string>
+    <string name="social_notif_channel_name">好友与消息</string>
+    <string name="social_notif_follow_body">%1$s 请求添加你为好友</string>
+    <string name="social_notif_follow_title">新的关注请求</string>
+    <string name="social_notif_invite_body">%1$s 邀请你加入听歌房间：%2$s</string>
+    <string name="social_request_sent">已发送关注请求</string>
+    <string name="social_requests_header">关注请求 (%1$d)</string>
+    <string name="social_tab_friends">好友</string>
 </resources>

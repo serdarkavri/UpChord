@@ -338,6 +338,7 @@ import com.serdarkavri.upchord.playback.beam.BeamSheetMode
 import com.serdarkavri.upchord.playback.room.ListenRoomManager
 import com.serdarkavri.upchord.playback.room.RoomRole
 import com.serdarkavri.upchord.playback.room.RoomSyncCommand
+import com.serdarkavri.upchord.playback.room.SocialManager
 import com.serdarkavri.upchord.ui.beam.NfcBeamSheet
 import com.serdarkavri.upchord.ui.room.ListenRoomSheet
 import com.serdarkavri.upchord.ui.components.ShazamSheet
@@ -6498,6 +6499,7 @@ private fun UpChordBeamAndShareHost(
     )
 
     // ---- Decentralized Listen Room (Rust ChaCha20 + Nostr BIP-340 Schnorr) ----
+    LaunchedEffect(context) { SocialManager.initialize(context) }
     val roomUiState by ListenRoomManager.uiState.collectAsStateWithLifecycle()
     val roomSheetVisible by ListenRoomManager.sheetVisible.collectAsStateWithLifecycle()
 

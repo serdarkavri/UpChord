@@ -6,6 +6,7 @@ import com.serdarkavri.upchord.playback.room.MAX_CHAT_MESSAGE_LENGTH
 import com.serdarkavri.upchord.playback.room.MAX_ROOM_MEMBERS
 import com.serdarkavri.upchord.playback.room.RoomCodeCodec
 import com.serdarkavri.upchord.playback.room.RoomHandleCodec
+import com.serdarkavri.upchord.playback.room.SocialFriendCodeCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,5 +67,17 @@ class ListenRoomTest {
             clockOffsetMs = 0L,
         )
         assertEquals(30_000L, pausedPos)
+    }
+
+    @Test
+    fun socialFriendCodeRoundtripsAndRejectsInvalidInput() {
+        val pub = "a".repeat(64)
+        val encoded = SocialFriendCodeCodec.encode(pub, "@serdar")
+        assertEquals("upchord:friend:$pub:serdar", encoded)
+        val parsed = SocialFriendCodeCodec.parse(encoded)
+        assertEquals(pub, parsed?.pubkey)
+        assertEquals("serdar", parsed?.name)
+        assertEquals(pub, SocialFriendCodeCodec.parse(pub)?.pubkey)
+        assertEquals(null, SocialFriendCodeCodec.parse("invalid-code"))
     }
 }

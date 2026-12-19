@@ -1933,4 +1933,30 @@
     <string name="room_chat_empty">Noch keine Nachrichten. Sag hallo oder sende eine Reaktion!</string>
     <string name="room_chat_placeholder">Nachricht schreiben…</string>
     <string name="room_chat_send">Senden</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Annehmen</string>
+    <string name="social_add_code_placeholder">Freundescode einfügen (upchord:friend:...)</string>
+    <string name="social_add_friend">Freund hinzufügen</string>
+    <string name="social_bg_push_subtitle">Regelmäßig auf neue Nachrichten und Einladungen prüfen, wenn geschlossen</string>
+    <string name="social_bg_push_title">Hintergrundbenachrichtigungen</string>
+    <string name="social_code_copied">Freundescode kopiert</string>
+    <string name="social_decline_request">Ablehnen</string>
+    <string name="social_dm_empty">Noch keine Nachrichten. Sag Hallo oder sende eine Hörraum-Einladung!</string>
+    <string name="social_friends_empty">Noch keine Freunde. Teile deinen Freundescode oder tippe in einem Hörraum auf + neben einem Mitglied.</string>
+    <string name="social_friends_header">Freunde (%1$d)</string>
+    <string name="social_invite_card_title">Hörraum-Einladung — Zum Beitreten tippen</string>
+    <string name="social_invite_room">In aktuellen Raum einladen</string>
+    <string name="social_invite_sent">Raumeinladung gesendet</string>
+    <string name="social_my_code_label">Mein Freundescode</string>
+    <string name="social_notif_accepted_body">%1$s hat deine Folgeanfrage angenommen</string>
+    <string name="social_notif_accepted_title">Freundschaftsanfrage angenommen</string>
+    <string name="social_notif_channel_desc">Direktnachrichten, Folgeanfragen und Hörraum-Einladungen</string>
+    <string name="social_notif_channel_name">Freunde &amp; Nachrichten</string>
+    <string name="social_notif_follow_body">%1$s möchte dich als Freund hinzufügen</string>
+    <string name="social_notif_follow_title">Neue Folgeanfrage</string>
+    <string name="social_notif_invite_body">%1$s hat dich in einen Hörraum eingeladen: %2$s</string>
+    <string name="social_request_sent">Folgeanfrage gesendet</string>
+    <string name="social_requests_header">Folgeanfragen (%1$d)</string>
+    <string name="social_tab_friends">Freunde</string>
 </resources>

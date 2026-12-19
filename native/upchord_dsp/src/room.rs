@@ -9,11 +9,15 @@
 //!   signatures over secp256k1 (`k256`).
 //! - Sync math compensates for network transit + clock skew so 2-5 listeners stay locked to the host.
 
+use k256::ecdh::diffie_hellman;
 use k256::schnorr::signature::hazmat::{PrehashSigner, PrehashVerifier};
 use k256::schnorr::{Signature, SigningKey, VerifyingKey};
+use k256::{PublicKey, SecretKey};
 use sha2::{Digest, Sha256};
 
 pub const ROOM_EVENT_KIND: u32 = 24242;
+pub const SOCIAL_EVENT_KIND: u32 = 4424;
+const SOCIAL_TAG: &str = "upchord-social-v1";
 const WIRE_VERSION: u8 = 1;
 const NONCE_LEN: usize = 12;
 const MAC_LEN: usize = 32;
@@ -487,6 +491,154 @@ fn extract_json_i64(json: &str, key: &str) -> Option<i64> {
     val[..end].parse::<i64>().ok()
 }
 
+
+// =========================================================================
+// Serverless Social Layer (ECDH + ChaCha20/HMAC-SHA256 + Nostr Kind 4424)
+// =========================================================================
+
+fn derive_social_keys(priv_bytes: &[u8], peer_xonly_pub: &[u8]) -> Option<([u8; 32], [u8; 32])> {
+    if priv_bytes.len() != 32 || peer_xonly_pub.len() != 32 {
+        return None;
+    }
+    let secret = SecretKey::from_slice(priv_bytes).ok()?;
+    let mut sec1 = [0u8; 33];
+    sec1[0] = 0x02;
+    sec1[1..].copy_from_slice(peer_xonly_pub);
+    let peer_pk = PublicKey::from_sec1_bytes(&sec1).ok()?;
+    let shared = diffie_hellman(secret.to_nonzero_scalar(), peer_pk.as_affine());
+    let shared_slice = shared.raw_secret_bytes().as_slice();
+    let enc_key = sha256_bytes(&[b"upchord-social-v1:enc:", shared_slice]);
+    let mac_key = sha256_bytes(&[b"upchord-social-v1:mac:", shared_slice]);
+    Some((enc_key, mac_key))
+}
+
+fn encrypt_with_keys(enc_key: &[u8; 32], mac_key: &[u8; 32], plaintext: &str, nonce: &[u8]) -> Option<String> {
+    if nonce.len() != NONCE_LEN {
+        return None;
+    }
+    let mut nonce_arr = [0u8; NONCE_LEN];
+    nonce_arr.copy_from_slice(nonce);
+
+    let mut ct = plaintext.as_bytes().to_vec();
+    chacha20_xor(enc_key, &nonce_arr, &mut ct);
+
+    let ver = [WIRE_VERSION];
+    let mac = hmac_sha256(mac_key, &[&ver, &nonce_arr, &ct]);
+
+    let mut packet = Vec::with_capacity(1 + NONCE_LEN + ct.len() + MAC_LEN);
+    packet.push(WIRE_VERSION);
+    packet.extend_from_slice(&nonce_arr);
+    packet.extend_from_slice(&ct);
+    packet.extend_from_slice(&mac);
+    Some(base64_encode(&packet))
+}
+
+fn decrypt_with_keys(enc_key: &[u8; 32], mac_key: &[u8; 32], b64_ciphertext: &str) -> Option<String> {
+    let packet = base64_decode(b64_ciphertext)?;
+    if packet.len() < 1 + NONCE_LEN + MAC_LEN || packet[0] != WIRE_VERSION {
+        return None;
+    }
+    let nonce_slice = &packet[1..1 + NONCE_LEN];
+    let mac_start = packet.len() - MAC_LEN;
+    let ct_slice = &packet[1 + NONCE_LEN..mac_start];
+    let mac_slice = &packet[mac_start..];
+
+    let expected_mac = hmac_sha256(mac_key, &[&packet[0..1], nonce_slice, ct_slice]);
+    if !ct_eq(mac_slice, &expected_mac) {
+        return None;
+    }
+
+    let mut nonce_arr = [0u8; NONCE_LEN];
+    nonce_arr.copy_from_slice(nonce_slice);
+    let mut pt = ct_slice.to_vec();
+    chacha20_xor(enc_key, &nonce_arr, &mut pt);
+    String::from_utf8(pt).ok()
+}
+
+/// Builds a signed & ECDH-encrypted Nostr NIP-01 social event (kind 4424) for a specific peer.
+pub fn build_social_event(
+    priv_hex: &str,
+    recipient_pub_hex: &str,
+    plaintext: &str,
+    created_at_sec: i64,
+    nonce: &[u8],
+) -> Option<String> {
+    let priv_bytes = from_hex(priv_hex)?;
+    let recipient_bytes = from_hex(recipient_pub_hex)?;
+    if priv_bytes.len() != 32 || recipient_bytes.len() != 32 {
+        return None;
+    }
+    let sk = SigningKey::from_bytes(priv_bytes.as_slice()).ok()?;
+    let pubkey_hex = to_hex(sk.verifying_key().to_bytes().as_slice());
+    let recipient_lower = to_hex(&recipient_bytes);
+
+    let (enc_key, mac_key) = derive_social_keys(&priv_bytes, &recipient_bytes)?;
+    let encrypted = encrypt_with_keys(&enc_key, &mac_key, plaintext, nonce)?;
+    let escaped_content = json_escape(&encrypted);
+
+    let commitment = format!(
+        "[0,\"{}\",{},{},[[\"p\",\"{}\"],[\"t\",\"{}\"]],\"{}\"]",
+        pubkey_hex, created_at_sec, SOCIAL_EVENT_KIND, recipient_lower, SOCIAL_TAG, escaped_content
+    );
+    let id_bytes = sha256_bytes(&[commitment.as_bytes()]);
+    let id_hex = to_hex(&id_bytes);
+
+    let sig: Signature = sk.sign_prehash(&id_bytes).ok()?;
+    let sig_hex = to_hex(&sig.to_bytes());
+
+    let frame = format!(
+        "[\"EVENT\",{{\"id\":\"{}\",\"pubkey\":\"{}\",\"created_at\":{},\"kind\":{},\"tags\":[[\"p\",\"{}\"],[\"t\",\"{}\"]],\"content\":\"{}\",\"sig\":\"{}\"}}]",
+        id_hex, pubkey_hex, created_at_sec, SOCIAL_EVENT_KIND, recipient_lower, SOCIAL_TAG, escaped_content, sig_hex
+    );
+    Some(frame)
+}
+
+/// Verifies BIP-340 Schnorr signature & decrypts an incoming kind 4424 social event addressed to `priv_hex`.
+/// Returns `"<sender_pubkey>\t<created_at>\t<plaintext>"` on success.
+pub fn verify_and_decrypt_social_event(priv_hex: &str, event_json: &str) -> Option<String> {
+    let priv_bytes = from_hex(priv_hex)?;
+    if priv_bytes.len() != 32 {
+        return None;
+    }
+    let my_sk = SigningKey::from_bytes(priv_bytes.as_slice()).ok()?;
+    let my_pub_hex = to_hex(my_sk.verifying_key().to_bytes().as_slice());
+
+    let id_hex = extract_json_string(event_json, "id")?;
+    let sender_pub_hex = extract_json_string(event_json, "pubkey")?;
+    let content = extract_json_string(event_json, "content")?;
+    let sig_hex = extract_json_string(event_json, "sig")?;
+    let created_at = extract_json_i64(event_json, "created_at")?;
+    let kind = extract_json_i64(event_json, "kind")?;
+
+    if kind != SOCIAL_EVENT_KIND as i64 {
+        return None;
+    }
+
+    let escaped_content = json_escape(&content);
+    let commitment = format!(
+        "[0,\"{}\",{},{},[[\"p\",\"{}\"],[\"t\",\"{}\"]],\"{}\"]",
+        sender_pub_hex, created_at, SOCIAL_EVENT_KIND, my_pub_hex, SOCIAL_TAG, escaped_content
+    );
+    let expected_id = sha256_bytes(&[commitment.as_bytes()]);
+    let id_bytes = from_hex(&id_hex)?;
+    if !ct_eq(&id_bytes, &expected_id) {
+        return None;
+    }
+
+    let sender_bytes = from_hex(&sender_pub_hex)?;
+    let sig_bytes = from_hex(&sig_hex)?;
+    if sender_bytes.len() != 32 || sig_bytes.len() != 64 {
+        return None;
+    }
+    let vk = VerifyingKey::from_bytes(sender_bytes.as_slice()).ok()?;
+    let sig = Signature::try_from(sig_bytes.as_slice()).ok()?;
+    vk.verify_prehash(&expected_id, &sig).ok()?;
+
+    let (enc_key, mac_key) = derive_social_keys(&priv_bytes, &sender_bytes)?;
+    let plaintext = decrypt_with_keys(&enc_key, &mac_key, &content)?;
+    Some(format!("{}\t{}\t{}", sender_pub_hex, created_at, plaintext))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -535,5 +687,32 @@ mod tests {
     fn sync_position_compensates_elapsed_when_playing() {
         assert_eq!(compute_sync_position(10_000, true, 100_000, 100_450, 50), 10_400);
         assert_eq!(compute_sync_position(10_000, false, 100_000, 105_000, 0), 10_000);
+    }
+
+    #[test]
+    fn social_ecdh_event_roundtrips_between_two_peers() {
+        let alice_priv = "1111111111111111111111111111111111111111111111111111111111111111";
+        let bob_priv = "2222222222222222222222222222222222222222222222222222222222222222";
+        let eve_priv = "3333333333333333333333333333333333333333333333333333333333333333";
+        let alice_pub = public_key_hex(alice_priv).expect("alice pk");
+        let bob_pub = public_key_hex(bob_priv).expect("bob pk");
+
+        let nonce = [9u8; NONCE_LEN];
+        let payload = "{\"type\":\"dm\",\"text\":\"Selam, odaya gel!\"}";
+        let frame = build_social_event(alice_priv, &bob_pub, payload, 1_760_000_123, &nonce)
+            .expect("build social event");
+        let obj_start = frame.find('{').expect("obj start");
+        let obj_end = frame.rfind('}').expect("obj end");
+        let event_json = &frame[obj_start..=obj_end];
+
+        let opened = verify_and_decrypt_social_event(bob_priv, event_json).expect("bob decrypts");
+        let parts: Vec<&str> = opened.splitn(3, '\t').collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0], alice_pub);
+        assert_eq!(parts[1], "1760000123");
+        assert_eq!(parts[2], payload);
+
+        // Third party cannot decrypt or verify as recipient
+        assert!(verify_and_decrypt_social_event(eve_priv, event_json).is_none());
     }
 }

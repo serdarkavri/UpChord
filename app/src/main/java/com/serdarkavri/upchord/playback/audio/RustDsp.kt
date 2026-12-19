@@ -720,6 +720,49 @@ internal object RustDsp {
         clockOffsetMs: Long,
     ): Long
 
+    fun socialBuildEvent(
+        privKeyHex: String,
+        recipientPubHex: String,
+        plaintext: String,
+        createdAtSec: Long,
+        nonce: ByteArray,
+    ): String? {
+        if (!available || privKeyHex.length != 64 || recipientPubHex.length != 64 || nonce.size != 12) return null
+        return runCatching {
+            nativeSocialBuildEvent(privKeyHex, recipientPubHex, plaintext, createdAtSec, nonce)
+        }.getOrNull()
+    }
+
+    fun socialOpenEvent(
+        privKeyHex: String,
+        eventJson: String,
+    ): OpenedRoomEvent? {
+        if (!available || privKeyHex.length != 64 || eventJson.isBlank()) return null
+        val raw = runCatching { nativeSocialOpenEvent(privKeyHex, eventJson) }.getOrNull() ?: return null
+        val parts = raw.split('\t', limit = 3)
+        if (parts.size < 3) return null
+        return OpenedRoomEvent(
+            pubkey = parts[0],
+            createdAtSec = parts[1].toLongOrNull() ?: 0L,
+            plaintext = parts[2],
+        )
+    }
+
+    @JvmStatic
+    private external fun nativeSocialBuildEvent(
+        privKeyHex: String,
+        recipientPubHex: String,
+        plaintext: String,
+        createdAtSec: Long,
+        nonce: ByteArray,
+    ): String?
+
+    @JvmStatic
+    private external fun nativeSocialOpenEvent(
+        privKeyHex: String,
+        eventJson: String,
+    ): String?
+
     @JvmStatic
     private external fun nativeVersion(): String
 }

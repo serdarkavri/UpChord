@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.101 — Sunucusuz Sosyal Katman (Takip İsteği, Şifreli DM, Oda Daveti & Akıllı Hibrit Push)
+- **Rust ECDH Sosyal Kripto Çekirdeği (`native/upchord_dsp` v0.9.0, `Cargo.toml`, `room.rs`, `lib.rs`, `RustDsp.kt`)**: `k256` `ecdh` özelliği etkinleştirildi; iki cihazın genel/gizli anahtarlarından ortak anahtar türeten ECDH (`diffie_hellman`) + ChaCha20 + HMAC-SHA256 + BIP-340 Schnorr tabanlı kalıcı Nostr `kind: 4424` olayları (`nativeSocialBuildEvent`, `nativeSocialOpenEvent`) ve Rust birim testi (`social_ecdh_event_roundtrips_between_two_peers`) eklendi.
+- **Sosyal Yönetici, Yerel Depolama & Akıllı Hibrit Push (`playback/room/SocialModels.kt`, `SocialManager.kt`, `SocialNotifications.kt`, `SocialPushWorker.kt`, `AppSettings.kt`, `MainActivity.kt`)**: Takip isteği (`follow_req`, `follow_acc`), 1'e 1 şifreli özel mesaj (`dm`) ve tek dokunuşlu Ortak Dinleme odası daveti (`room_invite`) eklendi. Uygulama veya müzik oynatma açıkken canlı WebSocket dinleyicisi, kapalıyken 15 dakikalık WorkManager (`SocialPushWorker`) ile pil dostu bildirim kontrolü yapar; kullanıcı arayüzünden açılıp kapatılabilir (`socialBackgroundPush`).
+- **Arkadaşlar & DM Arayüzü (`ui/room/SocialTabContent.kt`, `ListenRoomSheet.kt`, `ListenRoomTest.kt`, 20 dil `strings.xml`)**: Ortak Dinleme penceresine hem boşta hem odadayken erişilebilen okunmamış/istek rozetli **Arkadaşlar** sekmesi, oda üyelerinin yanına tek dokunuşlu takip/mesaj düğmesi, paylaşılabilir Arkadaş Kodu (`upchord:friend:<pubkey64>:<name>`), 1'e 1 DM ekranı ve tıklanabilir tek dokunuşlu oda davet kartları eklendi.
+
 ## v2.0.99 — Merkeziyetsiz Rust Ortak Dinleme Odası (Maks. 5 Kişi)
 - **v2.0.100 — Ortak Dinleme Odası Canlı Sohbet & Kalıcı Kullanıcı Adı:**
   - `AppSettings` içine kalıcı oda kullanıcı adı (`room_username`) ve cihaz kimlik anahtarı (`room_identity_key`) eklendi; her kullanıcı merkezi sunucu olmadan `@kullanıcıadı#XXXX` benzersiz kimliğiyle tanınır (`RoomHandleCodec`).

@@ -1977,4 +1977,30 @@
     <string name="room_chat_empty">Сообщений пока нет. Поздоровайтесь или отправьте реакцию!</string>
     <string name="room_chat_placeholder">Написать сообщение…</string>
     <string name="room_chat_send">Отправить</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Принять</string>
+    <string name="social_add_code_placeholder">Вставьте код друга (upchord:friend:...)</string>
+    <string name="social_add_friend">Добавить в друзья</string>
+    <string name="social_bg_push_subtitle">Периодически проверять новые сообщения и приглашения</string>
+    <string name="social_bg_push_title">Фоновые уведомления</string>
+    <string name="social_code_copied">Код друга скопирован</string>
+    <string name="social_decline_request">Отклонить</string>
+    <string name="social_dm_empty">Сообщений пока нет. Поздоровайтесь или пригласите в комнату!</string>
+    <string name="social_friends_empty">Пока нет друзей. Поделитесь кодом или нажмите + рядом с участником комнаты.</string>
+    <string name="social_friends_header">Друзья (%1$d)</string>
+    <string name="social_invite_card_title">Приглашение в комнату — Нажмите, чтобы войти</string>
+    <string name="social_invite_room">Пригласить в текущую комнату</string>
+    <string name="social_invite_sent">Приглашение отправлено</string>
+    <string name="social_my_code_label">Мой код друга</string>
+    <string name="social_notif_accepted_body">%1$s принял(а) ваш запрос</string>
+    <string name="social_notif_accepted_title">Запрос принят</string>
+    <string name="social_notif_channel_desc">Личные сообщения, запросы в друзья и приглашения в комнаты</string>
+    <string name="social_notif_channel_name">Друзья и сообщения</string>
+    <string name="social_notif_follow_body">%1$s хочет добавить вас в друзья</string>
+    <string name="social_notif_follow_title">Новый запрос в друзья</string>
+    <string name="social_notif_invite_body">%1$s приглашает вас в комнату: %2$s</string>
+    <string name="social_request_sent">Запрос отправлен</string>
+    <string name="social_requests_header">Запросы (%1$d)</string>
+    <string name="social_tab_friends">Друзья</string>
 </resources>

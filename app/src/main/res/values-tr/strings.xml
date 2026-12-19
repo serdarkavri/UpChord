@@ -1909,4 +1909,30 @@
     <string name="room_chat_empty">Henüz mesaj yok. Selam ver veya hızlı tepki gönder!</string>
     <string name="room_chat_placeholder">Mesaj yaz…</string>
     <string name="room_chat_send">Gönder</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Kabul et</string>
+    <string name="social_add_code_placeholder">Arkadaş kodunu yapıştır (upchord:friend:...)</string>
+    <string name="social_add_friend">Arkadaş ekle</string>
+    <string name="social_bg_push_subtitle">Uygulama kapalıyken yeni mesaj ve davetleri belirli aralıklarla kontrol et</string>
+    <string name="social_bg_push_title">Arka plan bildirimleri</string>
+    <string name="social_code_copied">Arkadaş kodu kopyalandı</string>
+    <string name="social_decline_request">Reddet</string>
+    <string name="social_dm_empty">Henüz mesaj yok. Merhaba de veya Ortak Dinleme odasına davet gönder!</string>
+    <string name="social_friends_empty">Henüz arkadaş yok. Arkadaş Kodunu paylaş veya Ortak Dinleme odasındaki bir üyenin yanındaki + simgesine dokun.</string>
+    <string name="social_friends_header">Arkadaşlar (%1$d)</string>
+    <string name="social_invite_card_title">Ortak Dinleme Odası Daveti — Katılmak için dokun</string>
+    <string name="social_invite_room">Mevcut odaya davet et</string>
+    <string name="social_invite_sent">Oda daveti gönderildi</string>
+    <string name="social_my_code_label">Arkadaş Kodum</string>
+    <string name="social_notif_accepted_body">%1$s takip isteğini kabul etti</string>
+    <string name="social_notif_accepted_title">Takip isteği kabul edildi</string>
+    <string name="social_notif_channel_desc">Özel mesajlar, takip istekleri ve Ortak Dinleme odası davetleri</string>
+    <string name="social_notif_channel_name">Arkadaşlar ve Mesajlar</string>
+    <string name="social_notif_follow_body">%1$s seni arkadaş olarak eklemek istiyor</string>
+    <string name="social_notif_follow_title">Yeni takip isteği</string>
+    <string name="social_notif_invite_body">%1$s seni bir Ortak Dinleme odasına davet etti: %2$s</string>
+    <string name="social_request_sent">Takip isteği gönderildi</string>
+    <string name="social_requests_header">Takip istekleri (%1$d)</string>
+    <string name="social_tab_friends">Arkadaşlar</string>
 </resources>

@@ -1877,4 +1877,30 @@
     <string name="room_chat_empty">Nessun messaggio ancora. Saluta o invia una reazione!</string>
     <string name="room_chat_placeholder">Scrivi un messaggio…</string>
     <string name="room_chat_send">Invia</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Accetta</string>
+    <string name="social_add_code_placeholder">Incolla codice amico (upchord:friend:...)</string>
+    <string name="social_add_friend">Aggiungi amico</string>
+    <string name="social_bg_push_subtitle">Controlla periodicamente nuovi messaggi e inviti</string>
+    <string name="social_bg_push_title">Notifiche in background</string>
+    <string name="social_code_copied">Codice amico copiato</string>
+    <string name="social_decline_request">Rifiuta</string>
+    <string name="social_dm_empty">Nessun messaggio. Saluta o invia un invito alla Stanza!</string>
+    <string name="social_friends_empty">Nessun amico ancora. Condividi il tuo codice o tocca + in una Stanza.</string>
+    <string name="social_friends_header">Amici (%1$d)</string>
+    <string name="social_invite_card_title">Invito alla Stanza — Tocca per unirti</string>
+    <string name="social_invite_room">Invita nella stanza attuale</string>
+    <string name="social_invite_sent">Invito inviato</string>
+    <string name="social_my_code_label">Il mio codice amico</string>
+    <string name="social_notif_accepted_body">%1$s ha accettato la tua richiesta</string>
+    <string name="social_notif_accepted_title">Richiesta accettata</string>
+    <string name="social_notif_channel_desc">Messaggi diretti, richieste e inviti alle Stanze</string>
+    <string name="social_notif_channel_name">Amici e messaggi</string>
+    <string name="social_notif_follow_body">%1$s vuole aggiungerti agli amici</string>
+    <string name="social_notif_follow_title">Nuova richiesta di amicizia</string>
+    <string name="social_notif_invite_body">%1$s ti ha invitato in una Stanza: %2$s</string>
+    <string name="social_request_sent">Richiesta inviata</string>
+    <string name="social_requests_header">Richieste (%1$d)</string>
+    <string name="social_tab_friends">Amici</string>
 </resources>

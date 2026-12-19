@@ -1910,4 +1910,30 @@
     <string name="room_chat_empty">Aún no hay mensajes. ¡Saluda o envía una reacción!</string>
     <string name="room_chat_placeholder">Escribe un mensaje…</string>
     <string name="room_chat_send">Enviar</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">Aceptar</string>
+    <string name="social_add_code_placeholder">Pega el código de amigo (upchord:friend:...)</string>
+    <string name="social_add_friend">Añadir amigo</string>
+    <string name="social_bg_push_subtitle">Comprobar mensajes e invitaciones periódicamente con la app cerrada</string>
+    <string name="social_bg_push_title">Notificaciones en segundo plano</string>
+    <string name="social_code_copied">Código de amigo copiado</string>
+    <string name="social_decline_request">Rechazar</string>
+    <string name="social_dm_empty">Aún no hay mensajes. ¡Saluda o envía una invitación a la Sala!</string>
+    <string name="social_friends_empty">Aún no tienes amigos. Comparte tu código o toca + junto a un miembro en una Sala.</string>
+    <string name="social_friends_header">Amigos (%1$d)</string>
+    <string name="social_invite_card_title">Invitación a Sala — Toca para unirte</string>
+    <string name="social_invite_room">Invitar a la sala actual</string>
+    <string name="social_invite_sent">Invitación enviada</string>
+    <string name="social_my_code_label">Mi código de amigo</string>
+    <string name="social_notif_accepted_body">%1$s aceptó tu solicitud</string>
+    <string name="social_notif_accepted_title">Solicitud aceptada</string>
+    <string name="social_notif_channel_desc">Mensajes directos, solicitudes e invitaciones a Salas</string>
+    <string name="social_notif_channel_name">Amigos y mensajes</string>
+    <string name="social_notif_follow_body">%1$s quiere añadirte como amigo</string>
+    <string name="social_notif_follow_title">Nueva solicitud de seguimiento</string>
+    <string name="social_notif_invite_body">%1$s te invitó a una Sala: %2$s</string>
+    <string name="social_request_sent">Solicitud de seguimiento enviada</string>
+    <string name="social_requests_header">Solicitudes (%1$d)</string>
+    <string name="social_tab_friends">Amigos</string>
 </resources>

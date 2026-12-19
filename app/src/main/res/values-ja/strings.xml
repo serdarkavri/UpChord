@@ -1905,4 +1905,30 @@
     <string name="room_chat_empty">まだメッセージがありません。挨拶やリアクションを送ってみましょう！</string>
     <string name="room_chat_placeholder">メッセージを入力…</string>
     <string name="room_chat_send">送信</string>
+
+    <!-- Serverless Social Layer (v2.0.101) -->
+    <string name="social_accept_request">承認</string>
+    <string name="social_add_code_placeholder">フレンドコードを貼り付け (upchord:friend:...)</string>
+    <string name="social_add_friend">フレンド追加</string>
+    <string name="social_bg_push_subtitle">アプリ終了中も新着メッセージや招待を定期的に確認</string>
+    <string name="social_bg_push_title">バックグラウンド通知</string>
+    <string name="social_code_copied">フレンドコードをコピーしました</string>
+    <string name="social_decline_request">拒否</string>
+    <string name="social_dm_empty">まだメッセージはありません。挨拶するかルーム招待を送りましょう！</string>
+    <string name="social_friends_empty">まだフレンドがいません。コードを共有するか、ルーム内でメンバーの + をタップしてください。</string>
+    <string name="social_friends_header">フレンド (%1$d)</string>
+    <string name="social_invite_card_title">リスニングルーム招待 — タップして参加</string>
+    <string name="social_invite_room">現在のルームに招待</string>
+    <string name="social_invite_sent">ルーム招待を送信しました</string>
+    <string name="social_my_code_label">自分のフレンドコード</string>
+    <string name="social_notif_accepted_body">%1$s がリクエストを承認しました</string>
+    <string name="social_notif_accepted_title">リクエスト承認</string>
+    <string name="social_notif_channel_desc">ダイレクトメッセージ、フォローリクエスト、ルーム招待</string>
+    <string name="social_notif_channel_name">フレンドとメッセージ</string>
+    <string name="social_notif_follow_body">%1$s がフレンド追加をリクエストしています</string>
+    <string name="social_notif_follow_title">新しいフォローリクエスト</string>
+    <string name="social_notif_invite_body">%1$s がルームに招待しました: %2$s</string>
+    <string name="social_request_sent">フォローリクエストを送信しました</string>
+    <string name="social_requests_header">リクエスト (%1$d)</string>
+    <string name="social_tab_friends">フレンド</string>
 </resources>

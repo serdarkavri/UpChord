@@ -1080,6 +1080,7 @@ object AppSettings {
     /** Persistent Listen Room username and secp256k1 identity key (v2.0.100). */
     val roomUsername = MutableStateFlow("")
     val roomIdentityKey = MutableStateFlow("")
+    val socialBackgroundPush = MutableStateFlow(true)
 
     val discordRpcEnabled = MutableStateFlow(true)
 
@@ -1550,6 +1551,7 @@ object AppSettings {
         discordAvatar.value = prefs.getString(KEY_DISCORD_AVATAR, "").orEmpty()
         roomUsername.value = prefs.getString(KEY_ROOM_USERNAME, "").orEmpty()
         roomIdentityKey.value = prefs.getString(KEY_ROOM_IDENTITY_KEY, "").orEmpty()
+        socialBackgroundPush.value = prefs.getBoolean(KEY_SOCIAL_BACKGROUND_PUSH, true)
         discordRpcEnabled.value = prefs.getBoolean(KEY_DISCORD_RPC_ENABLED, true)
         discordUseDetails.value = prefs.getBoolean(KEY_DISCORD_USE_DETAILS, false)
         discordShowAudioQuality.value = prefs.getBoolean(KEY_DISCORD_SHOW_AUDIO_QUALITY, true)
@@ -3038,6 +3040,13 @@ object AppSettings {
         }
     }
 
+    fun setSocialBackgroundPush(enabled: Boolean) {
+        socialBackgroundPush.value = enabled
+        if (this::prefs.isInitialized) {
+            prefs.edit().putBoolean(KEY_SOCIAL_BACKGROUND_PUSH, enabled).apply()
+        }
+    }
+
     fun setDiscordRpcEnabled(value: Boolean) {
         discordRpcEnabled.value = value
         prefs.edit().putBoolean(KEY_DISCORD_RPC_ENABLED, value).apply()
@@ -3619,6 +3628,7 @@ object AppSettings {
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
     private const val KEY_ROOM_USERNAME = "room_username"
     private const val KEY_ROOM_IDENTITY_KEY = "room_identity_key"
+    private const val KEY_SOCIAL_BACKGROUND_PUSH = "social_background_push"
 }
 
 

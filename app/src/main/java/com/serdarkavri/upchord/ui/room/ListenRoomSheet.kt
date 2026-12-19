@@ -37,7 +37,9 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Share
@@ -86,7 +88,10 @@ import com.serdarkavri.upchord.playback.room.RoomChatMessage
 import com.serdarkavri.upchord.playback.room.RoomCodeCodec
 import com.serdarkavri.upchord.playback.room.RoomConnectionState
 import com.serdarkavri.upchord.playback.room.RoomHandleCodec
+import com.serdarkavri.upchord.playback.room.FriendStatus
 import com.serdarkavri.upchord.playback.room.RoomRole
+import com.serdarkavri.upchord.playback.room.SocialManager
+import com.serdarkavri.upchord.playback.room.SocialUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -100,6 +105,8 @@ fun ListenRoomSheet(
 ) {
     val context = LocalContext.current
     val uiState by ListenRoomManager.uiState.collectAsStateWithLifecycle()
+    val socialState by SocialManager.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(context) { SocialManager.initialize(context) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var idleTab by remember { mutableIntStateOf(0) } // 0 = Create, 1 = Join
@@ -193,55 +200,136 @@ fun ListenRoomSheet(
             }
 
             if (!uiState.isActive) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    IdleRoomContent(
-                        selectedTab = idleTab,
-                        onSelectTab = {
-                            idleTab = it
-                            ListenRoomManager.clearError()
-                        },
-                        username = usernameInput,
-                        currentHandle = uiState.localHandle,
-                        onUsernameChange = { raw ->
-                            usernameInput = raw.take(20)
-                            ListenRoomManager.updateUsername(usernameInput)
-                        },
-                        joinCode = joinCode,
-                        onJoinCodeChange = { joinCode = it.uppercase().take(16) },
-                        onCreate = {
-                            activeTab = 0
-                            ListenRoomManager.createRoom(usernameInput)
-                        },
-                        onJoin = {
-                            activeTab = 0
-                            ListenRoomManager.joinRoom(joinCode, usernameInput)
-                        },
-                    )
+                IdleRoomTabs(
+                    selectedTab = idleTab,
+                    socialBadge = socialState.totalBadgeCount,
+                    onSelectTab = {
+                        idleTab = it
+                        ListenRoomManager.clearError()
+                    },
+                )
+                Spacer(Modifier.height(14.dp))
+                if (idleTab == 2) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        SocialTabContent(
+                            context = context,
+                            socialState = socialState,
+                            activeRoomCode = "",
+                            onJoinInvitedRoom = { code ->
+                                activeTab = 0
+                                SocialManager.openConversation(null)
+                                ListenRoomManager.joinRoom(code, usernameInput)
+                            },
+                        )
+                    }
+                } else {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        IdleRoomContent(
+                            selectedTab = idleTab,
+                            username = usernameInput,
+                            currentHandle = uiState.localHandle,
+                            onUsernameChange = { raw ->
+                                usernameInput = raw.take(20)
+                                ListenRoomManager.updateUsername(usernameInput)
+                            },
+                            joinCode = joinCode,
+                            onJoinCodeChange = { joinCode = it.uppercase().take(16) },
+                            onCreate = {
+                                activeTab = 0
+                                ListenRoomManager.createRoom(usernameInput)
+                            },
+                            onJoin = {
+                                activeTab = 0
+                                ListenRoomManager.joinRoom(joinCode, usernameInput)
+                            },
+                        )
+                    }
                 }
             } else {
-                // Active room 2-tab switcher: Room / Chat
+                // Active room 3-tab switcher: Room / Chat / Friends
                 ActiveRoomTabs(
                     selectedTab = activeTab,
                     unreadChatCount = uiState.unreadChatCount,
+                    socialBadge = socialState.totalBadgeCount,
                     onSelectTab = { activeTab = it },
                 )
                 Spacer(Modifier.height(14.dp))
 
-                if (activeTab == 0) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                when (activeTab) {
+                    0 -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         ActiveRoomOverview(
                             context = context,
                             uiState = uiState,
+                            socialState = socialState,
                             onLeave = { ListenRoomManager.leaveRoom(sendNotice = true) },
                         )
                     }
-                } else {
-                    ActiveRoomChatContent(
+                    1 -> ActiveRoomChatContent(
                         messages = uiState.chatMessages,
                         onSendMessage = { text -> ListenRoomManager.sendChatMessage(text, isReaction = false) },
                         onSendReaction = { emoji -> ListenRoomManager.sendChatMessage(emoji, isReaction = true) },
                     )
+                    else -> Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        SocialTabContent(
+                            context = context,
+                            socialState = socialState,
+                            activeRoomCode = uiState.roomCode,
+                            onJoinInvitedRoom = { code ->
+                                activeTab = 0
+                                SocialManager.openConversation(null)
+                                ListenRoomManager.joinRoom(code, usernameInput)
+                            },
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdleRoomTabs(
+    selectedTab: Int,
+    socialBadge: Int,
+    onSelectTab: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val friendsBase = stringResource(R.string.social_tab_friends)
+        val friendsLabel = if (socialBadge > 0 && selectedTab != 2) "$friendsBase ($socialBadge)" else friendsBase
+        listOf(
+            stringResource(R.string.room_tab_create),
+            stringResource(R.string.room_tab_join),
+            friendsLabel,
+        ).forEachIndexed { idx, label ->
+            val selected = selectedTab == idx
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                    .clickable { onSelectTab(idx) }
+                    .padding(vertical = 10.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -251,6 +339,7 @@ fun ListenRoomSheet(
 private fun ActiveRoomTabs(
     selectedTab: Int,
     unreadChatCount: Int,
+    socialBadge: Int,
     onSelectTab: (Int) -> Unit,
 ) {
     Row(
@@ -264,8 +353,10 @@ private fun ActiveRoomTabs(
         val roomLabel = stringResource(R.string.room_tab_overview)
         val chatBase = stringResource(R.string.room_tab_chat)
         val chatLabel = if (unreadChatCount > 0 && selectedTab != 1) "$chatBase ($unreadChatCount)" else chatBase
+        val friendsBase = stringResource(R.string.social_tab_friends)
+        val friendsLabel = if (socialBadge > 0 && selectedTab != 2) "$friendsBase ($socialBadge)" else friendsBase
 
-        listOf(roomLabel, chatLabel).forEachIndexed { idx, label ->
+        listOf(roomLabel, chatLabel, friendsLabel).forEachIndexed { idx, label ->
             val selected = selectedTab == idx
             Box(
                 contentAlignment = Alignment.Center,
@@ -294,7 +385,6 @@ private fun ActiveRoomTabs(
 @Composable
 private fun IdleRoomContent(
     selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
     username: String,
     currentHandle: String,
     onUsernameChange: (String) -> Unit,
@@ -303,44 +393,6 @@ private fun IdleRoomContent(
     onCreate: () -> Unit,
     onJoin: () -> Unit,
 ) {
-    // Segmented selector: Create / Join
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(
-            stringResource(R.string.room_tab_create),
-            stringResource(R.string.room_tab_join),
-        ).forEachIndexed { idx, label ->
-            val selected = selectedTab == idx
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    )
-                    .clickable { onSelectTab(idx) }
-                    .padding(vertical = 10.dp),
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-
-    Spacer(Modifier.height(16.dp))
 
     val previewHandle = remember(username, currentHandle) {
         val tag = currentHandle.substringAfter('#', "")
@@ -442,6 +494,7 @@ private fun IdleRoomContent(
 private fun ActiveRoomOverview(
     context: Context,
     uiState: ListenRoomUiState,
+    socialState: SocialUiState,
     onLeave: () -> Unit,
 ) {
     val statusText = when (uiState.connectionState) {
@@ -664,6 +717,31 @@ private fun ActiveRoomOverview(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                         )
+                    }
+                    if (member.pubkey.isNotBlank() && member.pubkey != socialState.myPubkey) {
+                        val fStatus = socialState.friends.firstOrNull { it.pubkey == member.pubkey }?.status
+                        IconButton(
+                            onClick = {
+                                if (fStatus == FriendStatus.ACCEPTED) {
+                                    SocialManager.openConversation(member.pubkey)
+                                } else {
+                                    SocialManager.sendFollowRequest(member.pubkey, member.name, member.handle)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.social_request_sent),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (fStatus == FriendStatus.ACCEPTED) Icons.Rounded.Check else Icons.Rounded.PersonAdd,
+                                contentDescription = stringResource(R.string.social_add_friend),
+                                tint = if (fStatus == FriendStatus.ACCEPTED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
