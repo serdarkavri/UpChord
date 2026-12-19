@@ -180,6 +180,7 @@ fun ListenRoomSheet(
                 val errorText = when (key) {
                     "room_full" -> stringResource(R.string.room_error_full, MAX_ROOM_MEMBERS)
                     "invalid_code" -> stringResource(R.string.room_error_invalid_code)
+                    "room_not_found" -> stringResource(R.string.room_error_not_found)
                     "host_closed" -> stringResource(R.string.room_host_closed)
                     else -> stringResource(R.string.room_error_connection)
                 }

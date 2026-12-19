@@ -1931,4 +1931,5 @@
     <string name="social_request_sent">フォローリクエストを送信しました</string>
     <string name="social_requests_header">リクエスト (%1$d)</string>
     <string name="social_tab_friends">フレンド</string>
+    <string name="room_error_not_found">ルームが見つからないか、ホストがオフラインです。コードを確認してください。</string>
 </resources>

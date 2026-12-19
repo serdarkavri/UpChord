@@ -1959,4 +1959,5 @@
     <string name="social_request_sent">Folgeanfrage gesendet</string>
     <string name="social_requests_header">Folgeanfragen (%1$d)</string>
     <string name="social_tab_friends">Freunde</string>
+    <string name="room_error_not_found">Raum nicht gefunden oder Host ist offline. Überprüfe den Raumcode.</string>
 </resources>

@@ -1930,4 +1930,5 @@
     <string name="social_request_sent">已发送关注请求</string>
     <string name="social_requests_header">关注请求 (%1$d)</string>
     <string name="social_tab_friends">好友</string>
+    <string name="room_error_not_found">未找到房间或房主已离线，请检查房间代码。</string>
 </resources>

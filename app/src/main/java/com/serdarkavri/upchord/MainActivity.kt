@@ -6510,10 +6510,13 @@ private fun UpChordBeamAndShareHost(
         while (true) {
             val c = controller
             if (c != null) {
+                val activePlaying = c.playWhenReady &&
+                    c.playbackState != Player.STATE_IDLE &&
+                    c.playbackState != Player.STATE_ENDED
                 ListenRoomManager.onHostPlaybackSnapshot(
                     song = c.currentMediaItem?.toSong(),
                     positionMs = c.currentPosition,
-                    isPlaying = c.isPlaying,
+                    isPlaying = activePlaying,
                 )
             }
             kotlinx.coroutines.delay(500L)
@@ -6538,21 +6541,27 @@ private fun UpChordBeamAndShareHost(
                         0,
                         QueueSource("UpChord Room", PlaybackSourceType.SHARED_LINK, track.videoId),
                     )
-                    kotlinx.coroutines.delay(900L)
-                    if (cmd.targetPositionMs > 1_000L) {
+                    // Wait until Media3 finishes buffering before seeking so playback doesn't stall
+                    var waited = 0L
+                    while (waited < 3_500L && c.playbackState != Player.STATE_READY) {
+                        kotlinx.coroutines.delay(250L)
+                        waited += 250L
+                    }
+                    if (cmd.targetPositionMs > 1_500L && kotlin.math.abs(c.currentPosition - cmd.targetPositionMs) > 2_500L) {
                         c.seekTo(cmd.targetPositionMs)
                     }
                     if (!track.isPlaying) {
                         c.pause()
                     }
                 } else {
-                    if (track.isPlaying && !c.isPlaying) {
+                    if (track.isPlaying && !c.playWhenReady) {
                         c.play()
-                    } else if (!track.isPlaying && c.isPlaying) {
+                    } else if (!track.isPlaying && c.playWhenReady) {
                         c.pause()
                     }
+                    // Use 2.5s drift tolerance so normal relay jitter never causes mid-song seek stutters
                     val drift = kotlin.math.abs(c.currentPosition - cmd.targetPositionMs)
-                    if (drift > 850L) {
+                    if (c.playbackState == Player.STATE_READY && drift > 2_500L) {
                         c.seekTo(cmd.targetPositionMs)
                     }
                 }

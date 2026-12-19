@@ -1930,4 +1930,5 @@
     <string name="social_request_sent">Follow request sent</string>
     <string name="social_requests_header">Follow requests (%1$d)</string>
     <string name="social_tab_friends">Friends</string>
+    <string name="room_error_not_found">Room not found or host is offline. Check the room code.</string>
 </resources>

@@ -1903,4 +1903,5 @@
     <string name="social_request_sent">Richiesta inviata</string>
     <string name="social_requests_header">Richieste (%1$d)</string>
     <string name="social_tab_friends">Amici</string>
+    <string name="room_error_not_found">Stanza non trovata o host offline. Controlla il codice della stanza.</string>
 </resources>

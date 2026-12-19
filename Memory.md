@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.103 — Oda Kodu Doğrulama, Arka Plan Senkron & Çoklu Relay Sosyal İyileştirmeleri
+- **Oda Kodu Sağlama Basamağı & Yönetici Zaman Aşımı (`ListenRoomModels.kt`, `ListenRoomManager.kt`, `ListenRoomSheet.kt`, 20 dil `strings.xml`)**: `RoomCodeCodec` 8. karaktere ağırlıklı doğrulama basamağı ekledi; tek harf değiştirilmiş kodlar ağa çıkmadan anında reddedilir. Geçerli ancak çevrimdışı odalarda ise 10 saniye içinde yönetici yanıt vermezse bağlantı kapatılıp `room_error_not_found` hatası gösterilir.
+- **Kesintisiz Arka Plan Oynatma (`MainActivity.kt`)**: Yönetici oynatma durumu `c.playWhenReady` üzerinden bildirilir (tamponlama anında yanlış duraklatma göndermez); dinleyici senkron toleransı 2,5 saniyeye çıkarıldı ve parça değişiminde `Player.STATE_READY` beklenerek gereksiz atlama/kesilme engellendi.
+- **Çoklu Relay Sosyal İletim (`SocialManager.kt`)**: Takip istekleri, DM ve oda davetleri tüm relay'lere (`nos.lol` öncelikli) paralel gönderilir ve ilk 3 relay eşzamanlı olarak yalnızca `#p` filtresiyle dinlenir; iki cihaz farklı relay'lere düşse bile istek ve mesajlar anında ulaşır.
+
 ## v2.0.102 — Arama Çubuğu Genişlik Düzeltmesi
 - **Üst Çubuk Düzeni (`MainActivity.kt`)**: **Ortak Dinleme Odası** ve **NFC Beam** kısayolları yalnızca **Ana Sayfa (`TAB_HOME`)** üst çubuğunda gösterilecek şekilde ayrıldı; **Ara (`TAB_SEARCH`)** sekmesinde sağda yalnızca **Müzik Tanıma (Shazam)** ve **Profil** simgeleri bırakılarak arama kutusunun daralması giderildi.
 

@@ -1806,4 +1806,5 @@
     <string name="social_request_sent">팔로우 요청을 보냈습니다</string>
     <string name="social_requests_header">팔로우 요청 (%1$d)</string>
     <string name="social_tab_friends">친구</string>
+    <string name="room_error_not_found">룸을 찾을 수 없거나 호스트가 오프라인입니다. 룸 코드를 확인하세요.</string>
 </resources>

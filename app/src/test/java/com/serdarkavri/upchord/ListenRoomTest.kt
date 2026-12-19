@@ -21,6 +21,9 @@ class ListenRoomTest {
         assertTrue(RoomCodeCodec.isValid(code))
         assertEquals(RoomCodeCodec.normalize(code), RoomCodeCodec.normalize(code.lowercase().replace("-", " ")))
         assertEquals(code, RoomCodeCodec.formatDisplay(code.lowercase().replace("-", "")))
+        // Changing any single character must fail checksum validation
+        val tampered = code.dropLast(1) + if (code.last() == 'A') 'B' else 'A'
+        assertFalse(RoomCodeCodec.isValid(tampered))
         assertFalse(RoomCodeCodec.isValid("ABC"))
     }
 

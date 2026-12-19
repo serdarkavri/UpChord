@@ -57,8 +57,8 @@ object ListenRoomManager {
     private const val LISTENER_PING_MS = 14_000L
 
     private val DEFAULT_RELAYS = listOf(
-        "wss://relay.damus.io",
         "wss://nos.lol",
+        "wss://relay.damus.io",
         "wss://relay.primal.net",
         "wss://relay.snort.social",
     )
@@ -459,6 +459,39 @@ object ListenRoomManager {
     private fun startListenerPing() {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
+            // Host discovery phase: re-send join every 2.5s up to 10s; if no host replies, fail cleanly
+            var waitedMs = 0L
+            while (isActive && _uiState.value.role == RoomRole.LISTENER && hostPubKeyHex == null) {
+                delay(2_500L)
+                val state = _uiState.value
+                if (state.connectionState == RoomConnectionState.CONNECTED) {
+                    waitedMs += 2_500L
+                    if (waitedMs >= 10_000L && hostPubKeyHex == null) {
+                        DebugLog.d(TAG, "No host responded for ${state.roomCode} within 10s")
+                        leaveRoom(sendNotice = false)
+                        _uiState.update {
+                            it.copy(
+                                errorKey = "room_not_found",
+                                connectionState = RoomConnectionState.ERROR,
+                            )
+                        }
+                        return@launch
+                    }
+                    activeSession?.let { session ->
+                        if (state.roomCode.isNotBlank()) {
+                            sendSignedMessage(
+                                session,
+                                state.roomCode,
+                                RoomWireMessage(
+                                    type = "join",
+                                    name = state.localDisplayName,
+                                    handle = state.localHandle,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
             while (isActive && _uiState.value.role == RoomRole.LISTENER) {
                 delay(LISTENER_PING_MS)
                 val session = activeSession ?: continue

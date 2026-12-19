@@ -2003,4 +2003,5 @@
     <string name="social_request_sent">Запрос отправлен</string>
     <string name="social_requests_header">Запросы (%1$d)</string>
     <string name="social_tab_friends">Друзья</string>
+    <string name="room_error_not_found">Комната не найдена или организатор не в сети. Проверьте код комнаты.</string>
 </resources>

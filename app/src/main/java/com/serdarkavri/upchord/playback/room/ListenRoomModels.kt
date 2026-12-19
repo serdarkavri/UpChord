@@ -116,15 +116,26 @@ internal data class WireMember(
 
 object RoomCodeCodec {
     private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private val CHECK_WEIGHTS = intArrayOf(3, 7, 11, 13, 17, 19, 23)
     private val rng = SecureRandom()
 
+    private fun computeCheckChar(body7: String): Char {
+        var acc = 5
+        for (i in 0 until 7) {
+            val idx = ALPHABET.indexOf(body7[i])
+            if (idx < 0) return '!'
+            acc = (acc + (idx + 1) * CHECK_WEIGHTS[i]) % ALPHABET.length
+        }
+        return ALPHABET[acc]
+    }
+
     fun generate(): String {
-        val sb = StringBuilder(11)
-        sb.append("UC-")
-        repeat(4) { sb.append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
-        sb.append('-')
-        repeat(4) { sb.append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
-        return sb.toString()
+        val body7 = buildString(7) {
+            repeat(7) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
+        }
+        val check = computeCheckChar(body7)
+        val body8 = body7 + check
+        return "UC-${body8.substring(0, 4)}-${body8.substring(4, 8)}"
     }
 
     fun normalize(raw: String): String =
@@ -138,7 +149,13 @@ object RoomCodeCodec {
         return raw.trim().uppercase()
     }
 
-    fun isValid(raw: String): Boolean = normalize(raw).length >= 6
+    fun isValid(raw: String): Boolean {
+        val clean = normalize(raw)
+        if (clean.length != 10 || !clean.startsWith("UC")) return false
+        val body = clean.substring(2)
+        if (body.any { it !in ALPHABET }) return false
+        return body[7] == computeCheckChar(body.substring(0, 7))
+    }
 }
 
 /**

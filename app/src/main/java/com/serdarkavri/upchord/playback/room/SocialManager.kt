@@ -50,8 +50,8 @@ object SocialManager {
     private const val STORE_FILENAME = "upchord_social_v1.json"
 
     private val DEFAULT_RELAYS = listOf(
-        "wss://relay.damus.io",
         "wss://nos.lol",
+        "wss://relay.damus.io",
         "wss://relay.primal.net",
         "wss://relay.snort.social",
     )
@@ -85,8 +85,7 @@ object SocialManager {
     private var appContext: Context? = null
     @Volatile
     private var initialized: Boolean = false
-    @Volatile
-    private var activeSession: DefaultClientWebSocketSession? = null
+    private val activeSessions = ConcurrentHashMap<String, DefaultClientWebSocketSession>()
     private var liveJob: Job? = null
 
     private var myPrivKeyHex: String = ""
@@ -301,61 +300,66 @@ object SocialManager {
         refreshIdentity()
         if (!RustDsp.available || myPrivKeyHex.length != 64 || myPubKeyHex.length != 64) return
 
-        val relayUrl = DEFAULT_RELAYS.first()
-        withTimeoutOrNull(6_000L) {
-            runCatching {
-                val session = httpClient.webSocketSession(relayUrl)
-                val subId = "uc_poll_${myPubKeyHex.take(6)}"
-                val since = (lastSyncSec - 120L).coerceAtLeast(0L)
-                val req = """["REQ","$subId",{"kinds":[$SOCIAL_NOSTR_KIND],"#p":["$myPubKeyHex"],"#t":["$SOCIAL_NOSTR_TAG"],"since":$since,"limit":40}]"""
-                session.send(Frame.Text(req))
-                for (frame in session.incoming) {
-                    if (frame is Frame.Text) {
-                        val txt = frame.readText()
-                        if (txt.startsWith("[\"EOSE\"")) break
-                        handleIncomingRelayFrame(txt, allowNotification = true)
+        val since = if (lastSyncSec > 0L) (lastSyncSec - 180L).coerceAtLeast(0L) else (System.currentTimeMillis() / 1000L) - 86_400L * 7L
+        for (relayUrl in DEFAULT_RELAYS.take(3)) {
+            val gotEose = withTimeoutOrNull(5_000L) {
+                runCatching {
+                    val session = httpClient.webSocketSession(relayUrl)
+                    val subId = "uc_poll_${myPubKeyHex.take(6)}"
+                    val req = """["REQ","$subId",{"kinds":[$SOCIAL_NOSTR_KIND],"#p":["$myPubKeyHex"],"since":$since,"limit":40}]"""
+                    session.send(Frame.Text(req))
+                    for (frame in session.incoming) {
+                        if (frame is Frame.Text) {
+                            val txt = frame.readText()
+                            if (txt.startsWith("[\"EOSE\"")) break
+                            handleIncomingRelayFrame(txt, allowNotification = true)
+                        }
                     }
-                }
-                runCatching { session.send(Frame.Text("""["CLOSE","$subId"]""")) }
-            }
+                    runCatching { session.send(Frame.Text("""["CLOSE","$subId"]""")) }
+                    true
+                }.getOrDefault(false)
+            } == true
+            if (gotEose) break
         }
     }
 
     private fun startLiveListener() {
         liveJob?.cancel()
         liveJob = scope.launch {
-            var relayIdx = 0
-            var backoffMs = 2_000L
-            while (isActive && myPubKeyHex.length == 64) {
-                val relayUrl = DEFAULT_RELAYS[relayIdx % DEFAULT_RELAYS.size]
-                try {
-                    val session = httpClient.webSocketSession(relayUrl)
-                    activeSession = session
-                    backoffMs = 2_000L
-                    _uiState.update { it.copy(liveConnected = true) }
+            // Listen on top 3 relays simultaneously so sender & recipient never miss each other across relays
+            DEFAULT_RELAYS.take(3).forEach { relayUrl ->
+                launch {
+                    var backoffMs = 2_000L
+                    while (isActive && myPubKeyHex.length == 64) {
+                        try {
+                            val session = httpClient.webSocketSession(relayUrl)
+                            activeSessions[relayUrl] = session
+                            backoffMs = 2_000L
+                            _uiState.update { it.copy(liveConnected = activeSessions.isNotEmpty()) }
 
-                    val subId = "uc_soc_${myPubKeyHex.take(8)}"
-                    val since = if (lastSyncSec > 0L) (lastSyncSec - 300L).coerceAtLeast(0L) else (System.currentTimeMillis() / 1000L) - 86_400L * 7L
-                    val req = """["REQ","$subId",{"kinds":[$SOCIAL_NOSTR_KIND],"#p":["$myPubKeyHex"],"#t":["$SOCIAL_NOSTR_TAG"],"since":$since,"limit":60}]"""
-                    session.send(Frame.Text(req))
-                    DebugLog.d(TAG, "Social listener connected: $relayUrl")
+                            val subId = "uc_soc_${myPubKeyHex.take(8)}"
+                            val since = if (lastSyncSec > 0L) (lastSyncSec - 300L).coerceAtLeast(0L) else (System.currentTimeMillis() / 1000L) - 86_400L * 7L
+                            val req = """["REQ","$subId",{"kinds":[$SOCIAL_NOSTR_KIND],"#p":["$myPubKeyHex"],"since":$since,"limit":60}]"""
+                            session.send(Frame.Text(req))
+                            DebugLog.d(TAG, "Social listener connected: $relayUrl")
 
-                    for (frame in session.incoming) {
-                        if (frame is Frame.Text) {
-                            handleIncomingRelayFrame(frame.readText(), allowNotification = true)
+                            for (frame in session.incoming) {
+                                if (frame is Frame.Text) {
+                                    handleIncomingRelayFrame(frame.readText(), allowNotification = true)
+                                }
+                            }
+                        } catch (ce: CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Social relay $relayUrl dropped: ${t.message}")
+                        } finally {
+                            activeSessions.remove(relayUrl)
+                            _uiState.update { it.copy(liveConnected = activeSessions.isNotEmpty()) }
                         }
+                        delay(backoffMs)
+                        backoffMs = (backoffMs * 2L).coerceAtMost(15_000L)
                     }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Social relay $relayUrl dropped: ${t.message}")
-                } finally {
-                    activeSession = null
-                    _uiState.update { it.copy(liveConnected = false) }
                 }
-                relayIdx++
-                delay(backoffMs)
-                backoffMs = (backoffMs * 2L).coerceAtMost(15_000L)
             }
         }
     }
@@ -514,22 +518,22 @@ object SocialManager {
             nonce = nonce,
         ) ?: return
 
-        val live = activeSession
-        if (live != null) {
-            val sent = runCatching { live.send(Frame.Text(frame)) }.isSuccess
-            if (sent) return
-        }
-        // Fallback: open brief connection to first available relay
-        for (relayUrl in DEFAULT_RELAYS.take(2)) {
-            val ok = withTimeoutOrNull(5_000L) {
-                runCatching {
-                    val s = httpClient.webSocketSession(relayUrl)
-                    s.send(Frame.Text(frame))
-                    delay(250L)
-                    true
-                }.getOrDefault(false)
-            } == true
-            if (ok) break
+        // Fan-out to all relays in parallel so any relay the recipient listens on receives the event
+        DEFAULT_RELAYS.forEach { relayUrl ->
+            scope.launch {
+                val existing = activeSessions[relayUrl]
+                if (existing != null) {
+                    val sent = runCatching { existing.send(Frame.Text(frame)) }.isSuccess
+                    if (sent) return@launch
+                }
+                withTimeoutOrNull(6_000L) {
+                    runCatching {
+                        val s = httpClient.webSocketSession(relayUrl)
+                        s.send(Frame.Text(frame))
+                        delay(350L)
+                    }
+                }
+            }
         }
     }
 
