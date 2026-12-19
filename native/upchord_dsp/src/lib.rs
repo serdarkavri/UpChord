@@ -60,6 +60,56 @@ fn sinc_table() -> &'static [f32; OVERSAMPLE * TAPS] {
     })
 }
 
+#[cfg(target_arch = "aarch64")]
+#[inline]
+unsafe fn true_peak_stereo_interior_neon(
+    samples: &[f32],
+    start_frame: usize,
+    frame: usize,
+    p1: &[f32],
+    p2: &[f32],
+    p3: &[f32],
+) -> f32 {
+    use std::arch::aarch64::*;
+    let mut acc1_l = vdupq_n_f32(0.0);
+    let mut acc2_l = vdupq_n_f32(0.0);
+    let mut acc3_l = vdupq_n_f32(0.0);
+    let mut acc1_r = vdupq_n_f32(0.0);
+    let mut acc2_r = vdupq_n_f32(0.0);
+    let mut acc3_r = vdupq_n_f32(0.0);
+
+    let s_ptr = samples.as_ptr().add(start_frame * 2);
+    let p1_ptr = p1.as_ptr();
+    let p2_ptr = p2.as_ptr();
+    let p3_ptr = p3.as_ptr();
+
+    let mut t = 0usize;
+    while t < TAPS {
+        let lr = vld2q_f32(s_ptr.add(t * 2));
+        let c1 = vld1q_f32(p1_ptr.add(t));
+        let c2 = vld1q_f32(p2_ptr.add(t));
+        let c3 = vld1q_f32(p3_ptr.add(t));
+        acc1_l = vfmaq_f32(acc1_l, c1, lr.0);
+        acc1_r = vfmaq_f32(acc1_r, c1, lr.1);
+        acc2_l = vfmaq_f32(acc2_l, c2, lr.0);
+        acc2_r = vfmaq_f32(acc2_r, c2, lr.1);
+        acc3_l = vfmaq_f32(acc3_l, c3, lr.0);
+        acc3_r = vfmaq_f32(acc3_r, c3, lr.1);
+        t += 4;
+    }
+
+    let cur_l = (*samples.get_unchecked(frame * 2)).abs();
+    let cur_r = (*samples.get_unchecked(frame * 2 + 1)).abs();
+    cur_l
+        .max(cur_r)
+        .max(vaddvq_f32(acc1_l).abs())
+        .max(vaddvq_f32(acc2_l).abs())
+        .max(vaddvq_f32(acc3_l).abs())
+        .max(vaddvq_f32(acc1_r).abs())
+        .max(vaddvq_f32(acc2_r).abs())
+        .max(vaddvq_f32(acc3_r).abs())
+}
+
 /// Computes the 4x oversampled true peak of every frame in an interleaved
 /// Float32 PCM block, writing the per-frame peak into `out_peaks`.
 pub fn compute_true_peak_block(
@@ -84,6 +134,14 @@ pub fn compute_true_peak_block(
         let mut peak = 0.0f32;
         if frame >= edge_start && frame < edge_end {
             let start_frame = frame - edge_start;
+            #[cfg(target_arch = "aarch64")]
+            if channels == 2 && samples.len() >= frame_count * 2 {
+                // SAFETY: frame < frame_count - 8 guarantees start_frame + 15 < frame_count
+                out_peaks[frame] = unsafe {
+                    true_peak_stereo_interior_neon(samples, start_frame, frame, p1, p2, p3)
+                };
+                continue;
+            }
             for ch in 0..channels {
                 peak = peak.max(samples[frame * channels + ch].abs());
                 let (mut acc1, mut acc2, mut acc3) = (0.0f32, 0.0f32, 0.0f32);
@@ -136,6 +194,63 @@ pub fn process_eq_svf_sub_block(
     state: &mut [f32],
     channel_gain: &[f32],
 ) {
+    #[cfg(target_arch = "aarch64")]
+    if channels == 2 && active_count > 0 && samples.len() >= (frame_offset + sub_block) * 2 && channel_gain.len() >= 2 {
+        unsafe {
+            use std::arch::aarch64::*;
+            let g_lr = vld1_f32(channel_gain.as_ptr());
+            let two = vdup_n_f32(2.0);
+            for f in 0..sub_block {
+                let base_idx = (frame_offset + f) * 2;
+                let s_ptr = samples.as_mut_ptr().add(base_idx);
+                let mut x = vld1_f32(s_ptr);
+                for idx in 0..active_count {
+                    let slot = active_slots[idx] as usize;
+                    let si_l = slot * 2;
+                    let si_r = (total_slots + slot) * 2;
+                    let ic1_arr = [state[si_l], state[si_r]];
+                    let ic2_arr = [state[si_l + 1], state[si_r + 1]];
+                    let ic1 = vld1_f32(ic1_arr.as_ptr());
+                    let ic2 = vld1_f32(ic2_arr.as_ptr());
+                    let v3 = vsub_f32(x, ic2);
+                    let a2_v = vdup_n_f32(a2[slot]);
+                    let v1 = vfma_f32(vmul_n_f32(ic1, a1[slot]), a2_v, v3);
+                    let v2 = vfma_f32(vfma_f32(ic2, a2_v, ic1), vdup_n_f32(a3[slot]), v3);
+                    let new_ic1 = vsub_f32(vmul_f32(two, v1), ic1);
+                    let new_ic2 = vsub_f32(vmul_f32(two, v2), ic2);
+                    let mut out1 = [0.0f32; 2];
+                    let mut out2 = [0.0f32; 2];
+                    vst1_f32(out1.as_mut_ptr(), new_ic1);
+                    vst1_f32(out2.as_mut_ptr(), new_ic2);
+                    state[si_l] = out1[0];
+                    state[si_r] = out1[1];
+                    state[si_l + 1] = out2[0];
+                    state[si_r + 1] = out2[1];
+                    x = vfma_f32(
+                        vfma_f32(vmul_n_f32(x, m0[slot]), vdup_n_f32(m1[slot]), v1),
+                        vdup_n_f32(m2[slot]),
+                        v2,
+                    );
+                }
+                x = vmul_f32(x, g_lr);
+                vst1_f32(s_ptr, x);
+            }
+        }
+        for idx in 0..active_count {
+            let slot = active_slots[idx] as usize;
+            for ch in 0..2 {
+                let si = (ch * total_slots + slot) * 2;
+                if state[si].abs() < DENORMAL_FLOOR {
+                    state[si] = 0.0;
+                }
+                if state[si + 1].abs() < DENORMAL_FLOOR {
+                    state[si + 1] = 0.0;
+                }
+            }
+        }
+        return;
+    }
+
     for f in 0..sub_block {
         let base_idx = (frame_offset + f) * channels;
         for ch in 0..channels {

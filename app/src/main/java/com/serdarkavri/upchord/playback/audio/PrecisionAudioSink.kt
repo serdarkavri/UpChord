@@ -473,7 +473,8 @@ class PrecisionAudioSink(
                 sourceBlock = processed,
                 encoding = outEncoding,
                 outputBuffer = outputByteBuffer,
-                dither = outEncoding == PcmEncoding.PCM_16BIT && inEncoding != PcmEncoding.PCM_16BIT,
+                dither = outEncoding == PcmEncoding.PCM_16BIT &&
+                    (inEncoding != PcmEncoding.PCM_16BIT || dspChain.hasActiveProcessing || resampler != null),
             )
             outputByteBuffer.flip()
 
@@ -669,7 +670,12 @@ class PrecisionAudioSink(
             val processed = processForOutput()
             if (processed.frameCount > 0) {
                 outputByteBuffer.clear()
-                PcmBoundary.encode(sourceBlock = processed, encoding = outEncoding, outputBuffer = outputByteBuffer)
+                PcmBoundary.encode(
+                    sourceBlock = processed,
+                    encoding = outEncoding,
+                    outputBuffer = outputByteBuffer,
+                    dither = outEncoding == PcmEncoding.PCM_16BIT,
+                )
                 outputByteBuffer.flip()
             }
             val blockUs = loopNextUs

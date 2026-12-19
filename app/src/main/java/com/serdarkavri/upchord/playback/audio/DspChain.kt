@@ -39,6 +39,15 @@ class DspChain(
     val enhancer: AudioEnhancerProcessor = AudioEnhancerProcessor(),
 ) : FloatAudioProcessor {
 
+    /** True whenever any DSP stage is actively altering sample values beyond bit-exact passthrough. */
+    val hasActiveProcessing: Boolean
+        get() = equalizer.isShaping ||
+            enhancer.isActive ||
+            spatial.enabled ||
+            transition.isFiltering ||
+            transition.isEchoing ||
+            loudness.holdLimiter
+
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
 

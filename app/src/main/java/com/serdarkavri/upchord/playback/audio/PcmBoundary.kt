@@ -18,6 +18,9 @@ import java.nio.ByteOrder
  */
 object PcmBoundary {
 
+    @Volatile
+    private var ditherSeed: Int = 0x243F6A88
+
     /**
      * Decodes PCM bytes from [inputBuffer] into [destinationBlock].
      *
@@ -126,8 +129,43 @@ object PcmBoundary {
         val totalSamples = framesToWrite * channelCount
         when (encoding) {
             PcmEncoding.PCM_16BIT -> {
-                for (i in 0 until totalSamples) {
-                    outputBuffer.putShort(clamp16FromFloat(sourceBlock.samples[srcIdx++], dither))
+                val samples = sourceBlock.samples
+                if (!dither) {
+                    for (i in 0 until totalSamples) {
+                        outputBuffer.putShort(clamp16FromFloat(samples[srcIdx++], dither = false))
+                    }
+                } else {
+                    // Zero-allocation inline xorshift32 TPDF dither (avoids 192k/s ThreadLocalRandom + lambda calls)
+                    var rng = ditherSeed
+                    val inv24 = 1.0f / 16777216.0f
+                    for (i in 0 until totalSamples) {
+                        val f = samples[srcIdx++]
+                        if (f.isNaN() || f == 0f) {
+                            outputBuffer.putShort(0)
+                            continue
+                        }
+                        val exact = f * 32768.0f
+                        val scaled = if (exact == kotlin.math.floor(exact)) {
+                            exact
+                        } else {
+                            rng = rng xor (rng shl 13)
+                            rng = rng xor (rng ushr 17)
+                            rng = rng xor (rng shl 5)
+                            val u1 = (rng and 0xFFFFFF) * inv24
+                            rng = rng xor (rng shl 13)
+                            rng = rng xor (rng ushr 17)
+                            rng = rng xor (rng shl 5)
+                            val u2 = (rng and 0xFFFFFF) * inv24
+                            exact + (u1 - u2)
+                        }
+                        val s16 = when {
+                            scaled <= -32768.0f -> Short.MIN_VALUE
+                            scaled >= 32767.0f -> Short.MAX_VALUE
+                            else -> Math.round(scaled).toShort()
+                        }
+                        outputBuffer.putShort(s16)
+                    }
+                    ditherSeed = if (rng != 0) rng else 0x6D2B79F5
                 }
             }
             PcmEncoding.PCM_24BIT_PACKED -> {

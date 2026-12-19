@@ -1,5 +1,9 @@
 # Memory.md — UpChord project memory
 
+## v2.0.106 — Ses Kalitesi & Rust ARM64 NEON DSP Paketi
+- **Tahsisatsız TPDF Dithering & Tam DSP Kapsamı (`PcmBoundary.kt`, `PrecisionAudioSink.kt`, `DspChain.kt`)**: `PCM_16BIT` çıkışında DSP (`DspChain.hasActiveProcessing`) veya yeniden örnekleyici aktifken tüm alt-LSB hassasiyetli örneklere TPDF dither uygulanır (DSP kapalıyken ve 16-bit ızgarasındaki örneklerde bit-exact korunur). Sıcak döngüdeki saniyede 192 bin `ThreadLocalRandom` + lambda çağrısı sıfır tahsisli satır içi `xorshift32` PRNG ile değiştirildi.
+- **ARM64 NEON SIMD Hızlandırması (`native/upchord_dsp/src/lib.rs`)**: Stereo 4x 16-tap `compute_true_peak_block` (`vld2q_f32` + `vfmaq_f32`) ve 10-bant `process_eq_svf_sub_block` (L/R paralel `float32x2_t` NEON) vektörleştirilerek DSP açıkken CPU yükü ve pil tüketimi düşürüldü.
+
 ## v2.0.105 — Hız Paketi: Sıradaki Parça & Söz Ön-Isıtma, Paralel ISRC ve Sağlayıcı Zaman Aşımı
 - **Paralel Şarkı Sözü Yarışı & Bellek Önbelleği (`LyricsRepository.kt`, `LyricsPickTest.kt`)**: ISRC kimlik tespiti (`BiniLyrics.identify`) artık tüm sağlayıcıları 2,5 sn bloke etmek yerine paralel çalışır; ISRC kullanmayan sağlayıcılar (BetterLyrics, SimpMusic, LrcLib, KuGou vb.) t=0 anında başlar. Sağlayıcı başına 4,5 sn bekleme sınırı eklendi ve 48 parçalık bellek içi LRU önbelleğiyle `MainViewModel` + `PlaybackService` çift ağ isteği kaldırıldı.
 - **Sıradaki Parça Ses & Söz Ön-Isıtma (`AudioCache.kt`, `PlaybackService.kt`)**: `AudioCache` ön-yükleme gecikmesi 8 sn → 4 sn, kuyruk çözümleme aralığı 500 ms → 250 ms olarak hızlandırıldı; çalan parçanın sözleri yüklendikten hemen sonra kuyruktaki bir sonraki parçanın sözleri arka planda önbelleğe (`LyricsRepository.prefetch`) alınarak anlık geçiş sağlandı.
