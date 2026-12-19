@@ -492,7 +492,7 @@ private fun IdleRoomContent(
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.room_connecting),
+                    text = stringResource(R.string.room_status_connecting),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )

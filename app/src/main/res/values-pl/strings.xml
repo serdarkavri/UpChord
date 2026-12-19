@@ -2012,4 +2012,23 @@
     <string name="social_requests_header">Follow requests (%1$d)</string>
     <string name="social_tab_friends">Friends</string>
     <string name="room_error_not_found">Room not found or host is offline. Check the room code.</string>
+    <string name="dynamic_island_plus">Dynamic+</string>
+    <string name="dynamic_island_plus_desc">Album-tinted ambient glow card, mini app badge, clean scrubber, and 5-button controls for both Dynamic Island and System Island</string>
+    <string name="island_dislike">Dislike</string>
+    <string name="island_general_system_toggle">Use General System Dynamic Island</string>
+    <string name="island_general_system_toggle_desc">Uses the built-in system media island on supported devices (Vivo OriginOS, Samsung Now Bar, HyperOS, OxygenOS)</string>
+    <string name="island_type_general_system">General System Dynamic Island</string>
+    <string name="island_type_general_system_desc">Lets your phone\'s native media island (OriginOS, One UI Now Bar, HyperOS, OxygenOS) display playback without an overlay.</string>
+    <string name="shazam_bg_listening_body">You\'ll be notified when a song is found</string>
+    <string name="shazam_bg_listening_title">Listening…</string>
+    <string name="shazam_bg_no_match_body">Tap to try recognizing again</string>
+    <string name="shazam_bg_no_match_title">No song found</string>
+    <string name="shazam_channel_listening">Background Music Recognition</string>
+    <string name="shazam_channel_result">Recognized Songs</string>
+    <string name="shazam_continue_background">Listen in background</string>
+    <string name="shazam_expanding_search">Expanding search</string>
+    <string name="shazam_expanding_wait">Hang tight</string>
+    <string name="shazam_notif_play">Play song</string>
+    <string name="shazam_searching_match">Searching for a match</string>
+    <string name="shazam_searching_wait">Please wait</string>
 </resources>
