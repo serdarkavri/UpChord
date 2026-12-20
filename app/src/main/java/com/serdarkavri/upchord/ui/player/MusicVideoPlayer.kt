@@ -104,6 +104,7 @@ object MusicVideoEngine {
     private var controller: Player? = null
     private var player: ExoPlayer? = null
     private var smoothRenderer: MotionSmoothRenderer? = null
+    private var boundInputSurface: android.view.Surface? = null
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
@@ -121,19 +122,52 @@ object MusicVideoEngine {
     private fun shouldUseSmooth(surface: Surface?): Boolean =
         surface != null && surface.priority >= 1 && AppSettings.videoSmooth60Fps.value && RustDsp.available
 
+    private fun fallbackFromSmooth() {
+        val exo = player ?: return
+        smoothRenderer?.let {
+            it.setOutputTextureView(null)
+            it.release()
+        }
+        smoothRenderer = null
+        boundInputSurface = null
+        exo.clearVideoSurface()
+        top()?.let { view ->
+            exo.setVideoTextureView(view)
+            repaint()
+        }
+    }
+
     private fun bindTopSurface(exo: ExoPlayer) {
         val target = topSurface()
         if (target == null) {
             smoothRenderer?.setOutputTextureView(null)
+            boundInputSurface = null
             exo.clearVideoSurface()
             return
         }
         if (shouldUseSmooth(target)) {
-            val renderer = smoothRenderer ?: MotionSmoothRenderer().also { smoothRenderer = it }
+            val renderer = smoothRenderer ?: MotionSmoothRenderer(
+                onFrameDrawn = { drawnView ->
+                    if (top() === drawnView && loadedId != null) {
+                        _frameOn.value = drawnView
+                        _shownVideoId.value = loadedId
+                    }
+                },
+                onOutputSurfaceError = {
+                    TrackLog.w(TAG, "video: MEMC output surface failed; falling back to direct TextureView", about = loadedId)
+                    fallbackFromSmooth()
+                },
+            ).also { smoothRenderer = it }
             val input = renderer.inputSurface
             if (input != null) {
-                exo.clearVideoSurface()
-                exo.setVideoSurface(input)
+                // Only re-attach ExoPlayer's Surface when the underlying MEMC input Surface changed;
+                // kicking MediaCodec off the same Surface on TextureView swaps stalls frames and
+                // leaves the loading spinner stuck.
+                if (boundInputSurface !== input) {
+                    exo.clearVideoSurface()
+                    exo.setVideoSurface(input)
+                    boundInputSurface = input
+                }
                 exo.videoFormat?.let { fmt ->
                     if (fmt.width > 0 && fmt.height > 0) renderer.setVideoSize(fmt.width, fmt.height)
                     if (fmt.frameRate > 0f) renderer.setSourceFrameRate(fmt.frameRate)
@@ -146,12 +180,14 @@ object MusicVideoEngine {
             // EGL init failed on this device — tear down and fall back to direct TextureView.
             renderer.release()
             smoothRenderer = null
+            boundInputSurface = null
         } else {
             smoothRenderer?.let {
                 it.setOutputTextureView(null)
                 it.release()
                 smoothRenderer = null
             }
+            boundInputSurface = null
         }
         exo.setVideoTextureView(target.view)
     }
@@ -361,6 +397,7 @@ object MusicVideoEngine {
             } else {
                 smoothRenderer?.setOutputTextureView(null)
                 smoothRenderer?.setPlaying(false)
+                boundInputSurface = null
                 exo.clearVideoSurface()
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
@@ -586,6 +623,7 @@ object MusicVideoEngine {
         if (surfaces.isEmpty()) {
             smoothRenderer?.release()
             smoothRenderer = null
+            boundInputSurface = null
         }
         player?.let {
             it.stop()

@@ -10,6 +10,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -45,7 +46,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Native Rust library is unavailable
  * - The device exceeds the per-frame budget for consecutive frames (thermal/GPU guard)
  */
-internal class MotionSmoothRenderer {
+internal class MotionSmoothRenderer(
+    private val onFrameDrawn: ((TextureView) -> Unit)? = null,
+    private val onOutputSurfaceError: (() -> Unit)? = null,
+) {
 
     private companion object {
         private const val TAG = "MotionSmooth"
@@ -158,6 +162,7 @@ internal class MotionSmoothRenderer {
     }
 
     private val released = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val glThread = HandlerThread("UpChord-MEMC-GL").apply { start() }
     private val glHandler = Handler(glThread.looper)
 
@@ -171,7 +176,10 @@ internal class MotionSmoothRenderer {
         private set
 
     // Main-thread tracked output TextureView
+    @Volatile
     private var attachedView: TextureView? = null
+    @Volatile
+    private var notifiedView: TextureView? = null
     private var attachedListener: TextureView.SurfaceTextureListener? = null
 
     // GL-thread-only state
@@ -266,6 +274,7 @@ internal class MotionSmoothRenderer {
             }
         }
         attachedView = view
+        notifiedView = null
         attachedListener = null
 
         if (view == null) {
@@ -366,6 +375,7 @@ internal class MotionSmoothRenderer {
     /** Clears previous-frame history (call on track switch or seek). */
     fun resetHistory() {
         if (released.get()) return
+        notifiedView = null
         glHandler.post {
             hasPrevFrame = false
             sceneCut = false
@@ -576,11 +586,13 @@ internal class MotionSmoothRenderer {
         )
         if (surf == null || surf == EGL14.EGL_NO_SURFACE) {
             Log.w(TAG, "eglCreateWindowSurface failed")
+            onOutputSurfaceError?.let { cb -> mainHandler.post { cb() } }
             return
         }
         outputSurface = surf
         outputWidth = width
         outputHeight = height
+        lastVsyncDrawNs = 0L
         if (hasAnyFrame) {
             drawFrameGl(System.nanoTime(), forcePassThrough = !playing)
         }
@@ -747,13 +759,14 @@ internal class MotionSmoothRenderer {
         }
     }
 
-    private fun onVsyncTick(frameTimeNanos: Long) {
+    private fun onVsyncTick(@Suppress("UNUSED_PARAMETER") frameTimeNanos: Long) {
         if (released.get() || !playing) return
+        val nowNs = System.nanoTime()
         // Cap interpolation draws to ~60 Hz even on 90/120 Hz displays to save battery
         if (hasAnyFrame && outputSurface != EGL14.EGL_NO_SURFACE &&
-            frameTimeNanos - lastVsyncDrawNs >= TARGET_VSYNC_INTERVAL_NS
+            nowNs - lastVsyncDrawNs >= TARGET_VSYNC_INTERVAL_NS
         ) {
-            drawFrameGl(frameTimeNanos, forcePassThrough = false)
+            drawFrameGl(nowNs, forcePassThrough = false)
         }
         scheduleVsyncGl()
     }
@@ -799,9 +812,16 @@ internal class MotionSmoothRenderer {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uBypass"), if (bypass) 1f else 0f)
 
         drawQuad(progInterp)
-        EGL14.eglSwapBuffers(eglDisplay, outputSurface)
+        val swapped = EGL14.eglSwapBuffers(eglDisplay, outputSurface)
         lastVsyncDrawNs = nowNs
         telemetryDrawnFrames++
+        if (swapped) {
+            val view = attachedView
+            if (view != null && notifiedView !== view) {
+                notifiedView = view
+                onFrameDrawn?.let { cb -> mainHandler.post { cb(view) } }
+            }
+        }
     }
 
     private fun drawQuad(program: Int) {
