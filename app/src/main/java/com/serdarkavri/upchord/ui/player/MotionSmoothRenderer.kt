@@ -163,6 +163,11 @@ internal class MotionSmoothRenderer {
     var inputSurface: Surface? = null
         private set
 
+    /** Latest human-readable MEMC telemetry snapshot for UpChord's log header. */
+    @Volatile
+    var statusSummary: String = "init"
+        private set
+
     // Main-thread tracked output TextureView
     private var attachedView: TextureView? = null
     private var attachedListener: TextureView.SurfaceTextureListener? = null
@@ -214,6 +219,12 @@ internal class MotionSmoothRenderer {
     private var thermalBypass = false
     private var slowFrameStreak = 0
     private var sceneCut = false
+    private var reportedSourceFps = 0f
+    private var telemetryWindowStartNs = 0L
+    private var telemetrySourceFrames = 0
+    private var telemetryDrawnFrames = 0
+    private var telemetrySceneCuts = 0
+    private var telemetryTotalUs = 0L
 
     private var choreographer: Choreographer? = null
     private var vsyncScheduled = false
@@ -323,9 +334,13 @@ internal class MotionSmoothRenderer {
     fun setSourceFrameRate(fps: Float) {
         if (released.get() || fps <= 0f) return
         glHandler.post {
+            reportedSourceFps = fps
             highFpsBypass = fps >= 48f
             estimatedIntervalNs = (1_000_000_000f / fps).toLong()
                 .coerceIn(MIN_SOURCE_INTERVAL_NS, MAX_SOURCE_INTERVAL_NS)
+            if (highFpsBypass) {
+                statusSummary = "bypass(src=${fps.toInt()}fps)"
+            }
         }
     }
 
@@ -354,6 +369,11 @@ internal class MotionSmoothRenderer {
             lastFrameArrivalNs = 0L
             slowFrameStreak = 0
             thermalBypass = false
+            telemetryWindowStartNs = 0L
+            telemetrySourceFrames = 0
+            telemetryDrawnFrames = 0
+            telemetrySceneCuts = 0
+            telemetryTotalUs = 0L
         }
     }
 
@@ -669,15 +689,37 @@ internal class MotionSmoothRenderer {
             sceneCut = false
         }
 
-        val elapsedMs = (System.nanoTime() - tStart) / 1_000_000L
+        val elapsedUs = (System.nanoTime() - tStart) / 1_000L
+        val elapsedMs = elapsedUs / 1_000L
         if (elapsedMs > SLOW_FRAME_BUDGET_MS) {
             slowFrameStreak++
             if (slowFrameStreak >= SLOW_FRAME_STREAK_LIMIT) {
                 thermalBypass = true
+                statusSummary = "bypass(thermal=${elapsedMs}ms)"
                 TrackLog.d(TAG, "MEMC auto-bypassed after $slowFrameStreak slow frames (${elapsedMs}ms)")
             }
         } else if (slowFrameStreak > 0) {
             slowFrameStreak--
+        }
+
+        if (telemetryWindowStartNs == 0L) telemetryWindowStartNs = tStart
+        telemetrySourceFrames++
+        telemetryTotalUs += elapsedUs
+        if (sceneCut) telemetrySceneCuts++
+        val windowNs = tStart - telemetryWindowStartNs
+        if (windowNs >= 5_000_000_000L && telemetrySourceFrames > 0) {
+            val windowSec = windowNs / 1_000_000_000.0
+            val srcFps = if (reportedSourceFps > 0f) reportedSourceFps.toInt() else (telemetrySourceFrames / windowSec).toInt()
+            val outFps = (telemetryDrawnFrames / windowSec).toInt()
+            val avgMs = (telemetryTotalUs / telemetrySourceFrames) / 1000.0
+            val summary = "active ${fboWidth}x${fboHeight} ${srcFps}->${outFps}fps avg=${String.format(java.util.Locale.US, "%.1f", avgMs)}ms cuts=$telemetrySceneCuts"
+            statusSummary = summary
+            TrackLog.d(TAG, "MEMC $summary")
+            telemetryWindowStartNs = tStart
+            telemetrySourceFrames = 0
+            telemetryDrawnFrames = 0
+            telemetrySceneCuts = 0
+            telemetryTotalUs = 0L
         }
 
         // Draw immediately at t=0 (or pass-through on first frame)
@@ -736,6 +778,7 @@ internal class MotionSmoothRenderer {
         drawQuad(progInterp)
         EGL14.eglSwapBuffers(eglDisplay, outputSurface)
         lastVsyncDrawNs = nowNs
+        telemetryDrawnFrames++
     }
 
     private fun drawQuad(program: Int) {

@@ -114,6 +114,10 @@ object MusicVideoEngine {
     /** The surface in front: the highest priority, the latest of equals. */
     private fun top(): TextureView? = topSurface()?.view
 
+    /** Human-readable MEMC status for the UpChord diagnostic log header. */
+    fun smoothStatus(): String =
+        smoothRenderer?.statusSummary ?: if (AppSettings.videoSmooth60Fps.value) "standby" else "off"
+
     private fun shouldUseSmooth(surface: Surface?): Boolean =
         surface != null && surface.priority >= 1 && AppSettings.videoSmooth60Fps.value && RustDsp.available
 
@@ -136,6 +140,7 @@ object MusicVideoEngine {
                 }
                 renderer.setOutputTextureView(target.view)
                 renderer.setPlaying(exo.playWhenReady)
+                TrackLog.d(TAG, "video: MEMC 60fps surface active (${exo.videoFormat?.width ?: 0}x${exo.videoFormat?.height ?: 0} @ ${exo.videoFormat?.frameRate ?: 0f}fps)", about = loadedId)
                 return
             }
             // EGL init failed on this device — tear down and fall back to direct TextureView.

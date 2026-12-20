@@ -287,8 +287,11 @@ private fun MusicVideoQualityUi.selected(): Int? =
 @Composable
 private fun VideoQualityBox(onClick: () -> Unit) {
     val quality by PlayerPlatform.host.musicVideoQuality.collectAsStateWithLifecycle()
-    if (quality.heights.size < 2) return
-    val label = quality.selected()?.let(::videoQualityLabel) ?: "Auto"
+    val smoothSupported = PlayerPlatform.host.musicVideoSmooth60FpsSupported
+    val smooth60 by PlayerPlatform.host.musicVideoSmooth60Fps.collectAsStateWithLifecycle()
+    if (quality.heights.size < 2 && !smoothSupported) return
+    val base = quality.selected()?.let(::videoQualityLabel) ?: "Auto"
+    val label = if (smoothSupported && smooth60) "$base · 60" else base
     Box(
         modifier = Modifier
             .height(30.dp)
@@ -324,6 +327,8 @@ private fun VideoQualityBox(onClick: () -> Unit) {
 @Composable
 internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
     val quality by PlayerPlatform.host.musicVideoQuality.collectAsStateWithLifecycle()
+    val smoothSupported = PlayerPlatform.host.musicVideoSmooth60FpsSupported
+    val smooth60 by PlayerPlatform.host.musicVideoSmooth60Fps.collectAsStateWithLifecycle()
     val selected = quality.selected()
     PlayerDrawer(
         hazeState = hazeState,
@@ -334,6 +339,12 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (smoothSupported) {
+                Smooth60ToggleRow(
+                    enabled = smooth60,
+                    onToggle = { PlayerPlatform.host.setMusicVideoSmooth60Fps(!smooth60) },
+                )
+            }
             QualityRow(
                 name = stringResource(Res.string.video_quality_auto),
                 detail = if (quality.held == null) selected?.let(::videoQualityLabel) else null,
@@ -352,6 +363,56 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
                     onDismiss()
                 }
             }
+        }
+    }
+}
+
+/** Quick live toggle row for Rust ARM64 NEON + GLES 60 fps motion smoothing. */
+@Composable
+private fun Smooth60ToggleRow(enabled: Boolean, onToggle: () -> Unit) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ROW_SHAPE)
+            .background(
+                if (enabled) Color(0xFF0A84FF).copy(alpha = 0.22f)
+                else Color.White.copy(alpha = 0.05f),
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(Haptic.Select)
+                onToggle()
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "60 fps (Rust MEMC)",
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = Color.White.copy(alpha = if (enabled) 1f else 0.85f),
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (enabled) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.14f),
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (enabled) "ON" else "OFF",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
+                maxLines = 1,
+            )
         }
     }
 }

@@ -12,6 +12,7 @@ import com.serdarkavri.upchord.data.innertube.potoken.PoTokenGenerator
 import com.serdarkavri.upchord.data.innertube.potoken.PoTokenWebView
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.audio.RustDsp
+import com.serdarkavri.upchord.ui.player.MusicVideoEngine
 import com.serdarkavri.upchord.data.sources.SourceResolver
 
 /**
@@ -56,6 +57,7 @@ object AndroidStreamHooks {
                     crossfeed = AppSettings.rustCrossfeed.value,
                     nightMode = AppSettings.rustNightMode.value,
                     studioReverb = AppSettings.rustStudioReverb.value,
+                    videoMemc = MusicVideoEngine.smoothStatus(),
                 ),
             )
         }

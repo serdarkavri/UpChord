@@ -21,6 +21,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.playback.audio.RustDsp
 import com.serdarkavri.upchord.data.settings.LastPlayerScreen
 import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.playback.AudioOutputStatus
@@ -150,6 +151,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = MusicVideoEngine.quality
 
     override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)
+
+    override val musicVideoSmooth60FpsSupported: Boolean get() = RustDsp.available
+
+    override val musicVideoSmooth60Fps: StateFlow<Boolean> get() = AppSettings.videoSmooth60Fps
+
+    override fun setMusicVideoSmooth60Fps(enabled: Boolean) = AppSettings.setVideoSmooth60Fps(enabled)
 
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =

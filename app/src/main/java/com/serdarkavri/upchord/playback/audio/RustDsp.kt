@@ -46,9 +46,10 @@ internal object RustDsp {
         crossfeed: Boolean = false,
         nightMode: Boolean = false,
         studioReverb: Boolean = false,
+        videoMemc: String = "off",
     ): String {
         val engine = if (available) (version ?: "native") else "kotlin-fallback"
-        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | aiBlock=$aiBlock | spectrum=$liveSpectrum | resampler=$resampler | karaoke=$karaoke | crossfeed=$crossfeed | night=$nightMode | reverb=$studioReverb | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB"
+        return "rustDsp: loaded=$available ($engine) | ai=$aiCleanPunchy | aiBlock=$aiBlock | spectrum=$liveSpectrum | resampler=$resampler | karaoke=$karaoke | crossfeed=$crossfeed | night=$nightMode | reverb=$studioReverb | nr=$noiseReduction | decrackle=$deCrackle | boost=+${boostDb}dB | memc=$videoMemc"
     }
 
     fun truePeakBlock(
