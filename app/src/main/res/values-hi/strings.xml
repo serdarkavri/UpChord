@@ -1979,4 +1979,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">60 fps वीडियो स्मूदिंग (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Rust NEON मोशन एस्टिमेशन और GPU शेडर के साथ किसी भी रिज़ॉल्यूशन पर 24/30 fps वीडियो को 60 fps में चलाता है</string>
 </resources>

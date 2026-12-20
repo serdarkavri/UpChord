@@ -1890,4 +1890,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">Làm mượt video 60 fps (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Nội suy video 24/30 fps lên 60 fps ở mọi độ phân giải bằng ước lượng chuyển động Rust NEON và shader GPU</string>
 </resources>

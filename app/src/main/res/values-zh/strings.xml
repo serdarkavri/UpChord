@@ -1950,4 +1950,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">60 fps 视频补帧流畅化 (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">使用 Rust NEON 运动估计与 GPU 着色器，在任意分辨率下将 24/30 fps 视频插帧至 60 fps</string>
 </resources>

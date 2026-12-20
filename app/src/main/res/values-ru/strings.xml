@@ -2023,4 +2023,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">Плавность видео 60 fps (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Интерполирует видео 24/30 fps до 60 fps в любом разрешении с помощью оценки движения Rust NEON и GPU-шейдеров</string>
 </resources>

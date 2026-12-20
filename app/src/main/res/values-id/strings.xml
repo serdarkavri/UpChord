@@ -1950,4 +1950,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">Penghalusan video 60 fps (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Menginterpolasi video 24/30 fps ke 60 fps di semua resolusi menggunakan estimasi gerak Rust NEON dan shader GPU</string>
 </resources>

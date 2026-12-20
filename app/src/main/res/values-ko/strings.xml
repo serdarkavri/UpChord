@@ -1826,4 +1826,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">60 fps 동영상 보간 (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Rust NEON 모션 추정과 GPU 셰이더를 사용해 모든 해상도에서 24/30 fps 동영상을 60 fps로 부드럽게 재생합니다</string>
 </resources>

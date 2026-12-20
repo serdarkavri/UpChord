@@ -1923,4 +1923,6 @@
     <string name="shazam_notif_play">Play song</string>
     <string name="shazam_searching_match">Searching for a match</string>
     <string name="shazam_searching_wait">Please wait</string>
+    <string name="video_smooth_60fps">Fluidificazione video 60 fps (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Interpola i video a 24/30 fps a 60 fps a qualsiasi risoluzione con stima del movimento Rust NEON e shader GPU</string>
 </resources>
