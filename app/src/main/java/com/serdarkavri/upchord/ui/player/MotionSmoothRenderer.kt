@@ -57,9 +57,11 @@ internal class MotionSmoothRenderer {
         private const val SEARCH_RADIUS = 12f
         private const val MAX_FBO_DIM = 2560
         private const val DEFAULT_SOURCE_INTERVAL_NS = 33_333_333L // 30 fps
-        private const val MIN_SOURCE_INTERVAL_NS = 15_000_000L
+        private const val MIN_SOURCE_INTERVAL_NS = 8_000_000L
         private const val MAX_SOURCE_INTERVAL_NS = 60_000_000L
-        private const val TARGET_VSYNC_INTERVAL_NS = 15_000_000L // ~60 Hz cap on 120 Hz displays
+        private const val HIGH_FPS_INTERVAL_NS = 21_000_000L // ~47.6 fps threshold for native 50/60fps detection
+        private const val HIGH_FPS_STREAK_LIMIT = 12
+        private const val TARGET_VSYNC_INTERVAL_NS = 15_800_000L // locks 120 Hz VSync (8.33ms x 2) to 60.0 Hz
         private const val SLOW_FRAME_BUDGET_MS = 16L
         private const val SLOW_FRAME_STREAK_LIMIT = 10
 
@@ -218,6 +220,7 @@ internal class MotionSmoothRenderer {
     private var highFpsBypass = false
     private var thermalBypass = false
     private var slowFrameStreak = 0
+    private var highFpsCadenceStreak = 0
     private var sceneCut = false
     private var reportedSourceFps = 0f
     private var telemetryWindowStartNs = 0L
@@ -368,6 +371,8 @@ internal class MotionSmoothRenderer {
             sceneCut = false
             lastFrameArrivalNs = 0L
             slowFrameStreak = 0
+            highFpsCadenceStreak = 0
+            if (reportedSourceFps <= 0f) highFpsBypass = false
             thermalBypass = false
             telemetryWindowStartNs = 0L
             telemetrySourceFrames = 0
@@ -625,11 +630,24 @@ internal class MotionSmoothRenderer {
         currSlot = nextSlot
         hasAnyFrame = true
 
-        // Update source frame cadence estimate
+        // Update source frame cadence estimate (also detects native 50/60fps WebM/VP9 streams where frameRate == -1)
         if (lastFrameArrivalNs > 0L) {
             val dt = tStart - lastFrameArrivalNs
             if (dt in MIN_SOURCE_INTERVAL_NS..MAX_SOURCE_INTERVAL_NS) {
                 estimatedIntervalNs = (estimatedIntervalNs * 3L + dt) / 4L
+                if (reportedSourceFps <= 0f && !highFpsBypass) {
+                    if (dt < HIGH_FPS_INTERVAL_NS) {
+                        highFpsCadenceStreak++
+                        if (highFpsCadenceStreak >= HIGH_FPS_STREAK_LIMIT) {
+                            highFpsBypass = true
+                            val estFps = (1_000_000_000L / estimatedIntervalNs.coerceAtLeast(1L)).toInt()
+                            statusSummary = "bypass(measured=${estFps}fps)"
+                            TrackLog.d(TAG, "MEMC auto-bypassed: native ~${estFps}fps stream detected")
+                        }
+                    } else if (highFpsCadenceStreak > 0) {
+                        highFpsCadenceStreak--
+                    }
+                }
             }
         }
         lastFrameArrivalNs = tStart
@@ -722,8 +740,11 @@ internal class MotionSmoothRenderer {
             telemetryTotalUs = 0L
         }
 
-        // Draw immediately at t=0 (or pass-through on first frame)
-        drawFrameGl(System.nanoTime(), forcePassThrough = !hasPrevFrame || sceneCut)
+        // Let Choreographer pace steady-state 60 Hz draws cleanly on display VSync;
+        // draw immediately only on first frame, scene cut, pause, or without Choreographer.
+        if (!playing || choreographer == null || !hasPrevFrame || sceneCut) {
+            drawFrameGl(System.nanoTime(), forcePassThrough = !hasPrevFrame || sceneCut || !playing)
+        }
     }
 
     private fun onVsyncTick(frameTimeNanos: Long) {
