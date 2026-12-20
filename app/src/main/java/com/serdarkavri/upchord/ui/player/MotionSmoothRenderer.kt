@@ -49,11 +49,11 @@ internal class MotionSmoothRenderer {
 
     private companion object {
         private const val TAG = "MotionSmooth"
-        private const val LUMA_W = 160
-        private const val LUMA_H = 90
+        private const val LUMA_W = 240
+        private const val LUMA_H = 136
         private const val BLOCK_SIZE = 8
-        private const val GRID_W = LUMA_W / BLOCK_SIZE // 20
-        private const val GRID_H = LUMA_H / BLOCK_SIZE // 11
+        private const val GRID_W = LUMA_W / BLOCK_SIZE // 30
+        private const val GRID_H = LUMA_H / BLOCK_SIZE // 17
         private const val SEARCH_RADIUS = 12f
         private const val MAX_FBO_DIM = 2560
         private const val DEFAULT_SOURCE_INTERVAL_NS = 33_333_333L // 30 fps
@@ -147,11 +147,11 @@ internal class MotionSmoothRenderer {
                 vec3 cPrev = texture2D(uPrevTex, uvPrev).rgb;
                 vec3 cCurr = texture2D(uCurrTex, uvCurr).rgb;
                 float diff = dot(abs(cPrev - cCurr), vec3(0.3333));
-                float occGuard = smoothstep(0.18, 0.45, diff);
-                float warpedMix = mix(uAlpha, step(0.5, uAlpha), occGuard * (1.0 - conf * 0.5));
+                float occGuard = smoothstep(0.32, 0.65, diff);
+                float warpedMix = mix(uAlpha, step(0.5, uAlpha), occGuard * (1.0 - conf * 0.6));
                 vec3 warped = mix(cPrev, cCurr, warpedMix);
-                vec3 rawCurr = texture2D(uCurrTex, vUv).rgb;
-                vec3 outRgb = mix(rawCurr, warped, smoothstep(0.15, 0.45, conf));
+                vec3 linearBlend = mix(texture2D(uPrevTex, vUv).rgb, texture2D(uCurrTex, vUv).rgb, uAlpha);
+                vec3 outRgb = mix(linearBlend, warped, smoothstep(0.08, 0.35, conf));
                 gl_FragColor = vec4(outRgb, 1.0);
             }
         """
@@ -770,7 +770,9 @@ internal class MotionSmoothRenderer {
         val alpha = if (bypass || lastFrameArrivalNs == 0L) {
             1f
         } else {
-            val elapsed = (nowNs - lastFrameArrivalNs).coerceAtLeast(0L)
+            // Always compare against System.nanoTime() (same clock as lastFrameArrivalNs)
+            // so Choreographer.frameTimeNanos offset never skews interpolation phase.
+            val elapsed = (System.nanoTime() - lastFrameArrivalNs).coerceAtLeast(0L)
             (elapsed.toFloat() / estimatedIntervalNs.toFloat()).coerceIn(0f, 1f)
         }
 
