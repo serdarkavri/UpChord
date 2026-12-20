@@ -1,5 +1,10 @@
 # Memory.md — UpChord project memory
 
+## v2.0.112 — Rust ARM64 NEON + GLES 60 fps Video Akıcılığı (MEMC)
+- **Rust Hareket Tahmini Çekirdeği (`native/upchord_dsp/src/memc.rs`, `lib.rs`, `RustDsp.kt`)**: `160×90` küçültülmüş luma kareleri üzerinde `8×8` blok eşleştirme (ARM64 NEON `vabd_u8` + `vaddw_u8` + `vaddvq_u16` SAD, diğer ABI'ler için skaler yedek), uzamsal tahmin, 3 adımlı elmas arama, `3×3` medyan vektör yumuşatma ve sert sahne kesimi (scene-cut) algılama eklendi; Rust birim testleriyle doğrulandı.
+- **Hibrit EGL/GLES 60 Hz Ara Kare Motoru (`MotionSmoothRenderer.kt`, `MusicVideoPlayer.kt`)**: `ExoPlayer` ile `TextureView` arasına donanım `SurfaceTexture` → çift tampon FBO + çift yönlü hareket-telafili warp shader proxy'si eklendi. Video zaten `≥48 fps` ise, mini oynatıcıdaysa, duraklatıldığında veya termal/GPU bütçesi aşıldığında otomatik baypas yapar; 1 karelik (~33 ms) dudak senkronu telafisi uygular.
+- **Ayarlar Entegrasyonu (`AppSettings.kt`, `SettingsSheet.kt`, `strings.xml`)**: Ayarlar › Oynatma altına canlı açılıp kapatılabilen **60 fps video akıcılığı (Rust)** anahtarı eklendi.
+
 ## v2.0.111 — Resmi UpChord Tanıtım Sitesi (GitHub Pages + SEO + Canlı Sürümler)
 - **Resmi Tanıtım Sitesi (`site/index.html`, `site/styles.css`, `site/app.js`, `site/assets/screenshots/`)**: UpChord'un kendi OLED siyah + Liquid Glass tasarım dili ve `SF Pro Display` tipografisiyle (`app/src/main/res/font/` CI kopyası) birebir uyumlu, TR/EN çift dilli resmi tanıtım sitesi oluşturuldu. 10 uygulama içi ekran görüntüsü kategorili, sürükle/kaydır destekli kart karuseli ve tam ekran lightbox ile sunulur.
 - **SEO & Arama Motoru Optimizasyonu (`site/sitemap.xml`, `site/robots.txt`, `site/manifest.webmanifest`, `site/assets/og-banner.jpg`)**: Canonical URL, `hreflang`, Open Graph / Twitter Card görseli ve Google zengin sonuçları için `SoftwareApplication` + `FAQPage` JSON-LD şeması eklendi.

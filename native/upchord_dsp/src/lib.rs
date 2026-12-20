@@ -12,6 +12,7 @@ mod spectrum;
 mod shazam;
 mod room;
 mod whisper;
+mod memc;
 
 use audiophile::AudiophileDspState;
 use karaoke::KaraokeVocalReducer;
@@ -2055,7 +2056,7 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
     env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jstring {
-    match env.new_string("upchord_dsp 0.9.0 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam + listen-room + social-ecdh)") {
+    match env.new_string("upchord_dsp 0.9.1 (rust: true-peak + svf-eq + enhancer + ai-neural + ai-cover-fft + spectrum + resampler + karaoke + audiophile + nfc-beam + listen-room + social-ecdh + video-memc)") {
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
@@ -2629,6 +2630,55 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         Ok(s) => s.into_raw(),
         Err(_) => core::ptr::null_mut(),
     }
+}
+
+// =========================================================================
+// Real-Time Video 60 fps Motion Estimation (MEMC) JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeMemcEstimateFlow<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    prev_luma: JByteArray<'local>,
+    curr_luma: JByteArray<'local>,
+    width: jint,
+    height: jint,
+    out_flow_rgba: JByteArray<'local>,
+) -> jint {
+    if width <= 0 || height <= 0 {
+        return -1;
+    }
+    let prev_guard = match unsafe { env.get_array_elements(&prev_luma, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let curr_guard = match unsafe { env.get_array_elements(&curr_luma, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let out_guard = match unsafe { env.get_array_elements(&out_flow_rgba, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return -1,
+    };
+    let prev_slice = unsafe {
+        core::slice::from_raw_parts(prev_guard.as_ptr() as *const u8, prev_guard.len())
+    };
+    let curr_slice = unsafe {
+        core::slice::from_raw_parts(curr_guard.as_ptr() as *const u8, curr_guard.len())
+    };
+    let out_slice = unsafe {
+        core::slice::from_raw_parts_mut(out_guard.as_ptr() as *mut u8, out_guard.len())
+    };
+    memc::estimate_motion_field(
+        prev_slice,
+        curr_slice,
+        width as usize,
+        height as usize,
+        out_slice,
+    ) as jint
 }
 
 #[cfg(test)]

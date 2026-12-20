@@ -42,6 +42,7 @@ import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.ChunkedDataSource
 import com.serdarkavri.upchord.playback.MusicOnlyPlayback
 import com.serdarkavri.upchord.playback.RefusalFailsFast
+import com.serdarkavri.upchord.playback.audio.RustDsp
 import com.serdarkavri.upchord.playback.toSong
 import com.serdarkavri.upchord.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
@@ -102,12 +103,53 @@ object MusicVideoEngine {
 
     private var controller: Player? = null
     private var player: ExoPlayer? = null
+    private var smoothRenderer: MotionSmoothRenderer? = null
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
 
+    /** The surface entry in front: the highest priority, the latest of equals. */
+    private fun topSurface(): Surface? = surfaces.lastOrNull { s -> surfaces.none { it.priority > s.priority } }
+
     /** The surface in front: the highest priority, the latest of equals. */
-    private fun top(): TextureView? = surfaces.lastOrNull { s -> surfaces.none { it.priority > s.priority } }?.view
+    private fun top(): TextureView? = topSurface()?.view
+
+    private fun shouldUseSmooth(surface: Surface?): Boolean =
+        surface != null && surface.priority >= 1 && AppSettings.videoSmooth60Fps.value && RustDsp.available
+
+    private fun bindTopSurface(exo: ExoPlayer) {
+        val target = topSurface()
+        if (target == null) {
+            smoothRenderer?.setOutputTextureView(null)
+            exo.clearVideoSurface()
+            return
+        }
+        if (shouldUseSmooth(target)) {
+            val renderer = smoothRenderer ?: MotionSmoothRenderer().also { smoothRenderer = it }
+            val input = renderer.inputSurface
+            if (input != null) {
+                exo.clearVideoSurface()
+                exo.setVideoSurface(input)
+                exo.videoFormat?.let { fmt ->
+                    if (fmt.width > 0 && fmt.height > 0) renderer.setVideoSize(fmt.width, fmt.height)
+                    if (fmt.frameRate > 0f) renderer.setSourceFrameRate(fmt.frameRate)
+                }
+                renderer.setOutputTextureView(target.view)
+                renderer.setPlaying(exo.playWhenReady)
+                return
+            }
+            // EGL init failed on this device — tear down and fall back to direct TextureView.
+            renderer.release()
+            smoothRenderer = null
+        } else {
+            smoothRenderer?.let {
+                it.setOutputTextureView(null)
+                it.release()
+                smoothRenderer = null
+            }
+        }
+        exo.setVideoTextureView(target.view)
+    }
 
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
@@ -154,6 +196,14 @@ object MusicVideoEngine {
         }
         scope.launch {
             AppSettings.preferMusicOnly.drop(1).collect { refresh() }
+        }
+        scope.launch {
+            AppSettings.videoSmooth60Fps.drop(1).collect {
+                player?.let { exo ->
+                    bindTopSurface(exo)
+                    repaint()
+                }
+            }
         }
     }
 
@@ -219,6 +269,10 @@ object MusicVideoEngine {
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
                 _quality.value = _quality.value.copy(activeHeight = videoSize.height)
+                smoothRenderer?.setVideoSize(videoSize.width, videoSize.height)
+                player?.videoFormat?.frameRate?.takeIf { it > 0f }?.let { fps ->
+                    smoothRenderer?.setSourceFrameRate(fps)
+                }
             }
         }
 
@@ -286,7 +340,7 @@ object MusicVideoEngine {
         val exo = ensurePlayer(app)
         if (top() === view) {
             _frameOn.value = null
-            exo.setVideoTextureView(view)
+            bindTopSurface(exo)
             repaint()
         }
         refresh()
@@ -297,10 +351,12 @@ object MusicVideoEngine {
             if (_frameOn.value === view) _frameOn.value = null
             val next = top()
             if (next != null) {
-                exo.setVideoTextureView(next)
+                bindTopSurface(exo)
                 repaint()
             } else {
-                exo.clearVideoTextureView(view)
+                smoothRenderer?.setOutputTextureView(null)
+                smoothRenderer?.setPlaying(false)
+                exo.clearVideoSurface()
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
                     if (surfaces.isEmpty()) unload()
@@ -521,6 +577,11 @@ object MusicVideoEngine {
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
+        smoothRenderer?.resetHistory()
+        if (surfaces.isEmpty()) {
+            smoothRenderer?.release()
+            smoothRenderer = null
+        }
         player?.let {
             it.stop()
             it.clearMediaItems()
@@ -548,14 +609,19 @@ object MusicVideoEngine {
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
+            smoothRenderer?.setPlaying(false)
             setSpeed(exo, speed)
             // Paused: the exact frame, so a scrub shows where it lands.
             if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
+        smoothRenderer?.setPlaying(true)
         if (exo.playbackState == Player.STATE_BUFFERING) return
-        val drift = exo.currentPosition - audioPos
+        // MEMC buffers 1 source frame (~33ms) to interpolate between prev and curr;
+        // aim 1 frame ahead so lip-sync stays locked to the audio clock.
+        val memcLeadMs = if (smoothRenderer != null) 33L else 0L
+        val drift = exo.currentPosition - (audioPos + memcLeadMs)
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
@@ -568,6 +634,7 @@ object MusicVideoEngine {
     private fun seek(exo: ExoPlayer, positionMs: Long) {
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
+        smoothRenderer?.resetHistory()
         exo.seekTo(positionMs.coerceAtLeast(0L))
     }
 

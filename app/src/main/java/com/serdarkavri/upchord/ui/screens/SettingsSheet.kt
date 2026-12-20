@@ -376,6 +376,7 @@ fun SettingsScreen(
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+    val videoSmooth60Fps by AppSettings.videoSmooth60Fps.collectAsStateWithLifecycle()
     val sponsorBlockEnabled by AppSettings.sponsorBlockEnabled.collectAsStateWithLifecycle()
     val squareVideoThumbnails by AppSettings.squareVideoThumbnails.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
@@ -1478,6 +1479,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+                )
+            }
+            val videoSmoothTitle = stringResource(R.string.video_smooth_60fps)
+            row(videoSmoothTitle, "60fps", "fps", "smooth", "memc", "video", "rust", "motion") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = videoSmoothTitle,
+                    subtitle = stringResource(R.string.video_smooth_60fps_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = videoSmooth60Fps,
+                            onCheckedChange = AppSettings::setVideoSmooth60Fps,
+                        )
+                    },
+                    onClick = { AppSettings.setVideoSmooth60Fps(!videoSmooth60Fps) },
                 )
             }
             val sponsorBlockTitle = stringResource(R.string.sponsor_block)

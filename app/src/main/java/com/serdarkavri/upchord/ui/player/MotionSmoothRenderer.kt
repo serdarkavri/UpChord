@@ -1,0 +1,847 @@
+package com.serdarkavri.upchord.ui.player
+
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLSurface
+import android.opengl.GLES11Ext
+import android.opengl.GLES20
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Log
+import android.view.Choreographer
+import android.view.Surface
+import android.view.TextureView
+import com.serdarkavri.upchord.data.TrackLog
+import com.serdarkavri.upchord.playback.audio.RustDsp
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Hybrid Rust ARM64 NEON + OpenGL ES real-time 60 fps Motion Interpolation (MEMC)
+ * renderer for [MusicVideoEngine].
+ *
+ * Sits transparently between `ExoPlayer` (decoding hardware frames into an internal
+ * `SurfaceTexture` with zero CPU copy of the full-resolution frame) and the UI's
+ * [TextureView]:
+ *
+ * 1. Ingests each decoded video frame into a ping-pong full-res FBO pair (`prev` / `curr`).
+ * 2. Downscales the current frame to a 160x90 luma FBO (~14 KB) and calls
+ *    [RustDsp.estimateMotionFlow] to compute an 8x8 block motion field (`20x11` RGBA8)
+ *    with ARM64 NEON SAD + scene-cut detection + 3x3 median smoothing.
+ * 3. On every 60 Hz [Choreographer] VSync tick, synthesizes the intermediate frame at
+ *    `t in [0, 1]` on the GPU via bidirectional motion-compensated warping with an
+ *    occlusion guard, rendering directly to the attached [TextureView].
+ *
+ * Automatically bypasses interpolation (zero-warp pass-through) when:
+ * - The source stream is already >= 48 fps
+ * - Playback is paused or a hard scene cut is detected
+ * - Native Rust library is unavailable
+ * - The device exceeds the per-frame budget for consecutive frames (thermal/GPU guard)
+ */
+internal class MotionSmoothRenderer {
+
+    private companion object {
+        private const val TAG = "MotionSmooth"
+        private const val LUMA_W = 160
+        private const val LUMA_H = 90
+        private const val BLOCK_SIZE = 8
+        private const val GRID_W = LUMA_W / BLOCK_SIZE // 20
+        private const val GRID_H = LUMA_H / BLOCK_SIZE // 11
+        private const val SEARCH_RADIUS = 12f
+        private const val MAX_FBO_DIM = 2560
+        private const val DEFAULT_SOURCE_INTERVAL_NS = 33_333_333L // 30 fps
+        private const val MIN_SOURCE_INTERVAL_NS = 15_000_000L
+        private const val MAX_SOURCE_INTERVAL_NS = 60_000_000L
+        private const val TARGET_VSYNC_INTERVAL_NS = 15_000_000L // ~60 Hz cap on 120 Hz displays
+        private const val SLOW_FRAME_BUDGET_MS = 16L
+        private const val SLOW_FRAME_STREAK_LIMIT = 10
+
+        private val FULL_QUAD = floatArrayOf(
+            -1f, -1f, 0f, 0f,
+             1f, -1f, 1f, 0f,
+            -1f,  1f, 0f, 1f,
+             1f,  1f, 1f, 1f,
+        )
+
+        private const val VERT_OES = """
+            attribute vec2 aPos;
+            attribute vec2 aUv;
+            uniform mat4 uTexMatrix;
+            varying vec2 vUv;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vUv = (uTexMatrix * vec4(aUv, 0.0, 1.0)).xy;
+            }
+        """
+
+        private const val FRAG_OES = """
+            #extension GL_OES_EGL_image_external : require
+            precision mediump float;
+            varying vec2 vUv;
+            uniform samplerExternalOES uTex;
+            void main() {
+                gl_FragColor = texture2D(uTex, vUv);
+            }
+        """
+
+        private const val VERT_2D = """
+            attribute vec2 aPos;
+            attribute vec2 aUv;
+            varying vec2 vUv;
+            void main() {
+                gl_Position = vec4(aPos, 0.0, 1.0);
+                vUv = aUv;
+            }
+        """
+
+        private const val FRAG_LUMA = """
+            precision mediump float;
+            varying vec2 vUv;
+            uniform sampler2D uTex;
+            void main() {
+                vec3 rgb = texture2D(uTex, vUv).rgb;
+                float y = dot(rgb, vec3(0.299, 0.587, 0.114));
+                gl_FragColor = vec4(y, y, y, 1.0);
+            }
+        """
+
+        private const val FRAG_INTERP = """
+            precision mediump float;
+            varying vec2 vUv;
+            uniform sampler2D uPrevTex;
+            uniform sampler2D uCurrTex;
+            uniform sampler2D uFlowTex;
+            uniform float uAlpha;
+            uniform vec2 uMaxShift;
+            uniform float uBypass;
+
+            void main() {
+                if (uBypass > 0.5 || uAlpha >= 0.98) {
+                    gl_FragColor = texture2D(uCurrTex, vUv);
+                    return;
+                }
+                if (uAlpha <= 0.02) {
+                    gl_FragColor = texture2D(uPrevTex, vUv);
+                    return;
+                }
+                vec4 flow = texture2D(uFlowTex, vUv);
+                if (flow.a < 0.5) {
+                    gl_FragColor = (uAlpha < 0.5)
+                        ? texture2D(uPrevTex, vUv)
+                        : texture2D(uCurrTex, vUv);
+                    return;
+                }
+                vec2 mv = (flow.rg - vec2(128.0 / 255.0)) * (255.0 / 127.0) * uMaxShift;
+                float conf = flow.b;
+                vec2 uvPrev = clamp(vUv - mv * uAlpha, vec2(0.001), vec2(0.999));
+                vec2 uvCurr = clamp(vUv + mv * (1.0 - uAlpha), vec2(0.001), vec2(0.999));
+                vec3 cPrev = texture2D(uPrevTex, uvPrev).rgb;
+                vec3 cCurr = texture2D(uCurrTex, uvCurr).rgb;
+                float diff = dot(abs(cPrev - cCurr), vec3(0.3333));
+                float occGuard = smoothstep(0.18, 0.45, diff);
+                float warpedMix = mix(uAlpha, step(0.5, uAlpha), occGuard * (1.0 - conf * 0.5));
+                vec3 warped = mix(cPrev, cCurr, warpedMix);
+                vec3 rawCurr = texture2D(uCurrTex, vUv).rgb;
+                vec3 outRgb = mix(rawCurr, warped, smoothstep(0.15, 0.45, conf));
+                gl_FragColor = vec4(outRgb, 1.0);
+            }
+        """
+    }
+
+    private val released = AtomicBoolean(false)
+    private val glThread = HandlerThread("UpChord-MEMC-GL").apply { start() }
+    private val glHandler = Handler(glThread.looper)
+
+    @Volatile
+    var inputSurface: Surface? = null
+        private set
+
+    // Main-thread tracked output TextureView
+    private var attachedView: TextureView? = null
+    private var attachedListener: TextureView.SurfaceTextureListener? = null
+
+    // GL-thread-only state
+    private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
+    private var eglConfig: EGLConfig? = null
+    private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var pbufferSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var outputSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var outputWidth = 0
+    private var outputHeight = 0
+
+    private var inputSurfaceTexture: SurfaceTexture? = null
+    private var oesTexId = 0
+    private val texMatrix = FloatArray(16)
+
+    private var progOes = 0
+    private var progLuma = 0
+    private var progInterp = 0
+    private var quadBuffer: FloatBuffer? = null
+
+    // Ping-pong full-resolution frame FBOs
+    private var fboWidth = 0
+    private var fboHeight = 0
+    private val frameFbos = IntArray(2)
+    private val frameTexs = IntArray(2)
+    private var currSlot = 0
+    private var hasPrevFrame = false
+    private var hasAnyFrame = false
+
+    // Downscaled 160x90 luma FBO + CPU readback buffers
+    private var lumaFbo = 0
+    private var lumaTex = 0
+    private var flowTex = 0
+    private val lumaReadBuf: ByteBuffer = ByteBuffer.allocateDirect(LUMA_W * LUMA_H * 4).order(ByteOrder.nativeOrder())
+    private var prevLuma = ByteArray(LUMA_W * LUMA_H)
+    private var currLuma = ByteArray(LUMA_W * LUMA_H)
+    private val flowRgba = ByteArray(GRID_W * GRID_H * 4)
+    private val flowUploadBuf: ByteBuffer = ByteBuffer.allocateDirect(GRID_W * GRID_H * 4).order(ByteOrder.nativeOrder())
+
+    // Timing & bypass state (GL thread)
+    private var pendingNewFrame = false
+    private var lastFrameArrivalNs = 0L
+    private var estimatedIntervalNs = DEFAULT_SOURCE_INTERVAL_NS
+    private var lastVsyncDrawNs = 0L
+    private var playing = false
+    private var highFpsBypass = false
+    private var thermalBypass = false
+    private var slowFrameStreak = 0
+    private var sceneCut = false
+
+    private var choreographer: Choreographer? = null
+    private var vsyncScheduled = false
+    private val vsyncCallback = Choreographer.FrameCallback { frameTimeNanos ->
+        vsyncScheduled = false
+        onVsyncTick(frameTimeNanos)
+    }
+
+    init {
+        val latch = CountDownLatch(1)
+        glHandler.post {
+            try {
+                initGl()
+            } catch (t: Throwable) {
+                Log.w(TAG, "EGL/GLES init failed, falling back to direct surface: ${t.message}")
+                releaseGlResources()
+            } finally {
+                latch.countDown()
+            }
+        }
+        try {
+            latch.await(1_500L, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    /** Attaches or detaches the destination [TextureView]. Main thread. */
+    fun setOutputTextureView(view: TextureView?) {
+        if (released.get()) return
+        if (attachedView === view) return
+
+        attachedView?.let { prev ->
+            if (prev.surfaceTextureListener === attachedListener) {
+                prev.surfaceTextureListener = null
+            }
+        }
+        attachedView = view
+        attachedListener = null
+
+        if (view == null) {
+            glHandler.post { detachOutputSurfaceGl() }
+            return
+        }
+
+        val listener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                if (attachedView === view) {
+                    glHandler.post { attachOutputSurfaceGl(st, width, height) }
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                if (attachedView === view) {
+                    glHandler.post {
+                        outputWidth = width
+                        outputHeight = height
+                        drawFrameGl(System.nanoTime(), forcePassThrough = !playing)
+                    }
+                }
+            }
+
+            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                val latch = CountDownLatch(1)
+                glHandler.post {
+                    detachOutputSurfaceGl()
+                    latch.countDown()
+                }
+                try {
+                    latch.await(250L, TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+        }
+        attachedListener = listener
+        view.surfaceTextureListener = listener
+        if (view.isAvailable) {
+            val st = view.surfaceTexture
+            if (st != null) {
+                glHandler.post { attachOutputSurfaceGl(st, view.width, view.height) }
+            }
+        }
+    }
+
+    /** Updates the source video dimensions for the internal ping-pong FBOs. */
+    fun setVideoSize(width: Int, height: Int) {
+        if (released.get() || width <= 0 || height <= 0) return
+        glHandler.post {
+            val scale = if (width > MAX_FBO_DIM || height > MAX_FBO_DIM) {
+                MAX_FBO_DIM.toFloat() / maxOf(width, height).toFloat()
+            } else {
+                1f
+            }
+            val targetW = (width * scale).toInt().coerceAtLeast(16)
+            val targetH = (height * scale).toInt().coerceAtLeast(16)
+            if (targetW != fboWidth || targetH != fboHeight) {
+                allocateFrameFbosGl(targetW, targetH)
+            }
+        }
+    }
+
+    /** Sets the source video frame rate; streams >= 48 fps bypass interpolation automatically. */
+    fun setSourceFrameRate(fps: Float) {
+        if (released.get() || fps <= 0f) return
+        glHandler.post {
+            highFpsBypass = fps >= 48f
+            estimatedIntervalNs = (1_000_000_000f / fps).toLong()
+                .coerceIn(MIN_SOURCE_INTERVAL_NS, MAX_SOURCE_INTERVAL_NS)
+        }
+    }
+
+    /** Starts or pauses the 60 Hz VSync interpolation loop. */
+    fun setPlaying(isPlaying: Boolean) {
+        if (released.get()) return
+        glHandler.post {
+            playing = isPlaying
+            if (isPlaying) {
+                scheduleVsyncGl()
+            } else {
+                cancelVsyncGl()
+                if (hasAnyFrame) {
+                    drawFrameGl(System.nanoTime(), forcePassThrough = true)
+                }
+            }
+        }
+    }
+
+    /** Clears previous-frame history (call on track switch or seek). */
+    fun resetHistory() {
+        if (released.get()) return
+        glHandler.post {
+            hasPrevFrame = false
+            sceneCut = false
+            lastFrameArrivalNs = 0L
+            slowFrameStreak = 0
+            thermalBypass = false
+        }
+    }
+
+    /** Releases all EGL/GL resources and stops the render thread. */
+    fun release() {
+        if (!released.compareAndSet(false, true)) return
+        attachedView?.let { prev ->
+            if (prev.surfaceTextureListener === attachedListener) {
+                prev.surfaceTextureListener = null
+            }
+        }
+        attachedView = null
+        attachedListener = null
+
+        val latch = CountDownLatch(1)
+        glHandler.post {
+            cancelVsyncGl()
+            releaseGlResources()
+            latch.countDown()
+        }
+        try {
+            latch.await(500L, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        glThread.quitSafely()
+    }
+
+    // =========================================================================
+    // GL Thread Implementation
+    // =========================================================================
+
+    private fun initGl() {
+        eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        check(eglDisplay != EGL14.EGL_NO_DISPLAY) { "eglGetDisplay failed" }
+
+        val version = IntArray(2)
+        check(EGL14.eglInitialize(eglDisplay, version, 0, version, 1)) { "eglInitialize failed" }
+
+        val configAttribs = intArrayOf(
+            EGL14.EGL_RED_SIZE, 8,
+            EGL14.EGL_GREEN_SIZE, 8,
+            EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_NONE,
+        )
+        val configs = arrayOfNulls<EGLConfig>(1)
+        val numConfigs = IntArray(1)
+        check(EGL14.eglChooseConfig(eglDisplay, configAttribs, 0, configs, 0, 1, numConfigs, 0) && numConfigs[0] > 0) {
+            "eglChooseConfig failed"
+        }
+        val config = configs[0]!!
+        eglConfig = config
+
+        val ctxAttribs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+        eglContext = EGL14.eglCreateContext(eglDisplay, config, EGL14.EGL_NO_CONTEXT, ctxAttribs, 0)
+        check(eglContext != EGL14.EGL_NO_CONTEXT) { "eglCreateContext failed" }
+
+        val pbufAttribs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+        pbufferSurface = EGL14.eglCreatePbufferSurface(eglDisplay, config, pbufAttribs, 0)
+        check(pbufferSurface != EGL14.EGL_NO_SURFACE) { "eglCreatePbufferSurface failed" }
+        makeCurrentGl(pbufferSurface)
+
+        quadBuffer = ByteBuffer.allocateDirect(FULL_QUAD.size * 4)
+            .order(ByteOrder.nativeOrder())
+            .asFloatBuffer()
+            .apply {
+                put(FULL_QUAD)
+                position(0)
+            }
+
+        progOes = buildProgram(VERT_OES, FRAG_OES)
+        progLuma = buildProgram(VERT_2D, FRAG_LUMA)
+        progInterp = buildProgram(VERT_2D, FRAG_INTERP)
+
+        val texIds = IntArray(1)
+        GLES20.glGenTextures(1, texIds, 0)
+        oesTexId = texIds[0]
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+
+        // Create 160x90 luma FBO and 20x11 motion-flow texture
+        initLumaAndFlowResourcesGl()
+
+        // Default 720p FBOs until actual video size arrives
+        allocateFrameFbosGl(1280, 720)
+
+        val st = SurfaceTexture(oesTexId)
+        st.setOnFrameAvailableListener({
+            pendingNewFrame = true
+            ingestNewFrameGl()
+            if (playing) {
+                scheduleVsyncGl()
+            } else {
+                drawFrameGl(System.nanoTime(), forcePassThrough = true)
+            }
+        }, glHandler)
+        inputSurfaceTexture = st
+        inputSurface = Surface(st)
+
+        choreographer = runCatching { Choreographer.getInstance() }.getOrNull()
+    }
+
+    private fun initLumaAndFlowResourcesGl() {
+        val fbos = IntArray(1)
+        val texs = IntArray(2)
+        GLES20.glGenFramebuffers(1, fbos, 0)
+        GLES20.glGenTextures(2, texs, 0)
+        lumaFbo = fbos[0]
+        lumaTex = texs[0]
+        flowTex = texs[1]
+
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, lumaTex)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, LUMA_W, LUMA_H, 0,
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null,
+        )
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, lumaFbo)
+        GLES20.glFramebufferTexture2D(
+            GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+            GLES20.GL_TEXTURE_2D, lumaTex, 0,
+        )
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+
+        // Initialize flow texture to zero-motion (128, 128, 0, 0)
+        for (i in 0 until GRID_W * GRID_H) {
+            val o = i * 4
+            flowRgba[o] = 128.toByte()
+            flowRgba[o + 1] = 128.toByte()
+            flowRgba[o + 2] = 0
+            flowRgba[o + 3] = 0
+        }
+        flowUploadBuf.clear()
+        flowUploadBuf.put(flowRgba)
+        flowUploadBuf.position(0)
+
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, flowTex)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexImage2D(
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, GRID_W, GRID_H, 0,
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, flowUploadBuf,
+        )
+    }
+
+    private fun allocateFrameFbosGl(width: Int, height: Int) {
+        if (frameFbos[0] != 0) {
+            GLES20.glDeleteFramebuffers(2, frameFbos, 0)
+            GLES20.glDeleteTextures(2, frameTexs, 0)
+            frameFbos[0] = 0
+            frameFbos[1] = 0
+        }
+        fboWidth = width
+        fboHeight = height
+        GLES20.glGenFramebuffers(2, frameFbos, 0)
+        GLES20.glGenTextures(2, frameTexs, 0)
+        for (i in 0..1) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[i])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexImage2D(
+                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0,
+                GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null,
+            )
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frameFbos[i])
+            GLES20.glFramebufferTexture2D(
+                GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0,
+                GLES20.GL_TEXTURE_2D, frameTexs[i], 0,
+            )
+        }
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        hasPrevFrame = false
+        hasAnyFrame = false
+    }
+
+    private fun attachOutputSurfaceGl(st: SurfaceTexture, width: Int, height: Int) {
+        detachOutputSurfaceGl()
+        val cfg = eglConfig ?: return
+        if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglContext == EGL14.EGL_NO_CONTEXT) return
+        val surf = EGL14.eglCreateWindowSurface(
+            eglDisplay, cfg, st, intArrayOf(EGL14.EGL_NONE), 0,
+        )
+        if (surf == null || surf == EGL14.EGL_NO_SURFACE) {
+            Log.w(TAG, "eglCreateWindowSurface failed")
+            return
+        }
+        outputSurface = surf
+        outputWidth = width
+        outputHeight = height
+        if (hasAnyFrame) {
+            drawFrameGl(System.nanoTime(), forcePassThrough = !playing)
+        }
+        if (playing) scheduleVsyncGl()
+    }
+
+    private fun detachOutputSurfaceGl() {
+        if (outputSurface != EGL14.EGL_NO_SURFACE) {
+            if (pbufferSurface != EGL14.EGL_NO_SURFACE) {
+                makeCurrentGl(pbufferSurface)
+            }
+            EGL14.eglDestroySurface(eglDisplay, outputSurface)
+            outputSurface = EGL14.EGL_NO_SURFACE
+        }
+        outputWidth = 0
+        outputHeight = 0
+    }
+
+    private fun ingestNewFrameGl() {
+        val st = inputSurfaceTexture ?: return
+        if (!pendingNewFrame) return
+        pendingNewFrame = false
+
+        val activeSurface = if (outputSurface != EGL14.EGL_NO_SURFACE) outputSurface else pbufferSurface
+        if (activeSurface == EGL14.EGL_NO_SURFACE) return
+        makeCurrentGl(activeSurface)
+
+        val tStart = System.nanoTime()
+        st.updateTexImage()
+        st.getTransformMatrix(texMatrix)
+
+        // Advance ping-pong slot so old curr becomes prev
+        val hadAny = hasAnyFrame
+        val nextSlot = if (hadAny) (currSlot xor 1) else 0
+
+        // Pass 1: OES external video texture -> full-resolution FBO[nextSlot]
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frameFbos[nextSlot])
+        GLES20.glViewport(0, 0, fboWidth, fboHeight)
+        GLES20.glUseProgram(progOes)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progOes, "uTex"), 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(progOes, "uTexMatrix"), 1, false, texMatrix, 0)
+        drawQuad(progOes)
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+
+        currSlot = nextSlot
+        hasAnyFrame = true
+
+        // Update source frame cadence estimate
+        if (lastFrameArrivalNs > 0L) {
+            val dt = tStart - lastFrameArrivalNs
+            if (dt in MIN_SOURCE_INTERVAL_NS..MAX_SOURCE_INTERVAL_NS) {
+                estimatedIntervalNs = (estimatedIntervalNs * 3L + dt) / 4L
+            }
+        }
+        lastFrameArrivalNs = tStart
+
+        val shouldEstimate = playing && !highFpsBypass && !thermalBypass && RustDsp.available
+        if (!shouldEstimate) {
+            hasPrevFrame = false
+            sceneCut = false
+            drawFrameGl(tStart, forcePassThrough = true)
+            return
+        }
+
+        // Pass 2: Full-res FBO -> 160x90 Luma FBO + tiny 57 KB readback
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, lumaFbo)
+        GLES20.glViewport(0, 0, LUMA_W, LUMA_H)
+        GLES20.glUseProgram(progLuma)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[currSlot])
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progLuma, "uTex"), 0)
+        drawQuad(progLuma)
+
+        lumaReadBuf.clear()
+        GLES20.glReadPixels(0, 0, LUMA_W, LUMA_H, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, lumaReadBuf)
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+
+        // Swap prevLuma <-> currLuma and extract R channel (luma)
+        val tmp = prevLuma
+        prevLuma = currLuma
+        currLuma = tmp
+        var p = 0
+        var b = 0
+        val count = LUMA_W * LUMA_H
+        while (p < count) {
+            currLuma[p] = lumaReadBuf.get(b)
+            p++
+            b += 4
+        }
+
+        if (hadAny) {
+            val status = RustDsp.estimateMotionFlow(prevLuma, currLuma, LUMA_W, LUMA_H, flowRgba)
+            sceneCut = status == 1
+            if (status >= 0) {
+                flowUploadBuf.clear()
+                flowUploadBuf.put(flowRgba)
+                flowUploadBuf.position(0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, flowTex)
+                GLES20.glTexSubImage2D(
+                    GLES20.GL_TEXTURE_2D, 0, 0, 0, GRID_W, GRID_H,
+                    GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, flowUploadBuf,
+                )
+                hasPrevFrame = true
+            } else {
+                hasPrevFrame = false
+            }
+        } else {
+            hasPrevFrame = false
+            sceneCut = false
+        }
+
+        val elapsedMs = (System.nanoTime() - tStart) / 1_000_000L
+        if (elapsedMs > SLOW_FRAME_BUDGET_MS) {
+            slowFrameStreak++
+            if (slowFrameStreak >= SLOW_FRAME_STREAK_LIMIT) {
+                thermalBypass = true
+                TrackLog.d(TAG, "MEMC auto-bypassed after $slowFrameStreak slow frames (${elapsedMs}ms)")
+            }
+        } else if (slowFrameStreak > 0) {
+            slowFrameStreak--
+        }
+
+        // Draw immediately at t=0 (or pass-through on first frame)
+        drawFrameGl(System.nanoTime(), forcePassThrough = !hasPrevFrame || sceneCut)
+    }
+
+    private fun onVsyncTick(frameTimeNanos: Long) {
+        if (released.get() || !playing) return
+        // Cap interpolation draws to ~60 Hz even on 90/120 Hz displays to save battery
+        if (hasAnyFrame && outputSurface != EGL14.EGL_NO_SURFACE &&
+            frameTimeNanos - lastVsyncDrawNs >= TARGET_VSYNC_INTERVAL_NS
+        ) {
+            drawFrameGl(frameTimeNanos, forcePassThrough = false)
+        }
+        scheduleVsyncGl()
+    }
+
+    private fun drawFrameGl(nowNs: Long, forcePassThrough: Boolean) {
+        if (outputSurface == EGL14.EGL_NO_SURFACE || !hasAnyFrame || outputWidth <= 0 || outputHeight <= 0) {
+            return
+        }
+        makeCurrentGl(outputSurface)
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        GLES20.glViewport(0, 0, outputWidth, outputHeight)
+
+        val bypass = forcePassThrough || !hasPrevFrame || highFpsBypass || thermalBypass || sceneCut || !playing
+        val alpha = if (bypass || lastFrameArrivalNs == 0L) {
+            1f
+        } else {
+            val elapsed = (nowNs - lastFrameArrivalNs).coerceAtLeast(0L)
+            (elapsed.toFloat() / estimatedIntervalNs.toFloat()).coerceIn(0f, 1f)
+        }
+
+        val prevSlot = currSlot xor 1
+        GLES20.glUseProgram(progInterp)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[prevSlot])
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uPrevTex"), 0)
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[currSlot])
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uCurrTex"), 1)
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, flowTex)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uFlowTex"), 2)
+
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uAlpha"), alpha)
+        GLES20.glUniform2f(
+            GLES20.glGetUniformLocation(progInterp, "uMaxShift"),
+            SEARCH_RADIUS / LUMA_W.toFloat(),
+            SEARCH_RADIUS / LUMA_H.toFloat(),
+        )
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uBypass"), if (bypass) 1f else 0f)
+
+        drawQuad(progInterp)
+        EGL14.eglSwapBuffers(eglDisplay, outputSurface)
+        lastVsyncDrawNs = nowNs
+    }
+
+    private fun drawQuad(program: Int) {
+        val buf = quadBuffer ?: return
+        val posLoc = GLES20.glGetAttribLocation(program, "aPos")
+        val uvLoc = GLES20.glGetAttribLocation(program, "aUv")
+        buf.position(0)
+        GLES20.glEnableVertexAttribArray(posLoc)
+        GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 16, buf)
+        buf.position(2)
+        GLES20.glEnableVertexAttribArray(uvLoc)
+        GLES20.glVertexAttribPointer(uvLoc, 2, GLES20.GL_FLOAT, false, 16, buf)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+        GLES20.glDisableVertexAttribArray(posLoc)
+        GLES20.glDisableVertexAttribArray(uvLoc)
+    }
+
+    private fun scheduleVsyncGl() {
+        if (vsyncScheduled || released.get() || !playing) return
+        val ch = choreographer
+        if (ch != null) {
+            vsyncScheduled = true
+            ch.postFrameCallback(vsyncCallback)
+        }
+    }
+
+    private fun cancelVsyncGl() {
+        if (vsyncScheduled) {
+            choreographer?.removeFrameCallback(vsyncCallback)
+            vsyncScheduled = false
+        }
+    }
+
+    private fun makeCurrentGl(surface: EGLSurface) {
+        if (EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW) != surface ||
+            EGL14.eglGetCurrentContext() != eglContext
+        ) {
+            EGL14.eglMakeCurrent(eglDisplay, surface, surface, eglContext)
+        }
+    }
+
+    private fun buildProgram(vertexSrc: String, fragmentSrc: String): Int {
+        val vs = compileShader(GLES20.GL_VERTEX_SHADER, vertexSrc)
+        val fs = compileShader(GLES20.GL_FRAGMENT_SHADER, fragmentSrc)
+        val prog = GLES20.glCreateProgram()
+        GLES20.glAttachShader(prog, vs)
+        GLES20.glAttachShader(prog, fs)
+        GLES20.glLinkProgram(prog)
+        val status = IntArray(1)
+        GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, status, 0)
+        GLES20.glDeleteShader(vs)
+        GLES20.glDeleteShader(fs)
+        check(status[0] != 0) { "Shader link failed: ${GLES20.glGetProgramInfoLog(prog)}" }
+        return prog
+    }
+
+    private fun compileShader(type: Int, src: String): Int {
+        val shader = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(shader, src)
+        GLES20.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+        check(status[0] != 0) { "Shader compile failed: ${GLES20.glGetShaderInfoLog(shader)}" }
+        return shader
+    }
+
+    private fun releaseGlResources() {
+        inputSurface?.release()
+        inputSurface = null
+        inputSurfaceTexture?.setOnFrameAvailableListener(null)
+        inputSurfaceTexture?.release()
+        inputSurfaceTexture = null
+
+        if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+            detachOutputSurfaceGl()
+            if (pbufferSurface != EGL14.EGL_NO_SURFACE && eglContext != EGL14.EGL_NO_CONTEXT) {
+                EGL14.eglMakeCurrent(eglDisplay, pbufferSurface, pbufferSurface, eglContext)
+            }
+            if (frameFbos[0] != 0) {
+                GLES20.glDeleteFramebuffers(2, frameFbos, 0)
+                GLES20.glDeleteTextures(2, frameTexs, 0)
+            }
+            if (lumaFbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(lumaFbo), 0)
+            if (lumaTex != 0) GLES20.glDeleteTextures(1, intArrayOf(lumaTex), 0)
+            if (flowTex != 0) GLES20.glDeleteTextures(1, intArrayOf(flowTex), 0)
+            if (oesTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(oesTexId), 0)
+            if (progOes != 0) GLES20.glDeleteProgram(progOes)
+            if (progLuma != 0) GLES20.glDeleteProgram(progLuma)
+            if (progInterp != 0) GLES20.glDeleteProgram(progInterp)
+
+            EGL14.eglMakeCurrent(
+                eglDisplay,
+                EGL14.EGL_NO_SURFACE,
+                EGL14.EGL_NO_SURFACE,
+                EGL14.EGL_NO_CONTEXT,
+            )
+            if (pbufferSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglDestroySurface(eglDisplay, pbufferSurface)
+                pbufferSurface = EGL14.EGL_NO_SURFACE
+            }
+            if (eglContext != EGL14.EGL_NO_CONTEXT) {
+                EGL14.eglDestroyContext(eglDisplay, eglContext)
+                eglContext = EGL14.EGL_NO_CONTEXT
+            }
+            EGL14.eglTerminate(eglDisplay)
+            eglDisplay = EGL14.EGL_NO_DISPLAY
+        }
+    }
+}

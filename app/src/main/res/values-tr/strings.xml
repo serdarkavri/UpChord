@@ -1018,6 +1018,8 @@
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
+    <string name="video_smooth_60fps">60 fps video akıcılığı (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">24/30 fps videoları tüm çözünürlüklerde Rust NEON hareket tahmini ve GPU shader ile 60 fps oynatır</string>
     <string name="sponsor_block_subtitle">Müzik videoları, SponsorBlock topluluğunun müzik dışı olarak işaretlediği giriş, skeç ve kapanış gibi bölümleri atlar</string>
     <string name="dont_recommend_song">Bu şarkıyı önerme</string>
     <string name="recommend_song_again">Bu şarkıyı yine öner</string>

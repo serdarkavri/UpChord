@@ -763,6 +763,33 @@ internal object RustDsp {
         eventJson: String,
     ): String?
 
+    /**
+     * Estimates an 8x8 block motion field from two downscaled luma frames (`width * height`)
+     * into `outFlowRgba` (`(width / 8) * (height / 8) * 4`).
+     * Returns `0` on normal flow, `1` on hard scene cut, or `-1` on error/unavailable.
+     */
+    fun estimateMotionFlow(
+        prevLuma: ByteArray,
+        currLuma: ByteArray,
+        width: Int,
+        height: Int,
+        outFlowRgba: ByteArray,
+    ): Int {
+        if (!available || width <= 0 || height <= 0) return -1
+        return runCatching {
+            nativeMemcEstimateFlow(prevLuma, currLuma, width, height, outFlowRgba)
+        }.getOrDefault(-1)
+    }
+
+    @JvmStatic
+    private external fun nativeMemcEstimateFlow(
+        prevLuma: ByteArray,
+        currLuma: ByteArray,
+        width: Int,
+        height: Int,
+        outFlowRgba: ByteArray,
+    ): Int
+
     @JvmStatic
     private external fun nativeVersion(): String
 }

@@ -309,6 +309,8 @@
     <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
     <string name="prefer_music_only">Prefer music-only version</string>
     <string name="prefer_music_only_subtitle">Music videos play as their audio version, and the next track in the queue is converted ahead of time so Automix and crossfade work</string>
+    <string name="video_smooth_60fps">60 fps video smoothing (Rust)</string>
+    <string name="video_smooth_60fps_subtitle">Interpolates 24/30 fps videos to 60 fps at any resolution using Rust NEON motion estimation and GPU shaders</string>
     <string name="sponsor_block" translatable="false">SponsorBlock</string>
     <string name="sponsor_block_subtitle">Music videos skip the parts the SponsorBlock community marked as not music, like intros, skits and outros</string>
     <string name="dont_recommend_song">Don\'t recommend this song</string>

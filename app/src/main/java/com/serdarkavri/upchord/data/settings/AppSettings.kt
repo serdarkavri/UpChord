@@ -737,6 +737,9 @@ object AppSettings {
     /** Music videos play as their audio version — see [com.serdarkavri.upchord.playback.MusicOnlyPlayback]. */
     val preferMusicOnly = MutableStateFlow(false)
 
+    /** Real-time 60 fps motion interpolation (Rust ARM64 NEON MEMC + GLES) for videos. */
+    val videoSmooth60Fps = MutableStateFlow(false)
+
     /**
      * Music videos skip the spans SponsorBlock's community has marked as not
      * music — see [com.serdarkavri.upchord.data.sponsorblock.SponsorBlock].
@@ -1443,6 +1446,7 @@ object AppSettings {
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
+        videoSmooth60Fps.value = prefs.getBoolean(KEY_VIDEO_SMOOTH_60FPS, false)
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
@@ -2072,6 +2076,11 @@ object AppSettings {
     fun setPreferMusicOnly(value: Boolean) {
         preferMusicOnly.value = value
         prefs.edit().putBoolean(KEY_PREFER_MUSIC_ONLY, value).apply()
+    }
+
+    fun setVideoSmooth60Fps(value: Boolean) {
+        videoSmooth60Fps.value = value
+        prefs.edit().putBoolean(KEY_VIDEO_SMOOTH_60FPS, value).apply()
     }
 
     fun setSponsorBlockEnabled(value: Boolean) {
@@ -3529,6 +3538,7 @@ object AppSettings {
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
+    private const val KEY_VIDEO_SMOOTH_60FPS = "video_smooth_60fps"
     private const val KEY_DOWNLOAD_FORMAT = "download_format"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_RECENTS = "hide_recents"
