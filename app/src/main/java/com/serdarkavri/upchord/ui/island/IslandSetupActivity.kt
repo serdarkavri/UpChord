@@ -846,9 +846,27 @@ private fun SystemPreview(track: MediaWidgetSnapshot, modifier: Modifier) {
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Ink, modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(track.title.take(10), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (track.artworkUrl != null) {
+                    AsyncImage(
+                        model = track.artworkUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x22000000)),
+                    )
+                } else {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = Ink, modifier = Modifier.size(12.dp))
+                }
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (track.title.length > 7) track.title.take(6).trimEnd() + "…" else track.title,
+                    color = Ink,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
         Spacer(Modifier.height(14.dp))
