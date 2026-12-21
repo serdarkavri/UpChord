@@ -82,6 +82,8 @@ internal object IslandLiveUpdate {
     private const val REQUEST_OPEN = 7_301
     private const val ART_PX = 256
     private const val DRIFT_MS = 3_000L
+    private const val MAX_CHIP_TITLE_CHARS = 7
+    private val CHIP_BRACKET_RE = Regex("""\s*[(\[].*?[)\]]\s*""")
 
     private val EQ_FRAMES = arrayOf("▂▆▄▇", "▆▃▇▅", "▄▇▂▆", "▇▅▆▃")
     private val PLUS_EQ_FRAMES = arrayOf("▁▄▇▅▂", "▄▇▃▆▄", "▆▂▅▇▃", "▃▆▇▄▅")
@@ -158,7 +160,7 @@ internal object IslandLiveUpdate {
                 EQ_PAUSED
             }
             options.indicator == INDICATOR_TIMER -> null
-            options.indicator == INDICATOR_TITLE -> track.title.ifBlank { context.getString(R.string.app_name) }.take(18)
+            options.indicator == INDICATOR_TITLE -> compactChipTitle(track.title, context.getString(R.string.app_name))
             options.indicator == INDICATOR_NOTE -> if (track.isPlaying) {
                 if (AppSettings.rustLiveSpectrum.value) {
                     "♪ ${RustSpectrumFeed.liveEqGlyph().take(3)}"
@@ -376,8 +378,12 @@ internal object IslandLiveUpdate {
             .setOnlyAlertOnce(true)
             .setLocalOnly(true)
             .setContentIntent(openPlayer(context))
-            .setShortCriticalText(chipText ?: title)
             .setRequestPromotedOngoing(true)
+
+        val criticalText = chipText ?: if (end > 0L) null else if (track.isPlaying) "♪" else EQ_PAUSED
+        if (criticalText != null) {
+            builder.setShortCriticalText(criticalText)
+        }
 
         if (accentColor != null) {
             builder.setColor(accentColor)
@@ -452,6 +458,19 @@ internal object IslandLiveUpdate {
             context.getString(label),
             MediaWidgetActions.pendingIntent(context, action),
         ).build()
+
+    /**
+     * Keeps the status-bar chip compact and uniform across songs so long titles
+     * never stretch the System Dynamic Island across the status bar.
+     */
+    private fun compactChipTitle(raw: String, fallback: String): String {
+        val cleaned = raw
+            .replace(CHIP_BRACKET_RE, "")
+            .trim()
+            .ifBlank { fallback.trim() }
+        if (cleaned.length <= MAX_CHIP_TITLE_CHARS) return cleaned
+        return cleaned.take(MAX_CHIP_TITLE_CHARS - 1).trimEnd() + "…"
+    }
 
     private fun openPlayer(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)

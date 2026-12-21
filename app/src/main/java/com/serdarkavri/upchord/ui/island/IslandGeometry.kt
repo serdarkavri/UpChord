@@ -17,13 +17,13 @@ import kotlin.math.min
 private const val MIN_COMPACT_DP = 30f
 
 /** Room above and below the camera hole inside the resting capsule. */
-private const val HOLE_MARGIN_DP = 4.5f
+private const val HOLE_MARGIN_DP = 4.0f
 
 /**
  * Width over height of the closed capsule: sleek proportions that hug the
  * camera hole without colliding with status-bar pills on the left.
  */
-internal const val CAPSULE_RATIO = 3.05f
+internal const val CAPSULE_RATIO = 2.85f
 
 /** Gap between the open island and the status bar above it. */
 internal const val BELOW_STATUS_DP = 6f

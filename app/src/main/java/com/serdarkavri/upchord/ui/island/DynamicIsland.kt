@@ -641,7 +641,7 @@ private class IslandHost(
     private companion object {
         const val ATTACH_GRACE_MS = 1_500L
         /** Time to let the visible compact window composite before removing the expanded window. */
-        const val HANDOFF_SETTLE_MS = 48L
+        const val HANDOFF_SETTLE_MS = 20L
         /** Extra room around the resting capsule so its glass rim and anti-aliasing never clip. */
         const val COMPACT_WINDOW_PAD_DP = 4f
         /** Extra touch strip below the status bar when running without Accessibility overlay. */

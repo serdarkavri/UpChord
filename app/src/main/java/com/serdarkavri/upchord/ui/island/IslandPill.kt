@@ -20,6 +20,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,6 +64,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,7 +115,9 @@ import com.serdarkavri.upchord.data.settings.IslandConfig
 import com.serdarkavri.upchord.playback.PlayerDeepLink
 import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -130,13 +134,13 @@ private const val LINE = 1.3f
 private const val WAVE_ROW_DP = 20f
 
 /** Time for the overlay window to grow before the island starts to, in milliseconds. */
-internal const val WINDOW_SETTLE_MS = 48L
+internal const val WINDOW_SETTLE_MS = 16L
 
 /** How long a tapped-open island stays open without being touched again. */
 private const val DEFAULT_OPEN_SEC = 3
 
 /** Gap between the open island and the screen's sides. */
-private const val OPEN_SIDE_MARGIN_DP = 13f
+private const val OPEN_SIDE_MARGIN_DP = 14f
 
 /** One part's place inside the island, in dp from its top-left corner. */
 internal class Slot(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -231,18 +235,18 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
             val art = compactH - 8f
             val sideSpan = max(art, barsW)
             // A sleek capsule in proportion that hugs the camera without crowding status-bar pills.
-            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (sideSpan + 10f) + 6f)
-            artClosed = Slot(5f, 4f, art, art)
+            compactW = max(compactH * CAPSULE_RATIO, geo.holeWidthDp + 2f * (sideSpan + 8f) + 4f)
+            artClosed = Slot(4.5f, 4f, art, art)
             // Mirrors the artwork at the other end, centered in the right wing.
-            barsClosed = Slot(compactW - 7f - barsW, (compactH - barsH) / 2f, barsW, barsH)
+            barsClosed = Slot(compactW - 6.5f - barsW, (compactH - barsH) / 2f, barsW, barsH)
             playClosed = null
             caption = null
         }
         IslandConfig.LAYOUT_CORNER -> {
-            compactH = 64f * s
-            val art = compactH - 16f
-            val mini = min(40f * i, compactH - 16f)
-            compactW = min(screenW * 0.62f, 232f * s)
+            compactH = 58f * s
+            val art = compactH - 14f
+            val mini = min(38f * i, compactH - 14f)
+            compactW = min(screenW * 0.58f, 218f * s)
             artClosed = Slot(8f, 8f, art, art)
             playClosed = Slot(compactW - 10f - mini, (compactH - mini) / 2f, mini, mini)
             val captionX = 8f + art + 10f
@@ -252,7 +256,7 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
         }
         else -> {
             // The classic capsule: artwork, bars and a play button, in proportion.
-            compactH = 36f * s
+            compactH = 34f * s
             val art = compactH - 8f
             compactW = max(compactH * CAPSULE_RATIO, 4f + art + 12f + barsW + 12f + art + 4f)
             artClosed = Slot(4f, 4f, art, art)
@@ -265,23 +269,23 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
     val expandedW = max(
         compactW,
         if (layout == IslandConfig.LAYOUT_CORNER) {
-            min(screenW - 2f * CORNER_MARGIN_DP, 380f * s)
+            min(screenW - 2f * CORNER_MARGIN_DP, 340f * s)
         } else {
-            min(screenW - 2f * OPEN_SIDE_MARGIN_DP, 420f * s)
+            min(screenW - 2f * OPEN_SIDE_MARGIN_DP, 368f * s)
         },
     )
     if (config.dynamicPlus) {
-        val padX = 20f * s
+        val padX = 16f * s
         val innerW = expandedW - 2f * padX
-        val headerH = max(52f * s, (15.5f + 12.5f) * t * LINE + 4f * s)
-        val plusHeader = Slot(padX, 16f * s, innerW, headerH)
-        val progressH = 16f * s + 12f * t * LINE
-        val progress = Slot(padX, plusHeader.y + headerH + 12f * s, innerW, progressH)
-        val button = 42f * i
-        val controlsY = progress.y + progressH + 6f * s
+        val headerH = max(46f * s, (14.5f + 12f) * t * LINE + 2f * s)
+        val plusHeader = Slot(padX, 13f * s, innerW, headerH)
+        val progressH = 15f * s + 11.5f * t * LINE
+        val progress = Slot(padX, plusHeader.y + headerH + 9f * s, innerW, progressH)
+        val button = 38f * i
+        val controlsY = progress.y + progressH + 4f * s
         val step = ((innerW - button) / 4f).coerceAtLeast(button * 0.85f)
         fun plusBtn(n: Int) = Slot(padX + n * step, controlsY, button, button)
-        val expandedH = controlsY + button + 14f * s
+        val expandedH = controlsY + button + 11f * s
         return IslandMetrics(
             layout = layout,
             compactW = compactW,
@@ -311,27 +315,27 @@ internal fun islandMetrics(config: IslandConfig, geo: IslandGeo): IslandMetrics 
 
     // The capsule's round ends reach further in, so its content sits further in.
     val padX = when (config.window) {
-        IslandConfig.WINDOW_CAPSULE -> 44f * s
-        IslandConfig.WINDOW_OVAL -> 32f * s
-        else -> 24f * s
+        IslandConfig.WINDOW_CAPSULE -> 36f * s
+        IslandConfig.WINDOW_OVAL -> 26f * s
+        else -> 20f * s
     }
     val innerW = expandedW - 2f * padX
     // Where it plays, with the output button at the end.
-    val deviceH = max(24f * i, 13f * t * LINE)
-    val device = Slot(padX, 10f * s, innerW, deviceH)
+    val deviceH = max(22f * i, 12.5f * t * LINE)
+    val device = Slot(padX, 9f * s, innerW, deviceH)
     // The title, with the app's mark before it.
-    val titleH = 16f * t * LINE
+    val titleH = 15.5f * t * LINE
     val text = Slot(padX, device.y + deviceH + 1f * s, innerW, titleH)
     // The wave, and the times under it.
-    val progressH = WAVE_ROW_DP * s + 12f * t * LINE
-    val progress = Slot(padX, text.y + titleH + 5f * s, innerW, progressH)
+    val progressH = WAVE_ROW_DP * s + 11.5f * t * LINE
+    val progress = Slot(padX, text.y + titleH + 4f * s, innerW, progressH)
     // Four round buttons, centred.
-    val button = 42f * i
-    val gap = 18f * i
+    val button = 38f * i
+    val gap = 16f * i
     val controlsY = progress.y + progressH + 2f * s
     val rowX = (expandedW - (4f * button + 3f * gap)) / 2f
     fun buttonAt(n: Int) = Slot(rowX + n * (button + gap), controlsY, button, button)
-    val expandedH = controlsY + button + 13f * s
+    val expandedH = controlsY + button + 11f * s
 
     return IslandMetrics(
         layout = layout,
@@ -462,23 +466,37 @@ internal fun IslandPill(
     onLongPress: () -> Unit,
     onInteract: () -> Unit,
     collapsedShiftX: Float = 0f,
+    onCollapseSettled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val k = config.speed / 100f
-    // Style sets how lively the spring is; the speed setting sets how stiff.
+    // Style sets how lively the spring is; closing is crisper than opening for snappy feel.
     val damping = when (config.style) {
-        IslandConfig.STYLE_EXPRESSIVE -> 0.62f
-        IslandConfig.STYLE_GLASS -> 0.72f
-        IslandConfig.STYLE_PLAIN -> 0.95f
-        else -> 0.82f
+        IslandConfig.STYLE_EXPRESSIVE -> 0.74f
+        IslandConfig.STYLE_GLASS -> 0.82f
+        IslandConfig.STYLE_PLAIN -> 0.96f
+        else -> 0.86f
     }
+    val stiffness = if (expanded) 680f * k else 800f * k
     val plain = config.style == IslandConfig.STYLE_PLAIN
     val open = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = spring(dampingRatio = damping, stiffness = 520f * k),
+        animationSpec = spring(dampingRatio = damping, stiffness = stiffness),
         label = "island",
     )
+    var wasExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            wasExpanded = true
+        } else if (wasExpanded) {
+            val maxWaitMs = (360f / k).toLong().coerceIn(180L, 420L)
+            withTimeoutOrNull(maxWaitMs) {
+                snapshotFlow { open.value }.first { it <= 0.015f }
+            }
+            onCollapseSettled()
+        }
+    }
     val dynamicPlus = config.dynamicPlus
     // The artwork's colour paints the wave whatever the island's own colours are.
     val artColor = rememberArtColor(track.artworkUrl, enabled = true)
@@ -544,6 +562,50 @@ internal fun IslandPill(
             .clip(shape)
             .then(if (dynamicPlus) Modifier.background(Color(0xFF0A0B0E)) else Modifier.background(colors.fill))
             .then(if (!dynamicPlus) colors.sheen?.let { Modifier.background(it) } ?: Modifier else Modifier)
+            .pointerInput(expanded, track.hasNext, track.hasPrevious) {
+                val swipeXThreshold = 34.dp.toPx()
+                val swipeUpThreshold = 26.dp.toPx()
+                var totalX = 0f
+                var totalY = 0f
+                var handled = false
+                detectDragGestures(
+                    onDragStart = {
+                        totalX = 0f
+                        totalY = 0f
+                        handled = false
+                    },
+                    onDragEnd = {
+                        totalX = 0f
+                        totalY = 0f
+                        handled = false
+                    },
+                    onDragCancel = {
+                        totalX = 0f
+                        totalY = 0f
+                        handled = false
+                    },
+                ) { change, dragAmount ->
+                    if (handled) return@detectDragGestures
+                    totalX += dragAmount.x
+                    totalY += dragAmount.y
+                    val absX = abs(totalX)
+                    val absY = abs(totalY)
+                    if (expanded && totalY < -swipeUpThreshold && absY > absX * 1.15f) {
+                        handled = true
+                        change.consume()
+                        onToggle()
+                    } else if (absX > swipeXThreshold && absX > absY * 1.25f) {
+                        handled = true
+                        change.consume()
+                        onInteract()
+                        if (totalX < 0f && track.hasNext) {
+                            controls.next()
+                        } else if (totalX > 0f && track.hasPrevious) {
+                            controls.previous()
+                        }
+                    }
+                }
+            }
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -592,7 +654,7 @@ internal fun IslandPill(
             if (dynamicPlus && metrics.plusHeader != null) {
                 Box(
                     Modifier.layoutId(Part.PLUS_HEADER).morph(open, metrics.plusHeader to metrics.plusHeader, rise = true) { f ->
-                        fade(f, 0.55f, 0.94f)
+                        fade(f, 0.42f, 0.82f)
                     },
                 ) {
                     DynamicPlusHeaderRow(
@@ -607,18 +669,18 @@ internal fun IslandPill(
                 }
             } else {
                 Box(
-                    Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.62f, 0.96f) },
+                    Modifier.layoutId(Part.DEVICE).morph(open, metrics.device to metrics.device, rise = true) { f -> fade(f, 0.44f, 0.84f) },
                 ) {
                     DeviceRow(colors.content, t, enabled = live, onClick = {
                         onInteract()
                         showOutputSwitcher(context)
                     })
                 }
-                Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.62f, 0.96f) }) {
+                Box(Modifier.layoutId(Part.TEXT).morph(open, metrics.text to metrics.text, rise = true) { f -> fade(f, 0.44f, 0.84f) }) {
                     TitleRow(track, colors, t, expanded)
                 }
             }
-            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.65f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.PROGRESS).morph(open, metrics.progress to metrics.progress) { f -> fade(f, 0.48f, 0.86f) }) {
                 IslandProgress(
                     controls,
                     track,
@@ -633,7 +695,7 @@ internal fun IslandPill(
                 )
             }
             var likedLocal by remember(track.mediaId, track.isLiked) { mutableStateOf(track.isLiked) }
-            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.74f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.SHUFFLE).morph(open, metrics.shuffle to metrics.shuffle) { f -> fade(f, 0.54f, 0.88f) }) {
                 if (dynamicPlus) {
                     IslandButton(
                         icon = Icons.Rounded.ThumbUp,
@@ -662,7 +724,7 @@ internal fun IslandPill(
                     }
                 }
             }
-            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.74f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.PREV).morph(open, metrics.prev to metrics.prev) { f -> fade(f, 0.54f, 0.88f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipPrevious,
                     label = stringResource(R.string.island_previous),
@@ -677,7 +739,7 @@ internal fun IslandPill(
             }
             Box(
                 Modifier.layoutId(Part.PLAY).morph(open, metrics.play) { f ->
-                    if (metrics.playWhenClosed) 1f else fade(f, 0.74f, 0.98f)
+                    if (metrics.playWhenClosed) 1f else fade(f, 0.54f, 0.88f)
                 },
             ) {
                 if (dynamicPlus) {
@@ -705,7 +767,7 @@ internal fun IslandPill(
                     }
                 }
             }
-            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.74f, 0.98f) }) {
+            Box(Modifier.layoutId(Part.NEXT).morph(open, metrics.next to metrics.next) { f -> fade(f, 0.54f, 0.88f) }) {
                 IslandButton(
                     icon = Icons.Rounded.SkipNext,
                     label = stringResource(R.string.island_next_track),
@@ -719,7 +781,7 @@ internal fun IslandPill(
                 }
             }
             if (dynamicPlus && metrics.dislike != null) {
-                Box(Modifier.layoutId(Part.DISLIKE).morph(open, metrics.dislike to metrics.dislike) { f -> fade(f, 0.74f, 0.98f) }) {
+                Box(Modifier.layoutId(Part.DISLIKE).morph(open, metrics.dislike to metrics.dislike) { f -> fade(f, 0.54f, 0.88f) }) {
                     IslandButton(
                         icon = Icons.Rounded.ThumbDown,
                         label = stringResource(R.string.island_dislike),
@@ -836,7 +898,6 @@ internal fun OverlayIsland(
     var windowBig by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val k = config.speed / 100f
     LaunchedEffect(windowBig) {
         onWindowExpandedChange(windowBig)
     }
@@ -852,16 +913,16 @@ internal fun OverlayIsland(
         }
     }
     val appForeground by DynamicIsland.inForeground.collectAsState()
+    var lastTrackId by remember { mutableStateOf(track.mediaId) }
     LaunchedEffect(track.mediaId) {
-        if (config.autoExpand && track.hasTrack && !appForeground) open()
+        val changed = track.mediaId != lastTrackId
+        lastTrackId = track.mediaId
+        if (changed && config.autoExpand && track.hasTrack && !appForeground) open()
     }
     LaunchedEffect(expanded, touches) {
         if (expanded) {
             delay(config.autoCollapseSec.coerceIn(1, 10) * 1_000L)
             expanded = false
-        } else {
-            delay((700f / k).toLong())
-            windowBig = false
         }
     }
     Box(
@@ -900,6 +961,7 @@ internal fun OverlayIsland(
             onLongPress = { openPlayer(context) },
             onInteract = { touches++ },
             collapsedShiftX = if (windowBig) rawX - clampedX else 0f,
+            onCollapseSettled = { windowBig = false },
         )
     }
 }
@@ -920,8 +982,11 @@ internal fun OverlayIslandCompact(
     val config = rememberIslandConfig()
     val metrics = remember(config, geo) { islandMetrics(config, geo) }
     val appForeground by DynamicIsland.inForeground.collectAsState()
+    var lastTrackId by remember { mutableStateOf(track.mediaId) }
     LaunchedEffect(track.mediaId) {
-        if (config.autoExpand && track.hasTrack && !appForeground) onRequestExpand()
+        val changed = track.mediaId != lastTrackId
+        lastTrackId = track.mediaId
+        if (changed && config.autoExpand && track.hasTrack && !appForeground) onRequestExpand()
     }
     Box(
         modifier = Modifier
@@ -975,7 +1040,6 @@ internal fun OverlayIslandExpanded(
     var expanded by remember { mutableStateOf(false) }
     var everOpened by remember { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
-    val k = config.speed / 100f
 
     LaunchedEffect(Unit) {
         delay(WINDOW_SETTLE_MS)
@@ -989,9 +1053,6 @@ internal fun OverlayIslandExpanded(
         if (expanded) {
             delay(config.autoCollapseSec.coerceIn(1, 10) * 1_000L)
             expanded = false
-        } else {
-            delay((700f / k).toLong())
-            onCollapseSettled()
         }
     }
 
@@ -1012,6 +1073,7 @@ internal fun OverlayIslandExpanded(
             onLongPress = { openPlayer(context) },
             onInteract = { touches++ },
             collapsedShiftX = rawX - clampedX,
+            onCollapseSettled = onCollapseSettled,
         )
     }
 }
@@ -1907,8 +1969,8 @@ private fun rememberArtColor(url: String?, enabled: Boolean): Color? {
 }
 
 /** How much of the spring's overshoot past open shows as the card's swell, and the most it swells. */
-private const val OVERSHOOT_SCALE = 0.35f
-private const val MAX_SWELL = 0.03f
+private const val OVERSHOOT_SCALE = 0.22f
+private const val MAX_SWELL = 0.022f
 
 /** How long the island's buttons wait after it starts opening or closing before they answer. */
-private const val ARM_MS = 450L
+private const val ARM_MS = 140L
