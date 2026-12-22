@@ -205,13 +205,17 @@ internal object IslandLiveUpdate {
             progressSec?.second ?: -1,
             chipText.orEmpty(),
         ).joinToString("|")
-        if (key == postedKey && (!showTimer || end == 0L || abs(end - postedEnd) < DRIFT_MS)) return
+        val artUrl = track.artworkUrl?.takeIf { it.isNotBlank() }
+        val wantsArt = options.dynamicPlus || options.artStyle != ART_HIDDEN
+        val missingArt = wantsArt && artUrl != null && rawArt == null
+        if (!missingArt && key == postedKey && (!showTimer || end == 0L || abs(end - postedEnd) < DRIFT_MS)) return
         ensureChannel(context, manager)
 
-        if (track.artworkUrl != rawArtUrl) {
-            val loaded = track.artworkUrl?.let { IslandArtwork.bitmap(context, it, ART_PX) }
+        if (artUrl != rawArtUrl || (wantsArt && artUrl != null && rawArt == null)) {
+            val loaded = artUrl?.let { IslandArtwork.bitmap(context, it, ART_PX) }
             rawArt = loaded
-            rawArtUrl = track.artworkUrl
+            // Keep rawArtUrl unset if the bitmap fetch failed transiently so the next heartbeat retries.
+            rawArtUrl = if (loaded != null || artUrl == null) artUrl else null
             cachedArtKey = null
             styledArt = null
             artAccentColor = loaded?.let(::extractAccentColor)
@@ -241,7 +245,7 @@ internal object IslandLiveUpdate {
                 NOTIFICATION_ID,
                 build(context, track, styledArt, end, chipText, options, resolvedAccent, progressSec),
             )
-            postedKey = key
+            postedKey = if (wantsArt && artUrl != null && styledArt == null) null else key
             postedEnd = end
         } catch (error: Exception) {
             Log.w(TAG, "Could not post the Live Update", error)

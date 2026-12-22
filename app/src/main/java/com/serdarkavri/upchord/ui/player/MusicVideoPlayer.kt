@@ -151,6 +151,9 @@ object MusicVideoEngine {
                     if (top() === drawnView && loadedId != null) {
                         _frameOn.value = drawnView
                         _shownVideoId.value = loadedId
+                        true
+                    } else {
+                        false
                     }
                 },
                 onOutputSurfaceError = {
@@ -318,10 +321,13 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
-                val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
-                seekStartedAt = 0L
+            if (playbackState == Player.STATE_READY) {
+                if (seekStartedAt > 0L) {
+                    val took = System.currentTimeMillis() - seekStartedAt
+                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                    seekStartedAt = 0L
+                }
+                player?.let { smoothRenderer?.setPlaying(it.playWhenReady) }
             }
         }
 
@@ -395,8 +401,16 @@ object MusicVideoEngine {
                 bindTopSurface(exo)
                 repaint()
             } else {
-                smoothRenderer?.setOutputTextureView(null)
-                smoothRenderer?.setPlaying(false)
+                syncJob?.cancel()
+                syncJob = null
+                exo.playWhenReady = false
+                // Tear down the MEMC input Surface on backgrounding so MediaCodec never
+                // re-attaches to a disconnected SurfaceTexture BufferQueue on resume.
+                smoothRenderer?.let {
+                    it.setOutputTextureView(null)
+                    it.release()
+                }
+                smoothRenderer = null
                 boundInputSurface = null
                 exo.clearVideoSurface()
                 releaseJob = scope.launch {
@@ -480,6 +494,18 @@ object MusicVideoEngine {
             return
         }
         if (song.videoId == loadedId) {
+            val exo = player
+            if (exo != null && exo.playbackState == Player.STATE_IDLE && loadJob?.isActive != true) {
+                load(song.videoId)
+                return
+            }
+            if (_frameOn.value == null && exo != null && exo.playbackState != Player.STATE_IDLE) {
+                val audio = controller
+                val targetPos = (audio?.currentPosition ?: exo.currentPosition).coerceAtLeast(0L)
+                val lead = if (audio?.isPlaying == true) seekLeadMs else 0L
+                seek(exo, targetPos + lead)
+            }
+            sync()
             startSync()
             return
         }
@@ -592,7 +618,9 @@ object MusicVideoEngine {
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             exo.setMediaSource(source, start + seekLeadMs)
-            exo.playWhenReady = controller?.isPlaying == true
+            val playingNow = controller?.isPlaying == true
+            exo.playWhenReady = playingNow
+            smoothRenderer?.setPlaying(playingNow)
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt

@@ -1729,6 +1729,7 @@ fun SettingsScreen(
                 if (IslandLiveUpdate.supported) {
                     val islandLiveUpdate by AppSettings.dynamicIslandLiveUpdate.collectAsStateWithLifecycle()
                     val systemIslandActive = islandMode == IslandConfig.MODE_SYSTEM && islandLiveUpdate
+                    val liveUpdateUiActive = systemIslandActive || generalSystemActive
                     val systemIslandTitle = stringResource(R.string.island_system_toggle)
                     val toggleSystemIsland: (Boolean) -> Unit = { enable ->
                         if (enable) {
@@ -1755,7 +1756,7 @@ fun SettingsScreen(
                             onClick = { toggleSystemIsland(!systemIslandActive) },
                         )
                     }
-                    if (systemIslandActive) {
+                    if (liveUpdateUiActive) {
                         val liveStyle by AppSettings.dynamicIslandLiveStyle.collectAsStateWithLifecycle()
                         val liveIndicator by AppSettings.dynamicIslandLiveIndicator.collectAsStateWithLifecycle()
                         val liveButtons by AppSettings.dynamicIslandLiveButtons.collectAsStateWithLifecycle()
@@ -1914,7 +1915,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    if (systemIslandActive && !IslandLiveUpdate.allowed(context)) {
+                    if (liveUpdateUiActive && !IslandLiveUpdate.allowed(context)) {
                         val liveTitle = stringResource(R.string.island_permission_live)
                         row(liveTitle, "dynamic island", "island", "live update", "permission", "notification") {
                             SettingsRow(

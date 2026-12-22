@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - The device exceeds the per-frame budget for consecutive frames (thermal/GPU guard)
  */
 internal class MotionSmoothRenderer(
-    private val onFrameDrawn: ((TextureView) -> Unit)? = null,
+    private val onFrameDrawn: ((TextureView) -> Boolean)? = null,
     private val onOutputSurfaceError: (() -> Unit)? = null,
 ) {
 
@@ -283,7 +283,26 @@ internal class MotionSmoothRenderer(
     /** Attaches or detaches the destination [TextureView]. Main thread. */
     fun setOutputTextureView(view: TextureView?) {
         if (released.get()) return
-        if (attachedView === view) return
+        if (attachedView === view) {
+            if (view != null) {
+                notifiedView = null
+                if (view.isAvailable) {
+                    val st = view.surfaceTexture
+                    if (st != null) {
+                        val w = view.width
+                        val h = view.height
+                        glHandler.post {
+                            if (outputSurface == EGL14.EGL_NO_SURFACE) {
+                                attachOutputSurfaceGl(st, w, h)
+                            } else if (hasAnyFrame) {
+                                drawFrameGl(0L, forcePassThrough = !playing)
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
 
         attachedView?.let { prev ->
             if (prev.surfaceTextureListener === attachedListener) {
@@ -878,7 +897,13 @@ internal class MotionSmoothRenderer(
             val view = attachedView
             if (view != null && notifiedView !== view) {
                 notifiedView = view
-                onFrameDrawn?.let { cb -> mainHandler.post { cb(view) } }
+                onFrameDrawn?.let { cb ->
+                    mainHandler.post {
+                        if (!cb(view) && notifiedView === view) {
+                            notifiedView = null
+                        }
+                    }
+                }
             }
         } else {
             swapErrorStreak++
