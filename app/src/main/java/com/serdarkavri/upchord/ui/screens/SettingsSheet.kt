@@ -1677,7 +1677,9 @@ fun SettingsScreen(
                 val toggleGeneralSystem: (Boolean) -> Unit = { enable ->
                     if (enable) {
                         AppSettings.setDynamicIslandMode(IslandConfig.MODE_GENERAL_SYSTEM)
-                        AppSettings.setDynamicIslandLiveUpdate(false)
+                        AppSettings.setDynamicIslandLiveUpdate(
+                            com.serdarkavri.upchord.ui.island.IslandLiveUpdate.supported,
+                        )
                     } else if (islandMode == IslandConfig.MODE_GENERAL_SYSTEM) {
                         AppSettings.setDynamicIslandMode(IslandConfig.MODE_UPCHORD)
                     }

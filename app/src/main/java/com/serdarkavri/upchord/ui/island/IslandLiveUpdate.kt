@@ -388,9 +388,9 @@ internal object IslandLiveUpdate {
         if (accentColor != null) {
             builder.setColor(accentColor)
         }
-        if (options.dynamicPlus || options.style == STYLE_EXPRESSIVE || options.style == STYLE_UPCHORD) {
-            builder.setColorized(true)
-        }
+        // Android 16/17 Live Updates must NOT call setColorized(true): doing so causes
+        // Notification.hasPromotableCharacteristics() to return false and silently prevents
+        // promotion to the status bar / OEM Atomic Island / Now Bar chip.
         if ((options.dynamicPlus || options.style == STYLE_UPCHORD) && track.artist.isNotBlank()) {
             builder.setSubText(if (options.dynamicPlus) "Dynamic+" else "UpChord")
         }
