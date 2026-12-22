@@ -1,5 +1,9 @@
 # Memory.md — UpChord project memory
 
+## v2.0.122 — 60 fps MEMC Kilitli VSync Kararlılığı & Siyah Ekran Koruması
+- **60.0 fps Kilitli VSync & Performans Çekirdeği Önceliği (`MotionSmoothRenderer.kt`)**: GL/NEON iş parçacığı `Process.THREAD_PRIORITY_URGENT_DISPLAY` önceliğine alınarak uzun oynatmada verimlilik çekirdeklerine düşüp kare süresinin `1.7 ms` → `3.8 ms`'ye çıkması önlendi. VSync kapısı `Choreographer.frameTimeNanos` ve `13.5 ms` eşiğine geçirilerek 120 Hz panellerde 2. VSync (`16.67 ms`) slotunun atlanması (`56–58 fps` titremesi) giderildi; tüm GL uniform/attribute konumları başlangıçta önbelleğe alındı.
+- **Siyah Ekran & Yüzey Kurtarma (`MotionSmoothRenderer.kt`)**: Çözünürlük değişiminde (`allocateFrameFbosGl`) son OES karesi yeni FBO'ya hemen kopyalanarak siyah ekran oluşumu engellendi; `0x0` yerleşim geçişinde gerçek EGL yüzey boyutu sorgulanır ve ardışık 3 `eglSwapBuffers` hatasında doğrudan `TextureView` yedeğine otomatik geçilir.
+
 ## v2.0.121 — Android 16/17 & Vivo OriginOS Genel Sistem Dinamik Adası Görünürlük Düzeltmesi
 - **`hasPromotableCharacteristics()` Düzeltmesi (`IslandLiveUpdate.kt`)**: Android 16/17 Canlı Güncelleme kurallarına göre bildirimin durum çubuğu / OEM adasına yükseltilmesini (`hasPromotableCharacteristics()`) sessizce engelleyen `setColorized(true)` çağrısı kaldırıldı; vurgu rengi `setColor(accentColor)` ile korunur.
 - **Android 16/17 Genel Sistem Adası Köprüsü (`DynamicIsland.kt`, `SettingsSheet.kt`, `IslandSetupActivity.kt`)**: `MODE_GENERAL_SYSTEM` aktifken Android 16/17 cihazlarda (Vivo OriginOS Atomic Island, HyperOS, OxygenOS, One UI Now Bar) hem kaplamayı hem Canlı Güncelleme'yi gizleyen `Mode.HIDE` davranışı düzeltildi; API 36+ cihazlarda UpChord kaplaması kapalı tutulurken standart Promoted Live Update yayınlanır ve kurulum ekranında Canlı Güncelleme izni doğrudan sunulur.

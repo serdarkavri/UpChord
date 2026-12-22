@@ -11,6 +11,7 @@ import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
@@ -65,7 +66,7 @@ internal class MotionSmoothRenderer(
         private const val MAX_SOURCE_INTERVAL_NS = 60_000_000L
         private const val HIGH_FPS_INTERVAL_NS = 21_000_000L // ~47.6 fps threshold for native 50/60fps detection
         private const val HIGH_FPS_STREAK_LIMIT = 12
-        private const val TARGET_VSYNC_INTERVAL_NS = 15_800_000L // locks 120 Hz VSync (8.33ms x 2) to 60.0 Hz
+        private const val TARGET_VSYNC_INTERVAL_NS = 13_500_000L // skips 120Hz odd ticks (8.33ms), locks even ticks (16.67ms) to 60.0 Hz
         private const val SLOW_FRAME_BUDGET_MS = 16L
         private const val SLOW_FRAME_STREAK_LIMIT = 10
 
@@ -163,7 +164,7 @@ internal class MotionSmoothRenderer(
 
     private val released = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val glThread = HandlerThread("UpChord-MEMC-GL").apply { start() }
+    private val glThread = HandlerThread("UpChord-MEMC-GL", Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val glHandler = Handler(glThread.looper)
 
     @Volatile
@@ -199,6 +200,22 @@ internal class MotionSmoothRenderer(
     private var progLuma = 0
     private var progInterp = 0
     private var quadBuffer: FloatBuffer? = null
+    private var locOesPos = -1
+    private var locOesUv = -1
+    private var locOesTex = -1
+    private var locOesMat = -1
+    private var locLumaPos = -1
+    private var locLumaUv = -1
+    private var locLumaTex = -1
+    private var locInterpPos = -1
+    private var locInterpUv = -1
+    private var locInterpPrev = -1
+    private var locInterpCurr = -1
+    private var locInterpFlow = -1
+    private var locInterpAlpha = -1
+    private var locInterpMaxShift = -1
+    private var locInterpBypass = -1
+    private var swapErrorStreak = 0
 
     // Ping-pong full-resolution frame FBOs
     private var fboWidth = 0
@@ -294,7 +311,7 @@ internal class MotionSmoothRenderer(
                     glHandler.post {
                         outputWidth = width
                         outputHeight = height
-                        drawFrameGl(System.nanoTime(), forcePassThrough = !playing)
+                        drawFrameGl(0L, forcePassThrough = !playing)
                     }
                 }
             }
@@ -366,7 +383,7 @@ internal class MotionSmoothRenderer(
             } else {
                 cancelVsyncGl()
                 if (hasAnyFrame) {
-                    drawFrameGl(System.nanoTime(), forcePassThrough = true)
+                    drawFrameGl(0L, forcePassThrough = true)
                 }
             }
         }
@@ -465,6 +482,21 @@ internal class MotionSmoothRenderer(
         progOes = buildProgram(VERT_OES, FRAG_OES)
         progLuma = buildProgram(VERT_2D, FRAG_LUMA)
         progInterp = buildProgram(VERT_2D, FRAG_INTERP)
+        locOesPos = GLES20.glGetAttribLocation(progOes, "aPos")
+        locOesUv = GLES20.glGetAttribLocation(progOes, "aUv")
+        locOesTex = GLES20.glGetUniformLocation(progOes, "uTex")
+        locOesMat = GLES20.glGetUniformLocation(progOes, "uTexMatrix")
+        locLumaPos = GLES20.glGetAttribLocation(progLuma, "aPos")
+        locLumaUv = GLES20.glGetAttribLocation(progLuma, "aUv")
+        locLumaTex = GLES20.glGetUniformLocation(progLuma, "uTex")
+        locInterpPos = GLES20.glGetAttribLocation(progInterp, "aPos")
+        locInterpUv = GLES20.glGetAttribLocation(progInterp, "aUv")
+        locInterpPrev = GLES20.glGetUniformLocation(progInterp, "uPrevTex")
+        locInterpCurr = GLES20.glGetUniformLocation(progInterp, "uCurrTex")
+        locInterpFlow = GLES20.glGetUniformLocation(progInterp, "uFlowTex")
+        locInterpAlpha = GLES20.glGetUniformLocation(progInterp, "uAlpha")
+        locInterpMaxShift = GLES20.glGetUniformLocation(progInterp, "uMaxShift")
+        locInterpBypass = GLES20.glGetUniformLocation(progInterp, "uBypass")
 
         val texIds = IntArray(1)
         GLES20.glGenTextures(1, texIds, 0)
@@ -488,7 +520,7 @@ internal class MotionSmoothRenderer(
             if (playing) {
                 scheduleVsyncGl()
             } else {
-                drawFrameGl(System.nanoTime(), forcePassThrough = true)
+                drawFrameGl(0L, forcePassThrough = true)
             }
         }, glHandler)
         inputSurfaceTexture = st
@@ -573,8 +605,25 @@ internal class MotionSmoothRenderer(
             )
         }
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+        val preserveFrame = hasAnyFrame && oesTexId != 0
         hasPrevFrame = false
-        hasAnyFrame = false
+        if (preserveFrame) {
+            // Re-capture latest OES frame into the newly sized FBO so resolution changes never flash black.
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, frameFbos[0])
+            GLES20.glViewport(0, 0, width, height)
+            GLES20.glUseProgram(progOes)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
+            GLES20.glUniform1i(locOesTex, 0)
+            GLES20.glUniformMatrix4fv(locOesMat, 1, false, texMatrix, 0)
+            drawQuad(locOesPos, locOesUv)
+            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+            currSlot = 0
+            hasAnyFrame = true
+            drawFrameGl(0L, forcePassThrough = true)
+        } else {
+            hasAnyFrame = false
+        }
     }
 
     private fun attachOutputSurfaceGl(st: SurfaceTexture, width: Int, height: Int) {
@@ -590,11 +639,20 @@ internal class MotionSmoothRenderer(
             return
         }
         outputSurface = surf
-        outputWidth = width
-        outputHeight = height
+        swapErrorStreak = 0
+        if (width > 0 && height > 0) {
+            outputWidth = width
+            outputHeight = height
+        } else {
+            val dim = IntArray(1)
+            EGL14.eglQuerySurface(eglDisplay, surf, EGL14.EGL_WIDTH, dim, 0)
+            outputWidth = dim[0]
+            EGL14.eglQuerySurface(eglDisplay, surf, EGL14.EGL_HEIGHT, dim, 0)
+            outputHeight = dim[0]
+        }
         lastVsyncDrawNs = 0L
         if (hasAnyFrame) {
-            drawFrameGl(System.nanoTime(), forcePassThrough = !playing)
+            drawFrameGl(0L, forcePassThrough = !playing)
         }
         if (playing) scheduleVsyncGl()
     }
@@ -634,9 +692,9 @@ internal class MotionSmoothRenderer(
         GLES20.glUseProgram(progOes)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(progOes, "uTex"), 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(progOes, "uTexMatrix"), 1, false, texMatrix, 0)
-        drawQuad(progOes)
+        GLES20.glUniform1i(locOesTex, 0)
+        GLES20.glUniformMatrix4fv(locOesMat, 1, false, texMatrix, 0)
+        drawQuad(locOesPos, locOesUv)
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
 
         currSlot = nextSlot
@@ -668,7 +726,7 @@ internal class MotionSmoothRenderer(
         if (!shouldEstimate) {
             hasPrevFrame = false
             sceneCut = false
-            drawFrameGl(tStart, forcePassThrough = true)
+            drawFrameGl(0L, forcePassThrough = true)
             return
         }
 
@@ -678,8 +736,8 @@ internal class MotionSmoothRenderer(
         GLES20.glUseProgram(progLuma)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[currSlot])
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(progLuma, "uTex"), 0)
-        drawQuad(progLuma)
+        GLES20.glUniform1i(locLumaTex, 0)
+        drawQuad(locLumaPos, locLumaUv)
 
         lumaReadBuf.clear()
         GLES20.glReadPixels(0, 0, LUMA_W, LUMA_H, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, lumaReadBuf)
@@ -755,18 +813,18 @@ internal class MotionSmoothRenderer(
         // Let Choreographer pace steady-state 60 Hz draws cleanly on display VSync;
         // draw immediately only on first frame, scene cut, pause, or without Choreographer.
         if (!playing || choreographer == null || !hasPrevFrame || sceneCut) {
-            drawFrameGl(System.nanoTime(), forcePassThrough = !hasPrevFrame || sceneCut || !playing)
+            drawFrameGl(0L, forcePassThrough = !hasPrevFrame || sceneCut || !playing)
         }
     }
 
-    private fun onVsyncTick(@Suppress("UNUSED_PARAMETER") frameTimeNanos: Long) {
+    private fun onVsyncTick(frameTimeNanos: Long) {
         if (released.get() || !playing) return
-        val nowNs = System.nanoTime()
-        // Cap interpolation draws to ~60 Hz even on 90/120 Hz displays to save battery
+        // Gate using Choreographer's strictly monotonic VSync timestamp so scheduling
+        // jitter never skips the 16.67 ms slot on 60/120 Hz panels.
         if (hasAnyFrame && outputSurface != EGL14.EGL_NO_SURFACE &&
-            nowNs - lastVsyncDrawNs >= TARGET_VSYNC_INTERVAL_NS
+            (lastVsyncDrawNs == 0L || frameTimeNanos - lastVsyncDrawNs >= TARGET_VSYNC_INTERVAL_NS)
         ) {
-            drawFrameGl(nowNs, forcePassThrough = false)
+            drawFrameGl(frameTimeNanos, forcePassThrough = false)
         }
         scheduleVsyncGl()
     }
@@ -793,41 +851,48 @@ internal class MotionSmoothRenderer(
         GLES20.glUseProgram(progInterp)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[prevSlot])
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uPrevTex"), 0)
+        GLES20.glUniform1i(locInterpPrev, 0)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexs[currSlot])
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uCurrTex"), 1)
+        GLES20.glUniform1i(locInterpCurr, 1)
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, flowTex)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(progInterp, "uFlowTex"), 2)
+        GLES20.glUniform1i(locInterpFlow, 2)
 
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uAlpha"), alpha)
+        GLES20.glUniform1f(locInterpAlpha, alpha)
         GLES20.glUniform2f(
-            GLES20.glGetUniformLocation(progInterp, "uMaxShift"),
+            locInterpMaxShift,
             SEARCH_RADIUS / LUMA_W.toFloat(),
             SEARCH_RADIUS / LUMA_H.toFloat(),
         )
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(progInterp, "uBypass"), if (bypass) 1f else 0f)
+        GLES20.glUniform1f(locInterpBypass, if (bypass) 1f else 0f)
 
-        drawQuad(progInterp)
+        drawQuad(locInterpPos, locInterpUv)
         val swapped = EGL14.eglSwapBuffers(eglDisplay, outputSurface)
-        lastVsyncDrawNs = nowNs
-        telemetryDrawnFrames++
+        if (nowNs > 0L) lastVsyncDrawNs = nowNs
         if (swapped) {
+            swapErrorStreak = 0
+            telemetryDrawnFrames++
             val view = attachedView
             if (view != null && notifiedView !== view) {
                 notifiedView = view
                 onFrameDrawn?.let { cb -> mainHandler.post { cb(view) } }
             }
+        } else {
+            swapErrorStreak++
+            if (swapErrorStreak >= 3) {
+                swapErrorStreak = 0
+                detachOutputSurfaceGl()
+                onOutputSurfaceError?.let { cb -> mainHandler.post { cb() } }
+            }
         }
     }
 
-    private fun drawQuad(program: Int) {
+    private fun drawQuad(posLoc: Int, uvLoc: Int) {
         val buf = quadBuffer ?: return
-        val posLoc = GLES20.glGetAttribLocation(program, "aPos")
-        val uvLoc = GLES20.glGetAttribLocation(program, "aUv")
+        if (posLoc < 0 || uvLoc < 0) return
         buf.position(0)
         GLES20.glEnableVertexAttribArray(posLoc)
         GLES20.glVertexAttribPointer(posLoc, 2, GLES20.GL_FLOAT, false, 16, buf)
