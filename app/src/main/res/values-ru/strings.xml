@@ -2025,4 +2025,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Плавность видео 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Интерполирует видео 24/30 fps до 60 fps в любом разрешении с помощью оценки движения Rust NEON и GPU-шейдеров</string>
+    <string name="lock_screen_player">Плеер на экране блокировки</string>
+    <string name="lock_screen_player_subtitle">Обложка на весь экран, часы Liquid Glass и управление на экране блокировки</string>
+    <string name="lock_screen_clock_style">Стиль часов на блокировке</string>
+    <string name="lock_screen_clock_style_subtitle">Нажмите на часы на экране блокировки, чтобы сменить стиль</string>
+    <string name="lock_screen_clock_compact">Компактный</string>
+    <string name="lock_screen_clock_large">Крупное стекло</string>
+    <string name="lock_screen_preview">Предпросмотр экрана блокировки</string>
+    <string name="lock_screen_preview_subtitle">Открыть полноэкранный предпросмотр и проверить стили часов</string>
+    <string name="lock_screen_swipe_hint">Смахните вверх, чтобы закрыть</string>
+    <string name="lock_screen_no_lyrics">Текст песни недоступен</string>
 </resources>

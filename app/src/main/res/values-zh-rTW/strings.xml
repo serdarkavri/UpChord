@@ -1952,4 +1952,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">60 fps 影片補幀流暢化 (Rust)</string>
     <string name="video_smooth_60fps_subtitle">使用 Rust NEON 動態估計與 GPU 著色器，在所有畫質下將 24/30 fps 影片補幀至 60 fps</string>
+    <string name="lock_screen_player">鎖定畫面播放器</string>
+    <string name="lock_screen_player_subtitle">在鎖定畫面顯示全螢幕專輯封面、Liquid Glass 時鐘與播放控制</string>
+    <string name="lock_screen_clock_style">鎖定畫面時鐘樣式</string>
+    <string name="lock_screen_clock_style_subtitle">點擊鎖定畫面上的時鐘即可隨時切換樣式</string>
+    <string name="lock_screen_clock_compact">精簡</string>
+    <string name="lock_screen_clock_large">大型玻璃</string>
+    <string name="lock_screen_preview">預覽鎖定畫面播放器</string>
+    <string name="lock_screen_preview_subtitle">開啟全螢幕預覽並測試時鐘樣式</string>
+    <string name="lock_screen_swipe_hint">向上滑動關閉</string>
+    <string name="lock_screen_no_lyrics">暫無歌詞</string>
 </resources>

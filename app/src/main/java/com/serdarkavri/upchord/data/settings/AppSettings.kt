@@ -444,6 +444,10 @@ object AppSettings {
     /** Side micro-animation style on the closed Dynamic Island pill. */
     val dynamicIslandBarAnim = MutableStateFlow(IslandConfig.BAR_ANIM_IOS_WAVE)
     val dynamicIslandPlus = MutableStateFlow(false)
+    /** Full-screen iOS-style Lock Screen Music Player over the keyguard while playing. */
+    val lockScreenPlayer = MutableStateFlow(false)
+    /** Lock Screen clock layout: 0 Compact top row, 1 Large Liquid Glass clock. */
+    val lockScreenClockStyle = MutableStateFlow(1)
     /** Whether Lyrics Share video export includes song audio (Sesli/Sessiz). */
     val lyricsShareAudio = MutableStateFlow(true)
     /** Country/region override (`gl`) for Content Preferences; empty means system default. */
@@ -1363,6 +1367,8 @@ object AppSettings {
         dynamicIslandBarAnim.value = prefs.getInt(KEY_DYNAMIC_ISLAND_BAR_ANIM, IslandConfig.BAR_ANIM_IOS_WAVE)
             .coerceIn(IslandConfig.BAR_ANIM_IOS_WAVE, IslandConfig.BAR_ANIM_ORBIT_RING)
         dynamicIslandPlus.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_PLUS, false)
+        lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
+        lockScreenClockStyle.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_STYLE, 1).coerceIn(0, 1)
         lyricsShareAudio.value = prefs.getBoolean(KEY_LYRICS_SHARE_AUDIO, true)
         contentCountryCode.value = prefs.getString(KEY_CONTENT_COUNTRY_CODE, "").orEmpty().trim().uppercase(java.util.Locale.ROOT)
         contentKeywordFilterEnabled.value = prefs.getBoolean(KEY_CONTENT_KEYWORD_FILTER_ENABLED, true)
@@ -2644,6 +2650,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_PLUS, value).apply()
     }
 
+    fun setLockScreenPlayer(value: Boolean) {
+        lockScreenPlayer.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_PLAYER, value).apply()
+    }
+
+    fun setLockScreenClockStyle(value: Int) {
+        val style = value.coerceIn(0, 1)
+        lockScreenClockStyle.value = style
+        prefs.edit().putInt(KEY_LOCK_SCREEN_CLOCK_STYLE, style).apply()
+    }
+
     fun setLyricsShareAudio(value: Boolean) {
         lyricsShareAudio.value = value
         prefs.edit().putBoolean(KEY_LYRICS_SHARE_AUDIO, value).apply()
@@ -3485,6 +3502,8 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_TEXT = "dynamic_island_text"
     private const val KEY_DYNAMIC_ISLAND_ICON = "dynamic_island_icon"
     private const val KEY_DYNAMIC_ISLAND_SPEED = "dynamic_island_speed"
+    private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
+    private const val KEY_LOCK_SCREEN_CLOCK_STYLE = "lock_screen_clock_style"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"

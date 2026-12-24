@@ -1863,4 +1863,14 @@
     <string name="social_requests_header">Follow requests (%1$d)</string>
     <string name="social_tab_friends">Friends</string>
     <string name="room_error_not_found">Room not found or host is offline. Check the room code.</string>
+    <string name="lock_screen_player">Lock Screen Player</string>
+    <string name="lock_screen_player_subtitle">Full-screen album artwork, Liquid Glass clock, and media controls over the lock screen</string>
+    <string name="lock_screen_clock_style">Lock screen clock style</string>
+    <string name="lock_screen_clock_style_subtitle">Tap the clock on the lock screen anytime to switch styles</string>
+    <string name="lock_screen_clock_compact">Compact</string>
+    <string name="lock_screen_clock_large">Large Glass</string>
+    <string name="lock_screen_preview">Preview Lock Screen Player</string>
+    <string name="lock_screen_preview_subtitle">Open full-screen preview and test clock styles now</string>
+    <string name="lock_screen_swipe_hint">Swipe up to close</string>
+    <string name="lock_screen_no_lyrics">No lyrics available</string>
 </resources>

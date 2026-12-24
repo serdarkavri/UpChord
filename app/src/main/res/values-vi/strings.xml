@@ -1892,4 +1892,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Làm mượt video 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Nội suy video 24/30 fps lên 60 fps ở mọi độ phân giải bằng ước lượng chuyển động Rust NEON và shader GPU</string>
+    <string name="lock_screen_player">Trình phát màn hình khóa</string>
+    <string name="lock_screen_player_subtitle">Ảnh bìa toàn màn hình, đồng hồ Liquid Glass và nút điều khiển trên màn hình khóa</string>
+    <string name="lock_screen_clock_style">Kiểu đồng hồ màn hình khóa</string>
+    <string name="lock_screen_clock_style_subtitle">Chạm vào đồng hồ trên màn hình khóa để đổi kiểu</string>
+    <string name="lock_screen_clock_compact">Gọn</string>
+    <string name="lock_screen_clock_large">Kính lớn</string>
+    <string name="lock_screen_preview">Xem trước màn hình khóa</string>
+    <string name="lock_screen_preview_subtitle">Mở xem trước toàn màn hình và thử kiểu đồng hồ</string>
+    <string name="lock_screen_swipe_hint">Vuốt lên để đóng</string>
+    <string name="lock_screen_no_lyrics">Không có lời bài hát</string>
 </resources>

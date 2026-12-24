@@ -1953,4 +1953,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">60 fps 動画フレーム補間 (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Rust NEON の動き推定と GPU シェーダーにより、あらゆる解像度で 24/30 fps 動画を 60 fps に補間します</string>
+    <string name="lock_screen_player">ロック画面プレーヤー</string>
+    <string name="lock_screen_player_subtitle">ロック画面にフルスクリーンジャケット、Liquid Glass時計、再生コントロールを表示</string>
+    <string name="lock_screen_clock_style">ロック画面の時計スタイル</string>
+    <string name="lock_screen_clock_style_subtitle">ロック画面の時計をタップしてスタイルを切り替えられます</string>
+    <string name="lock_screen_clock_compact">コンパクト</string>
+    <string name="lock_screen_clock_large">ラージガラス</string>
+    <string name="lock_screen_preview">ロック画面をプレビュー</string>
+    <string name="lock_screen_preview_subtitle">フルスクリーンプレビューを開いて時計スタイルを試す</string>
+    <string name="lock_screen_swipe_hint">上にスワイプして閉じる</string>
+    <string name="lock_screen_no_lyrics">歌詞がありません</string>
 </resources>

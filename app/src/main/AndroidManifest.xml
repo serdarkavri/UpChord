@@ -646,6 +646,16 @@
             android:label="@string/island_setup_title"
             android:theme="@style/Theme.UpChord" />
 
+        <!-- Full-screen iOS-style Lock Screen Music Player shown over the keyguard. -->
+        <activity
+            android:name=".ui.lockscreen.LockScreenPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.UpChord" />
+
         <!-- Optional: draws the Dynamic Island above the status bar. See the class. -->
         <service
             android:name=".ui.island.IslandAccessibilityService"

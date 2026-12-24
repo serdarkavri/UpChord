@@ -1991,4 +1991,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Suavização de vídeo 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Interpola vídeos de 24/30 fps para 60 fps em qualquer resolução usando estimativa de movimento Rust NEON e shaders GPU</string>
+    <string name="lock_screen_player">Player na tela de bloqueio</string>
+    <string name="lock_screen_player_subtitle">Capa em tela cheia, relógio Liquid Glass e controles sobre a tela de bloqueio</string>
+    <string name="lock_screen_clock_style">Estilo do relógio de bloqueio</string>
+    <string name="lock_screen_clock_style_subtitle">Toque no relógio na tela de bloqueio para alternar estilos</string>
+    <string name="lock_screen_clock_compact">Compacto</string>
+    <string name="lock_screen_clock_large">Vidro grande</string>
+    <string name="lock_screen_preview">Prévia da tela de bloqueio</string>
+    <string name="lock_screen_preview_subtitle">Abrir prévia em tela cheia e testar estilos de relógio</string>
+    <string name="lock_screen_swipe_hint">Deslize para cima para fechar</string>
+    <string name="lock_screen_no_lyrics">Nenhuma letra disponível</string>
 </resources>

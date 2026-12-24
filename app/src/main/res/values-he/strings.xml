@@ -1991,4 +1991,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">החלקת וידאו ל-60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">מבצע אינטרפולציה לסרטוני 24/30 fps ל-60 fps בכל רזולוציה באמצעות הערכת תנועה ב-Rust NEON ו-GPU shaders</string>
+    <string name="lock_screen_player">נגן מסך נעילה</string>
+    <string name="lock_screen_player_subtitle">עטיפת אלבום במסך מלא, שעון Liquid Glass ופקדי מדיה על מסך הנעילה</string>
+    <string name="lock_screen_clock_style">סגנון שעון מסך נעילה</string>
+    <string name="lock_screen_clock_style_subtitle">הקש על השעון במסך הנעילה כדי להחליף סגנון</string>
+    <string name="lock_screen_clock_compact">קומפקטי</string>
+    <string name="lock_screen_clock_large">זכוכית גדולה</string>
+    <string name="lock_screen_preview">תצוגה מקדימה למסך הנעילה</string>
+    <string name="lock_screen_preview_subtitle">פתח תצוגה מקדימה במסך מלא ובדוק סגנונות שעון</string>
+    <string name="lock_screen_swipe_hint">החלק למעלה לסגירה</string>
+    <string name="lock_screen_no_lyrics">אין מילים זמינות</string>
 </resources>

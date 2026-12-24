@@ -1925,4 +1925,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Fluidificazione video 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Interpola i video a 24/30 fps a 60 fps a qualsiasi risoluzione con stima del movimento Rust NEON e shader GPU</string>
+    <string name="lock_screen_player">Lettore schermata di blocco</string>
+    <string name="lock_screen_player_subtitle">Copertina a schermo intero, orologio Liquid Glass e controlli sulla schermata di blocco</string>
+    <string name="lock_screen_clock_style">Stile orologio blocco</string>
+    <string name="lock_screen_clock_style_subtitle">Tocca l’orologio sulla schermata di blocco per cambiare stile</string>
+    <string name="lock_screen_clock_compact">Compatto</string>
+    <string name="lock_screen_clock_large">Vetro grande</string>
+    <string name="lock_screen_preview">Anteprima schermata di blocco</string>
+    <string name="lock_screen_preview_subtitle">Apri l’anteprima a schermo intero e prova gli stili</string>
+    <string name="lock_screen_swipe_hint">Scorri verso l’alto per chiudere</string>
+    <string name="lock_screen_no_lyrics">Nessun testo disponibile</string>
 </resources>

@@ -1981,4 +1981,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">60-fps-Videoglättung (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Interpoliert 24/30-fps-Videos in jeder Auflösung per Rust-NEON-Bewegungsschätzung und GPU-Shadern auf 60 fps</string>
+    <string name="lock_screen_player">Sperrbildschirm-Player</string>
+    <string name="lock_screen_player_subtitle">Vollbild-Albumcover, Liquid-Glass-Uhr und Mediensteuerung auf dem Sperrbildschirm</string>
+    <string name="lock_screen_clock_style">Sperrbildschirm-Uhrstil</string>
+    <string name="lock_screen_clock_style_subtitle">Tippe auf dem Sperrbildschirm auf die Uhr, um den Stil zu wechseln</string>
+    <string name="lock_screen_clock_compact">Kompakt</string>
+    <string name="lock_screen_clock_large">Großes Glas</string>
+    <string name="lock_screen_preview">Sperrbildschirm-Vorschau</string>
+    <string name="lock_screen_preview_subtitle">Vollbildvorschau öffnen und Uhrstile testen</string>
+    <string name="lock_screen_swipe_hint">Zum Schließen nach oben wischen</string>
+    <string name="lock_screen_no_lyrics">Keine Songtexte verfügbar</string>
 </resources>

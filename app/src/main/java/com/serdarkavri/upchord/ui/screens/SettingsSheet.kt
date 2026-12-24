@@ -2030,6 +2030,53 @@ fun SettingsScreen(
                     )
                 }
             }
+            val lockScreenOn by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
+            val lockClockStyle by AppSettings.lockScreenClockStyle.collectAsStateWithLifecycle()
+            val lockScreenTitle = stringResource(R.string.lock_screen_player)
+            row(lockScreenTitle, "lock screen", "kilit ekranı", "clock", "saat", "artwork", "player", "ios", "bitchord") {
+                SettingsRow(
+                    icon = Icons.Rounded.Lock,
+                    title = lockScreenTitle,
+                    subtitle = stringResource(R.string.lock_screen_player_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = lockScreenOn,
+                            onCheckedChange = AppSettings::setLockScreenPlayer,
+                        )
+                    },
+                    onClick = { AppSettings.setLockScreenPlayer(!lockScreenOn) },
+                )
+            }
+            if (lockScreenOn) {
+                val lockClockTitle = stringResource(R.string.lock_screen_clock_style)
+                row(lockClockTitle, "lock screen", "clock", "saat", "compact", "glass", "kilit") {
+                    SettingsRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = lockClockTitle,
+                        subtitle = stringResource(R.string.lock_screen_clock_style_subtitle),
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.lock_screen_clock_compact),
+                            stringResource(R.string.lock_screen_clock_large),
+                        ),
+                        selectedIndex = lockClockStyle.coerceIn(0, 1),
+                        onSelect = AppSettings::setLockScreenClockStyle,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val lockPreviewTitle = stringResource(R.string.lock_screen_preview)
+                row(lockPreviewTitle, "lock screen", "preview", "önizle", "kilit") {
+                    SettingsRow(
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        title = lockPreviewTitle,
+                        subtitle = stringResource(R.string.lock_screen_preview_subtitle),
+                        onClick = {
+                            com.serdarkavri.upchord.ui.lockscreen.LockScreenController.openPreview(context)
+                        },
+                    )
+                }
+            }
             val expressiveTitle = stringResource(R.string.material_expressive)
             row(expressiveTitle, "material", "expressive", "material you", "colour", "color", "theme") {
                 SettingsRow(

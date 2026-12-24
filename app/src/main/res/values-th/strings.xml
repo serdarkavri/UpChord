@@ -1958,4 +1958,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">ทำให้วิดีโอลื่นไหล 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">แทรกเฟรมวิดีโอ 24/30 fps เป็น 60 fps ในทุกความละเอียดด้วยการประเมินการเคลื่อนไหว Rust NEON และ GPU shader</string>
+    <string name="lock_screen_player">ตัวเล่นบนหน้าจอล็อก</string>
+    <string name="lock_screen_player_subtitle">ปกอัลบั้มเต็มหน้าจอ นาฬิกา Liquid Glass และปุ่มควบคุมบนหน้าจอล็อก</string>
+    <string name="lock_screen_clock_style">รูปแบบนาฬิกาหน้าจอล็อก</string>
+    <string name="lock_screen_clock_style_subtitle">แตะนาฬิกาบนหน้าจอล็อกเพื่อสลับรูปแบบได้ตลอดเวลา</string>
+    <string name="lock_screen_clock_compact">กะทัดรัด</string>
+    <string name="lock_screen_clock_large">กระจกขนาดใหญ่</string>
+    <string name="lock_screen_preview">ดูตัวอย่างหน้าจอล็อก</string>
+    <string name="lock_screen_preview_subtitle">เปิดตัวอย่างเต็มหน้าจอและลองรูปแบบนาฬิกา</string>
+    <string name="lock_screen_swipe_hint">ปัดขึ้นเพื่อปิด</string>
+    <string name="lock_screen_no_lyrics">ไม่มีเนื้อเพลง</string>
 </resources>

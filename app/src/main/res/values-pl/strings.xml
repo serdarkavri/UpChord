@@ -2033,4 +2033,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Płynność wideo 60 kl./s (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Interpoluje wideo 24/30 kl./s do 60 kl./s w każdej rozdzielczości dzięki estymacji ruchu Rust NEON i shaderom GPU</string>
+    <string name="lock_screen_player">Odtwarzacz ekranu blokady</string>
+    <string name="lock_screen_player_subtitle">Pełnoekranowa okładka, zegar Liquid Glass i sterowanie na ekranie blokady</string>
+    <string name="lock_screen_clock_style">Styl zegara blokady</string>
+    <string name="lock_screen_clock_style_subtitle">Dotknij zegara na ekranie blokady, aby zmienić styl</string>
+    <string name="lock_screen_clock_compact">Kompaktowy</string>
+    <string name="lock_screen_clock_large">Duże szkło</string>
+    <string name="lock_screen_preview">Podgląd ekranu blokady</string>
+    <string name="lock_screen_preview_subtitle">Otwórz pełnoekranowy podgląd i przetestuj style zegara</string>
+    <string name="lock_screen_swipe_hint">Przesuń w górę, aby zamknąć</string>
+    <string name="lock_screen_no_lyrics">Brak tekstu utworu</string>
 </resources>

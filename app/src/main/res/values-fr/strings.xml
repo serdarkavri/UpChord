@@ -1987,4 +1987,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Fluidification vidéo 60 ips (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Interpole les vidéos 24/30 ips en 60 ips dans toutes les résolutions grâce à l\'estimation de mouvement Rust NEON et aux shaders GPU</string>
+    <string name="lock_screen_player">Lecteur d’écran verrouillé</string>
+    <string name="lock_screen_player_subtitle">Pochette plein écran, horloge Liquid Glass et commandes sur l’écran verrouillé</string>
+    <string name="lock_screen_clock_style">Style d’horloge</string>
+    <string name="lock_screen_clock_style_subtitle">Touchez l’horloge sur l’écran verrouillé pour changer de style</string>
+    <string name="lock_screen_clock_compact">Compact</string>
+    <string name="lock_screen_clock_large">Grand verre</string>
+    <string name="lock_screen_preview">Aperçu de l’écran verrouillé</string>
+    <string name="lock_screen_preview_subtitle">Ouvrir l’aperçu plein écran et tester les styles d’horloge</string>
+    <string name="lock_screen_swipe_hint">Balayez vers le haut pour fermer</string>
+    <string name="lock_screen_no_lyrics">Aucune parole disponible</string>
 </resources>

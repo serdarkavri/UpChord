@@ -1952,4 +1952,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">Penghalusan video 60 fps (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Menginterpolasi video 24/30 fps ke 60 fps di semua resolusi menggunakan estimasi gerak Rust NEON dan shader GPU</string>
+    <string name="lock_screen_player">Pemutar Layar Kunci</string>
+    <string name="lock_screen_player_subtitle">Sampul album layar penuh, jam Liquid Glass, dan kontrol media di layar kunci</string>
+    <string name="lock_screen_clock_style">Gaya jam layar kunci</string>
+    <string name="lock_screen_clock_style_subtitle">Ketuk jam di layar kunci kapan saja untuk mengganti gaya</string>
+    <string name="lock_screen_clock_compact">Ringkas</string>
+    <string name="lock_screen_clock_large">Kaca Besar</string>
+    <string name="lock_screen_preview">Pratinjau Layar Kunci</string>
+    <string name="lock_screen_preview_subtitle">Buka pratinjau layar penuh dan coba gaya jam sekarang</string>
+    <string name="lock_screen_swipe_hint">Usap ke atas untuk menutup</string>
+    <string name="lock_screen_no_lyrics">Lirik tidak tersedia</string>
 </resources>

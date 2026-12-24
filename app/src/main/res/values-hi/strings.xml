@@ -1981,4 +1981,14 @@
     <string name="shazam_searching_wait">Please wait</string>
     <string name="video_smooth_60fps">60 fps वीडियो स्मूदिंग (Rust)</string>
     <string name="video_smooth_60fps_subtitle">Rust NEON मोशन एस्टिमेशन और GPU शेडर के साथ किसी भी रिज़ॉल्यूशन पर 24/30 fps वीडियो को 60 fps में चलाता है</string>
+    <string name="lock_screen_player">लॉक स्क्रीन प्लेयर</string>
+    <string name="lock_screen_player_subtitle">लॉक स्क्रीन पर फुल-स्क्रीन एल्बम कवर, Liquid Glass घड़ी और मीडिया नियंत्रण</string>
+    <string name="lock_screen_clock_style">लॉक स्क्रीन घड़ी शैली</string>
+    <string name="lock_screen_clock_style_subtitle">शैली बदलने के लिए लॉक स्क्रीन पर घड़ी पर टैप करें</string>
+    <string name="lock_screen_clock_compact">कॉम्पैक्ट</string>
+    <string name="lock_screen_clock_large">बड़ा ग्लास</string>
+    <string name="lock_screen_preview">लॉक स्क्रीन पूर्वावलोकन</string>
+    <string name="lock_screen_preview_subtitle">फुल-स्क्रीन पूर्वावलोकन खोलें और घड़ी शैलियाँ आज़माएँ</string>
+    <string name="lock_screen_swipe_hint">बंद करने के लिए ऊपर स्वाइप करें</string>
+    <string name="lock_screen_no_lyrics">बोल उपलब्ध नहीं हैं</string>
 </resources>

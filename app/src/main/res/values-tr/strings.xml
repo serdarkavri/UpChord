@@ -1938,4 +1938,14 @@
     <string name="social_requests_header">Takip istekleri (%1$d)</string>
     <string name="social_tab_friends">Arkadaşlar</string>
     <string name="room_error_not_found">Oda bulunamadı veya yönetici çevrimdışı. Oda kodunu kontrol et.</string>
+    <string name="lock_screen_player">Kilit Ekranı Oynatıcısı</string>
+    <string name="lock_screen_player_subtitle">Kilit ekranında tam ekran albüm kapağı, Liquid Glass saat ve medya kontrolleri gösterir</string>
+    <string name="lock_screen_clock_style">Kilit ekranı saat stili</string>
+    <string name="lock_screen_clock_style_subtitle">Kilit ekranındaki saate dokunarak da stiller arasında geçiş yapabilirsin</string>
+    <string name="lock_screen_clock_compact">Kompakt</string>
+    <string name="lock_screen_clock_large">Büyük Cam</string>
+    <string name="lock_screen_preview">Kilit Ekranını Önizle</string>
+    <string name="lock_screen_preview_subtitle">Tam ekran önizlemeyi aç ve saat stillerini şimdi dene</string>
+    <string name="lock_screen_swipe_hint">Kapatmak için yukarı kaydır</string>
+    <string name="lock_screen_no_lyrics">Şarkı sözü bulunamadı</string>
 </resources>
