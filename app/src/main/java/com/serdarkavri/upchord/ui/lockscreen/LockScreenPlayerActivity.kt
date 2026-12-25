@@ -1,5 +1,6 @@
 package com.serdarkavri.upchord.ui.lockscreen
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -23,8 +24,9 @@ import com.serdarkavri.upchord.ui.theme.UpChordTheme
 
 /**
  * Full-screen iOS-style lock screen music player displayed over the keyguard
- * without requiring unlock. Automatically dismisses when the user unlocks
- * the device (unless opened in Settings preview mode) or swipes up.
+ * without requiring unlock. Swiping up or tapping the home bar requests direct
+ * keyguard dismissal (PIN / biometric prompt or instant unlock) instead of
+ * dropping the user back onto a second system lock screen.
  */
 class LockScreenPlayerActivity : ComponentActivity() {
     companion object {
@@ -33,6 +35,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
 
     private var previewMode = false
     private var unlockReceiver: BroadcastReceiver? = null
+    private var dismissInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         previewMode = intent?.getBooleanExtra(EXTRA_PREVIEW, false) == true
@@ -80,19 +83,59 @@ class LockScreenPlayerActivity : ComponentActivity() {
             UpChordTheme(darkTheme = true) {
                 LockScreenPlayerScreen(
                     previewMode = previewMode,
-                    onDismiss = { finish() },
-                    onOpenPlayer = {
-                        runCatching {
-                            startActivity(
-                                Intent(this, MainActivity::class.java)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                                    .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true),
-                            )
-                        }
-                        finish()
-                    },
+                    onDismiss = { dismissAndUnlock(openPlayer = false) },
+                    onOpenPlayer = { dismissAndUnlock(openPlayer = true) },
                 )
             }
+        }
+    }
+
+    private fun dismissAndUnlock(openPlayer: Boolean) {
+        if (previewMode) {
+            if (openPlayer) launchMainPlayer()
+            finish()
+            return
+        }
+
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km == null || !km.isKeyguardLocked) {
+            if (openPlayer) launchMainPlayer()
+            finishAndRemoveTask()
+            return
+        }
+
+        if (dismissInProgress) return
+        dismissInProgress = true
+
+        km.requestDismissKeyguard(
+            this,
+            object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    dismissInProgress = false
+                    if (openPlayer) launchMainPlayer()
+                    finishAndRemoveTask()
+                }
+
+                override fun onDismissCancelled() {
+                    dismissInProgress = false
+                }
+
+                override fun onDismissError() {
+                    dismissInProgress = false
+                    if (openPlayer) launchMainPlayer()
+                    finish()
+                }
+            },
+        )
+    }
+
+    private fun launchMainPlayer() {
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true),
+            )
         }
     }
 

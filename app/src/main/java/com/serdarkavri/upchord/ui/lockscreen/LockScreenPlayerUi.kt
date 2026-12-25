@@ -275,10 +275,10 @@ internal fun LockScreenPlayerScreen(
                         dragOffsetY = next
                     },
                     onDragEnd = {
-                        if (dragOffsetY <= -dismissThresholdPx) {
+                        val shouldDismiss = dragOffsetY <= -dismissThresholdPx
+                        dragOffsetY = 0f
+                        if (shouldDismiss) {
                             onDismiss()
-                        } else {
-                            dragOffsetY = 0f
                         }
                     },
                     onDragCancel = { dragOffsetY = 0f },
