@@ -31,6 +31,10 @@ import com.serdarkavri.upchord.ui.theme.UpChordTheme
 class LockScreenPlayerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_PREVIEW = "extra_lock_screen_preview"
+
+        @Volatile
+        internal var isVisible: Boolean = false
+            private set
     }
 
     private var previewMode = false
@@ -153,7 +157,13 @@ class LockScreenPlayerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isVisible = true
         LockScreenController.cancelLaunchNotification(this)
+    }
+
+    override fun onPause() {
+        isVisible = false
+        super.onPause()
     }
 
     override fun onStop() {

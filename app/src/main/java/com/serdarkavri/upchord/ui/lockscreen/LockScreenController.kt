@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -51,7 +53,12 @@ object LockScreenController {
     const val COLOR_GRADIENT = 2
 
     private const val LAUNCH_CHANNEL_ID = "upchord_lock_screen_player"
-    private const val LAUNCH_NOTIFICATION_ID = 7419
+    private const val BASE_NOTIFICATION_ID = 7419
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var retryRunnable: Runnable? = null
+    private var nextNotificationId = BASE_NOTIFICATION_ID
+    private var lastNotificationId = 0
 
     private var app: Application? = null
     private var receiverRegistered = false
@@ -111,8 +118,14 @@ object LockScreenController {
     }
 
     fun cancelLaunchNotification(context: Context) {
-        runCatching {
-            context.getSystemService(NotificationManager::class.java)?.cancel(LAUNCH_NOTIFICATION_ID)
+        retryRunnable?.let { mainHandler.removeCallbacks(it) }
+        retryRunnable = null
+        val id = lastNotificationId
+        if (id != 0) {
+            runCatching {
+                context.getSystemService(NotificationManager::class.java)?.cancel(id)
+            }
+            lastNotificationId = 0
         }
     }
 
@@ -130,12 +143,39 @@ object LockScreenController {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
                     Intent.FLAG_ACTIVITY_NO_USER_ACTION or
                     Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
             )
             putExtra(LockScreenPlayerActivity.EXTRA_PREVIEW, false)
         }
 
+        dispatchLaunch(application, intent, track, fromScreenOn)
+
+        // One UI / Android 14+ occasionally drops the first broadcast during screen-wake
+        // transition; schedule one short 180ms verification retry if still not visible.
+        retryRunnable?.let { mainHandler.removeCallbacks(it) }
+        retryRunnable = null
+        if (fromScreenOn) {
+            val retry = Runnable {
+                retryRunnable = null
+                if (LockScreenPlayerActivity.isVisible) return@Runnable
+                if (!AppSettings.lockScreenPlayer.value) return@Runnable
+                val currentKm = application.getSystemService(KeyguardManager::class.java)
+                if (currentKm?.isKeyguardLocked != true) return@Runnable
+                dispatchLaunch(application, intent, track, fromScreenOn = true)
+            }
+            retryRunnable = retry
+            mainHandler.postDelayed(retry, 180L)
+        }
+    }
+
+    private fun dispatchLaunch(
+        application: Application,
+        intent: Intent,
+        track: MediaWidgetSnapshot,
+        fromScreenOn: Boolean,
+    ) {
         val hasOverlay = Settings.canDrawOverlays(application)
         if (hasOverlay || !fromScreenOn) {
             runCatching { application.startActivity(intent) }
@@ -159,9 +199,20 @@ object LockScreenController {
 
         ensureLaunchChannel(nm)
 
+        // Cancel any previous helper notification and rotate the ID so Android 14–16 / One UI
+        // always treats this as a fresh fullScreenIntent rather than an in-place update.
+        if (lastNotificationId != 0) {
+            runCatching { nm.cancel(lastNotificationId) }
+        }
+        val notifId = nextNotificationId++
+        if (nextNotificationId > BASE_NOTIFICATION_ID + 1000) {
+            nextNotificationId = BASE_NOTIFICATION_ID
+        }
+        lastNotificationId = notifId
+
         val pendingIntent = PendingIntent.getActivity(
             application,
-            LAUNCH_NOTIFICATION_ID,
+            notifId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -179,7 +230,7 @@ object LockScreenController {
             .setFullScreenIntent(pendingIntent, true)
             .build()
 
-        runCatching { nm.notify(LAUNCH_NOTIFICATION_ID, notification) }
+        runCatching { nm.notify(notifId, notification) }
     }
 
     private fun ensureLaunchChannel(nm: NotificationManager) {
