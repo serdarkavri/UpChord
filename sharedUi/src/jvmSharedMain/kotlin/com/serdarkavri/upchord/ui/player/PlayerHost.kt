@@ -115,6 +115,18 @@ interface PlayerHost {
     /** Toggles real-time 60 fps Rust MEMC video smoothing live without reloading the video. */
     fun setMusicVideoSmooth60Fps(enabled: Boolean) = Unit
 
+    /** User-selected preferred audio/video language code (`auto`, `tr`, `en`, ...). */
+    val preferredAudioLanguage: StateFlow<String> get() = DefaultPreferredAudioLanguage
+
+    /** Updates preferred audio/video language for subsequent stream resolves. */
+    fun setPreferredAudioLanguage(langCode: String) = Unit
+
+    /** User-selected AI video subtitle target language (`auto`, `tr`, `en`, ...). */
+    val aiSubtitleLanguage: StateFlow<String> get() = DefaultAiSubtitleLanguage
+
+    /** Updates AI subtitle target language and triggers generation/translation for the current video. */
+    fun setAiSubtitleLanguage(langCode: String) = Unit
+
     /**
      * Artwork for [song], resolving covers that live inside a remote file
      * (WebDAV, SMB) where the platform can. Returns [Song.thumbnailUrl] otherwise.
@@ -212,6 +224,8 @@ private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 
 private val DefaultVideoSmooth60Fps = MutableStateFlow(false)
+private val DefaultPreferredAudioLanguage = MutableStateFlow("auto")
+private val DefaultAiSubtitleLanguage = MutableStateFlow("auto")
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

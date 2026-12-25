@@ -343,7 +343,8 @@ object YtMusicRepository {
                 Innertube.search(query, filter.params, anonymous),
                 includeVideos = filter == SearchFilter.VIDEOS,
             ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
+                val deduped = page.rows.distinctBy { it.identityKey() }
+                SearchPage(SearchRanking.rankSearchResults(query, deduped), page.continuation)
             }
         }
 

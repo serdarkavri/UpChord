@@ -2000,4 +2000,10 @@
     <string name="lock_screen_clock_opacity_subtitle">ปรับความชัดเจนหรือความโปร่งใสของนาฬิกาหน้าจอล็อก</string>
     <string name="lock_screen_live_lyrics">เนื้อเพลงสดบนหน้าจอล็อก</string>
     <string name="lock_screen_live_lyrics_subtitle">แสดงบรรทัดเนื้อเพลงที่ซิงค์โดยอัตโนมัติเหนือการ์ดสื่อ</string>
+    <string name="preferred_audio_language">Video &amp; audio language</string>
+    <string name="preferred_audio_language_subtitle">Preferred YouTube audio track language (prevents unwanted auto-dubbing)</string>
+    <string name="audio_language_auto">Original / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Subtitle language</string>
 </resources>

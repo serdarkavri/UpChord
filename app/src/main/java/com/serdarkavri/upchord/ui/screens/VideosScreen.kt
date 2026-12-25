@@ -127,11 +127,10 @@ class VideosState(private val scope: CoroutineScope) {
             YoutubeVideos.search(trimmed).fold(
                 onSuccess = { page ->
                     continuation = page.continuation
-                    val filtered = page.videos.filterNot {
-                        AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it)
-                    }
+                    // General YouTube video search must not run music-spam AiSongGuard,
+                    // which otherwise false-positives tech/creator channels 1-2s after load.
+                    val filtered = page.videos.filterNot { ContentFilter.shouldHideSong(it) }
                     list = UiState.Success(filtered)
-                    verifySuspiciousVideos(trimmed, filtered)
                 },
                 onFailure = { list = UiState.Error(it.message.orEmpty()) },
             )
@@ -153,11 +152,8 @@ class VideosState(private val scope: CoroutineScope) {
             YoutubeVideos.searchTopics(category.topics).fold(
                 onSuccess = { page ->
                     continuation = page.continuation
-                    val filtered = page.videos.filterNot {
-                        AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it)
-                    }
+                    val filtered = page.videos.filterNot { ContentFilter.shouldHideSong(it) }
                     list = UiState.Success(filtered)
-                    verifySuspiciousVideos(key, filtered)
                 },
                 onFailure = { list = UiState.Error(it.message.orEmpty()) },
             )
@@ -195,9 +191,8 @@ class VideosState(private val scope: CoroutineScope) {
                     val known = current.mapTo(HashSet()) { it.videoId }
                     val added = page.videos
                         .filter { known.add(it.videoId) }
-                        .filterNot { AiSongGuard.shouldHideFromDiscovery(it) || ContentFilter.shouldHideSong(it) }
+                        .filterNot { ContentFilter.shouldHideSong(it) }
                     list = UiState.Success(current + added)
-                    if (query != null) verifySuspiciousVideos(query, added)
                 },
                 onFailure = { moreFailed = true },
             )

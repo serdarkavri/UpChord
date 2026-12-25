@@ -1934,4 +1934,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Điều chỉnh độ rõ nét hoặc trong suốt của đồng hồ màn hình khóa</string>
     <string name="lock_screen_live_lyrics">Lời bài hát trực tiếp trên màn hình khóa</string>
     <string name="lock_screen_live_lyrics_subtitle">Tự động hiển thị dòng lời đồng bộ phía trên thẻ phát nhạc</string>
+    <string name="preferred_audio_language">Video &amp; audio language</string>
+    <string name="preferred_audio_language_subtitle">Preferred YouTube audio track language (prevents unwanted auto-dubbing)</string>
+    <string name="audio_language_auto">Original / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Subtitle language</string>
 </resources>

@@ -2067,4 +2067,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Настройте яркость и прозрачность часов на экране блокировки</string>
     <string name="lock_screen_live_lyrics">Живые тексты на экране блокировки</string>
     <string name="lock_screen_live_lyrics_subtitle">Автоматически показывает текущую строку текста над карточкой плеера</string>
+    <string name="preferred_audio_language">Язык видео и аудио</string>
+    <string name="preferred_audio_language_subtitle">Предпочитаемый язык аудиодорожки YouTube (отключает нежелательный автодубляж)</string>
+    <string name="audio_language_auto">Оригинал / Авто</string>
+    <string name="ai_lyrics_model_small">Small (%1$d МБ)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d МБ)</string>
+    <string name="ai_lyrics_subtitle_language">Язык субтитров</string>
 </resources>

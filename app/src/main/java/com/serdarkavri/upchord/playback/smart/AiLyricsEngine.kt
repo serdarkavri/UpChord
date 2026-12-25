@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.serdarkavri.upchord.data.lyrics.LyricLine
+import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.AudioCache
@@ -28,21 +29,33 @@ object AiLyricsEngine {
     private const val TAG = "AiLyricsEngine"
     private const val CACHE_DIR = "ai_lyrics_cache"
     private const val CHUNK_SECONDS = 30.0
-    private const val MAX_DURATION_SECONDS = 12 * 60.0
+    private const val MAX_DURATION_SECONDS = 45 * 60.0
 
-    fun loadCached(context: Context, videoId: String): List<LyricLine>? {
+    private fun normalizeLang(language: String): String =
+        language.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
+
+    private fun cacheFile(context: Context, id: String, language: String): File {
+        val lang = normalizeLang(language)
+        val dir = File(context.filesDir, CACHE_DIR)
+        return if (lang == "auto") {
+            File(dir, "$id.lrc")
+        } else {
+            File(dir, "${id}_${lang}.lrc")
+        }
+    }
+
+    fun loadCached(context: Context, videoId: String, targetLanguage: String = "auto"): List<LyricLine>? {
         val id = sanitizeId(videoId) ?: return null
-        val file = File(File(context.filesDir, CACHE_DIR), "$id.lrc")
+        val file = cacheFile(context, id, targetLanguage)
         if (!file.isFile) return null
         val lines = parseLrc(file.readText())
         return lines.takeIf { it.isNotEmpty() }
     }
 
-    fun saveCached(context: Context, videoId: String, lines: List<LyricLine>) {
+    fun saveCached(context: Context, videoId: String, lines: List<LyricLine>, targetLanguage: String = "auto") {
         val id = sanitizeId(videoId) ?: return
         if (lines.isEmpty()) return
-        val dir = File(context.filesDir, CACHE_DIR).apply { mkdirs() }
-        val file = File(dir, "$id.lrc")
+        val file = cacheFile(context, id, targetLanguage).also { it.parentFile?.mkdirs() }
         val content = lines.joinToString("\n") { line ->
             val endTag = line.sungUntilMs?.let { "|$it" } ?: ""
             "[${formatTimestamp(line.timeMs)}$endTag]${line.text}"
@@ -58,11 +71,27 @@ object AiLyricsEngine {
         context: Context,
         song: Song,
         durationMs: Long,
+        targetLanguage: String = AppSettings.aiLyricsSubtitleLanguage.value,
         onModelProgress: (Float) -> Unit,
         onTranscribeProgress: (Float) -> Unit,
         onPartialLines: (List<LyricLine>) -> Unit,
     ): Result<List<LyricLine>> = withContext(Dispatchers.Default) {
         runCatching {
+            val cleanTargetLang = normalizeLang(targetLanguage)
+
+            // Fast path: if original transcription is already cached and user chose a target subtitle language,
+            // translate the cached original lines directly without re-running Whisper on audio.
+            if (cleanTargetLang != "auto") {
+                val baseCached = loadCached(context, song.videoId, "auto")
+                if (!baseCached.isNullOrEmpty()) {
+                    onTranscribeProgress(0.5f)
+                    val translated = translateIfNeeded(song.videoId, baseCached, cleanTargetLang)
+                    saveCached(context, song.videoId, translated, cleanTargetLang)
+                    onTranscribeProgress(1f)
+                    return@runCatching translated
+                }
+            }
+
             if (!RustDsp.available) {
                 error("Rust DSP kütüphanesi yüklenemedi")
             }
@@ -122,7 +151,12 @@ object AiLyricsEngine {
                         val chunkLines = parseWhisperTsv(raw)
                         if (chunkLines.isNotEmpty()) {
                             accumulated += chunkLines
-                            onPartialLines(accumulated.toList())
+                            val displayLines = if (cleanTargetLang != "auto") {
+                                translateIfNeeded(song.videoId, accumulated.toList(), cleanTargetLang)
+                            } else {
+                                accumulated.toList()
+                            }
+                            onPartialLines(displayLines)
                         }
                     }
                     startSec = endSec
@@ -134,8 +168,29 @@ object AiLyricsEngine {
                 error("Bu parçada konuşma veya vokal söz algılanamadı")
             }
 
-            saveCached(context, song.videoId, accumulated)
-            accumulated.toList()
+            val rawLines = accumulated.toList()
+            saveCached(context, song.videoId, rawLines, "auto")
+            val finalLines = if (cleanTargetLang != "auto") {
+                val translated = translateIfNeeded(song.videoId, rawLines, cleanTargetLang)
+                saveCached(context, song.videoId, translated, cleanTargetLang)
+                translated
+            } else {
+                rawLines
+            }
+            finalLines
+        }
+    }
+
+    private suspend fun translateIfNeeded(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguage: String,
+    ): List<LyricLine> {
+        if (targetLanguage == "auto" || lines.isEmpty()) return lines
+        return when (val res = LyricsTranslation.translate(trackId, lines, targetLanguage)) {
+            is LyricsTranslation.Result.Translated -> res.lines
+            is LyricsTranslation.Result.SameLanguage -> lines
+            LyricsTranslation.Result.Unavailable -> lines
         }
     }
 

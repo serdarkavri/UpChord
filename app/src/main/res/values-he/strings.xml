@@ -2033,4 +2033,10 @@
     <string name="lock_screen_clock_opacity_subtitle">התאם עד כמה השעון בולט או שקוף במסך הנעילה</string>
     <string name="lock_screen_live_lyrics">מילים חיות במסך הנעילה</string>
     <string name="lock_screen_live_lyrics_subtitle">מציג אוטומטית את השורה המסונכרנת מעל כרטיס הנגן</string>
+    <string name="preferred_audio_language">Video &amp; audio language</string>
+    <string name="preferred_audio_language_subtitle">Preferred YouTube audio track language (prevents unwanted auto-dubbing)</string>
+    <string name="audio_language_auto">Original / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Subtitle language</string>
 </resources>

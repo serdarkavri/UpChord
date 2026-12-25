@@ -1967,4 +1967,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Regola quanto nitido o traslucido appare l\'orologio</string>
     <string name="lock_screen_live_lyrics">Testi live su schermata di blocco</string>
     <string name="lock_screen_live_lyrics_subtitle">Mostra automaticamente la riga sincronizzata sopra la scheda media</string>
+    <string name="preferred_audio_language">Lingua video e audio</string>
+    <string name="preferred_audio_language_subtitle">Lingua audio YouTube preferita (evita il doppiaggio automatico indesiderato)</string>
+    <string name="audio_language_auto">Originale / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Lingua sottotitoli</string>
 </resources>

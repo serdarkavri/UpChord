@@ -221,6 +221,18 @@ enum class AiLyricsModelVariant(
         approxMb = 82,
         downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin",
     ),
+    SMALL(
+        id = "small",
+        fileName = "ggml-small-q5_1.bin",
+        approxMb = 190,
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+    ),
+    LARGE_V3_TURBO(
+        id = "large-v3-turbo",
+        fileName = "ggml-large-v3-turbo-q5_0.bin",
+        approxMb = 574,
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+    ),
 }
 
 enum class NavTab(val id: Int, val required: Boolean) {
@@ -952,6 +964,12 @@ object AppSettings {
     val navTabHidden = MutableStateFlow<Set<NavTab>>(emptySet())
     val aiLyricsModelVariant = MutableStateFlow(AiLyricsModelVariant.TINY)
     val aiLyricsAutoGenerate = MutableStateFlow(false)
+    val aiLyricsSubtitleLanguage = MutableStateFlow("auto")
+    val preferredAudioLanguage = MutableStateFlow("auto")
+
+    val VIDEO_LANGUAGE_OPTIONS: List<String> = listOf(
+        "auto", "tr", "en", "de", "es", "fr", "ru", "ar", "ja", "ko", "pt",
+    )
 
     /**
      * Off, the highest-priority source to answer at all is taken as the
@@ -1528,6 +1546,10 @@ object AppSettings {
         navTabHidden.value = readNavTabHidden()
         aiLyricsModelVariant.value = readAiLyricsModelVariant()
         aiLyricsAutoGenerate.value = prefs.getBoolean(KEY_AI_LYRICS_AUTO_GENERATE, false)
+        aiLyricsSubtitleLanguage.value = prefs.getString(KEY_AI_LYRICS_SUBTITLE_LANGUAGE, "auto")
+            ?.trim()?.lowercase(java.util.Locale.ROOT)?.ifBlank { "auto" } ?: "auto"
+        preferredAudioLanguage.value = prefs.getString(KEY_PREFERRED_AUDIO_LANGUAGE, "auto")
+            ?.trim()?.lowercase(java.util.Locale.ROOT)?.ifBlank { "auto" } ?: "auto" 
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
@@ -2369,6 +2391,18 @@ object AppSettings {
     fun setAiLyricsAutoGenerate(value: Boolean) {
         aiLyricsAutoGenerate.value = value
         prefs.edit().putBoolean(KEY_AI_LYRICS_AUTO_GENERATE, value).apply()
+    }
+
+    fun setAiLyricsSubtitleLanguage(value: String) {
+        val clean = value.trim().lowercase(java.util.Locale.ROOT).ifBlank { "auto" }
+        aiLyricsSubtitleLanguage.value = clean
+        prefs.edit().putString(KEY_AI_LYRICS_SUBTITLE_LANGUAGE, clean).apply()
+    }
+
+    fun setPreferredAudioLanguage(value: String) {
+        val clean = value.trim().lowercase(java.util.Locale.ROOT).ifBlank { "auto" }
+        preferredAudioLanguage.value = clean
+        prefs.edit().putString(KEY_PREFERRED_AUDIO_LANGUAGE, clean).apply()
     }
 
     private fun readAiLyricsModelVariant(): AiLyricsModelVariant {
@@ -3671,6 +3705,8 @@ object AppSettings {
     private const val KEY_NAV_TAB_ORDER = "nav_tab_order"
     private const val KEY_NAV_TAB_HIDDEN = "nav_tab_hidden"
     private const val KEY_AI_LYRICS_MODEL_VARIANT = "ai_lyrics_model_variant"
+    private const val KEY_AI_LYRICS_SUBTITLE_LANGUAGE = "ai_lyrics_subtitle_language"
+    private const val KEY_PREFERRED_AUDIO_LANGUAGE = "preferred_audio_language"
     private const val KEY_AI_LYRICS_AUTO_GENERATE = "ai_lyrics_auto_generate"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"

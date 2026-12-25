@@ -115,7 +115,7 @@ object InnerTubeXResolver {
             runCatching {
                 innerTube.cookie = Innertube.cookie
                 innerTube.visitorData = Innertube.ensureVisitorData()
-                innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+                innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentAudioLanguage)
                 extractor.prewarm()
             }.onFailure { if (it is CancellationException) throw it }
                 .onFailure { TrackLog.w(TAG, "InnerTubeX warm-up failed: ${it.message}") }
@@ -274,7 +274,7 @@ object InnerTubeXResolver {
     ): Extracted? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
-        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentAudioLanguage)
         // Premium's rung is ~256kbps; a ceiling under that couldn't keep it.
         val premiumOpus = premium && !requireM4a && maxKbps >= PREMIUM_OPUS_KBPS
         val stream = extractor.extract(
@@ -351,7 +351,7 @@ object InnerTubeXResolver {
     ): SabrPlan? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
-        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentAudioLanguage)
         val stream = extractor.extract(
             videoId = videoId,
             hints = ContentHints(isUploaded = true.takeIf { uploaded }, sabrFirst = true)
@@ -484,7 +484,7 @@ object InnerTubeXResolver {
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
-        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
+        innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentAudioLanguage)
         val excludedClients = excludedFor(videoId) + skipClients
         fun hints(overrideId: String?) = ContentHints(
             isAgeRestricted = true.takeIf { ageRestricted },

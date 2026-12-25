@@ -116,6 +116,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         Innertube.contentRegionOverride = { AppSettings.contentCountryCode.value.ifBlank { null } }
+        Innertube.audioLanguageOverride = { AppSettings.preferredAudioLanguage.value.takeUnless { it.isBlank() || it == "auto" } }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
         // PlaybackService shares this process, so seeding the cookie here means

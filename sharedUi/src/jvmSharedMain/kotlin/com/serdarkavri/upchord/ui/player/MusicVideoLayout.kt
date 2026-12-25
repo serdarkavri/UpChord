@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +40,10 @@ import androidx.compose.material3.MaterialTheme
 import com.serdarkavri.upchord.sharedui.resources.Res
 import com.serdarkavri.upchord.sharedui.resources.video_audio_mode
 import com.serdarkavri.upchord.sharedui.resources.video_back_to_video
+import com.serdarkavri.upchord.sharedui.resources.video_audio_language
 import com.serdarkavri.upchord.sharedui.resources.video_quality
 import com.serdarkavri.upchord.sharedui.resources.video_quality_auto
+import com.serdarkavri.upchord.sharedui.resources.video_subtitle_language
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -329,6 +333,8 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
     val quality by PlayerPlatform.host.musicVideoQuality.collectAsStateWithLifecycle()
     val smoothSupported = PlayerPlatform.host.musicVideoSmooth60FpsSupported
     val smooth60 by PlayerPlatform.host.musicVideoSmooth60Fps.collectAsStateWithLifecycle()
+    val audioLang by PlayerPlatform.host.preferredAudioLanguage.collectAsStateWithLifecycle()
+    val subtitleLang by PlayerPlatform.host.aiSubtitleLanguage.collectAsStateWithLifecycle()
     val selected = quality.selected()
     PlayerDrawer(
         hazeState = hazeState,
@@ -345,6 +351,19 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
                     onToggle = { PlayerPlatform.host.setMusicVideoSmooth60Fps(!smooth60) },
                 )
             }
+            VideoLanguageChipRow(
+                label = stringResource(Res.string.video_audio_language),
+                selectedCode = audioLang,
+                onSelect = { code -> PlayerPlatform.host.setPreferredAudioLanguage(code) },
+            )
+            VideoLanguageChipRow(
+                label = stringResource(Res.string.video_subtitle_language),
+                selectedCode = subtitleLang,
+                onSelect = { code ->
+                    PlayerPlatform.host.setAiSubtitleLanguage(code)
+                    onDismiss()
+                },
+            )
             QualityRow(
                 name = stringResource(Res.string.video_quality_auto),
                 detail = if (quality.held == null) selected?.let(::videoQualityLabel) else null,
@@ -361,6 +380,78 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
                 ) {
                     PlayerPlatform.host.setMusicVideoQuality(height)
                     onDismiss()
+                }
+            }
+        }
+    }
+}
+
+private val VIDEO_LANG_CODES = listOf(
+    "auto" to "Auto",
+    "tr" to "TR",
+    "en" to "EN",
+    "de" to "DE",
+    "es" to "ES",
+    "fr" to "FR",
+    "ru" to "RU",
+    "ar" to "AR",
+    "ja" to "JA",
+    "ko" to "KO",
+    "pt" to "PT",
+)
+
+@Composable
+private fun VideoLanguageChipRow(
+    label: String,
+    selectedCode: String,
+    onSelect: (String) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            VIDEO_LANG_CODES.forEach { (code, shortLabel) ->
+                val active = selectedCode.equals(code, ignoreCase = true)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (active) MaterialTheme.colorScheme.primary
+                            else Color.White.copy(alpha = 0.12f),
+                        )
+                        .clickable {
+                            haptics.perform(Haptic.Tick)
+                            onSelect(code)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = shortLabel,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White.copy(alpha = 0.9f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
                 }
             }
         }

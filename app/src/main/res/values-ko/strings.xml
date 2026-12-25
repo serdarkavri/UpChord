@@ -1870,4 +1870,10 @@
     <string name="lock_screen_clock_opacity_subtitle">잠금 화면 시계의 선명도와 투명도를 조절합니다</string>
     <string name="lock_screen_live_lyrics">잠금 화면 실시간 가사</string>
     <string name="lock_screen_live_lyrics_subtitle">미디어 카드 위에 동기화된 가사를 자동으로 표시합니다</string>
+    <string name="preferred_audio_language">동영상 및 오디오 언어</string>
+    <string name="preferred_audio_language_subtitle">선호하는 YouTube 오디오 트랙 언어 (자동 더빙 방지)</string>
+    <string name="audio_language_auto">원본 / 자동</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">자막 언어</string>
 </resources>

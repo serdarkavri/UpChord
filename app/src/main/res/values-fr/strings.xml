@@ -2029,4 +2029,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Ajustez la netteté ou la transparence de l\'horloge</string>
     <string name="lock_screen_live_lyrics">Paroles en direct sur l\'écran verrouillé</string>
     <string name="lock_screen_live_lyrics_subtitle">Affiche automatiquement la ligne synchronisée au-dessus du lecteur</string>
+    <string name="preferred_audio_language">Langue vidéo et audio</string>
+    <string name="preferred_audio_language_subtitle">Langue audio YouTube préférée (évite le doublage automatique)</string>
+    <string name="audio_language_auto">Original / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Langue des sous-titres</string>
 </resources>

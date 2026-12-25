@@ -158,6 +158,19 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override fun setMusicVideoSmooth60Fps(enabled: Boolean) = AppSettings.setVideoSmooth60Fps(enabled)
 
+    override val preferredAudioLanguage: StateFlow<String> get() = AppSettings.preferredAudioLanguage
+
+    override fun setPreferredAudioLanguage(langCode: String) {
+        AppSettings.setPreferredAudioLanguage(langCode)
+    }
+
+    override val aiSubtitleLanguage: StateFlow<String> get() = AppSettings.aiLyricsSubtitleLanguage
+
+    override fun setAiSubtitleLanguage(langCode: String) {
+        AppSettings.setAiLyricsSubtitleLanguage(langCode)
+        com.serdarkavri.upchord.playback.smart.AiLyricsCoordinator.generateForCurrent(app, forceRestart = true)
+    }
+
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.serdarkavri.upchord.ui.components.rememberRemoteArtworkUrl(song)

@@ -1995,4 +1995,10 @@
     <string name="lock_screen_clock_opacity_subtitle">ロック画面の時計のくっきり具合と透明度を調整します</string>
     <string name="lock_screen_live_lyrics">ロック画面のライブ歌詞</string>
     <string name="lock_screen_live_lyrics_subtitle">メディアカードの上に同期歌詞を自動で表示します</string>
+    <string name="preferred_audio_language">動画と音声の言語</string>
+    <string name="preferred_audio_language_subtitle">優先するYouTube音声トラック言語（自動吹き替えを防止）</string>
+    <string name="audio_language_auto">オリジナル / 自動</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">字幕の言語</string>
 </resources>

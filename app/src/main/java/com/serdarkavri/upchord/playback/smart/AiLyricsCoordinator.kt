@@ -3,6 +3,7 @@ package com.serdarkavri.upchord.playback.smart
 import android.content.Context
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.model.Song
+import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.player.AiLyricsUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,18 +42,24 @@ object AiLyricsCoordinator {
         }
     }
 
-    fun generateForCurrent(context: Context) {
+    fun generateForCurrent(context: Context, forceRestart: Boolean = false) {
         val (song, durationMs) = currentTrackProvider?.invoke() ?: return
-        generate(context, song, durationMs)
+        generate(context, song, durationMs, forceRestart = forceRestart)
     }
 
-    fun generate(context: Context, song: Song, durationMs: Long) {
-        if (activeJob?.isActive == true && activeVideoId == song.videoId) return
+    fun generate(
+        context: Context,
+        song: Song,
+        durationMs: Long,
+        forceRestart: Boolean = false,
+    ) {
+        if (!forceRestart && activeJob?.isActive == true && activeVideoId == song.videoId) return
         activeJob?.cancel()
         activeVideoId = song.videoId
+        val targetLang = AppSettings.aiLyricsSubtitleLanguage.value
 
         activeJob = scope.launch {
-            AiLyricsEngine.loadCached(context, song.videoId)?.let { cached ->
+            AiLyricsEngine.loadCached(context, song.videoId, targetLang)?.let { cached ->
                 onLyricsUpdated?.invoke(song.videoId, cached)
                 _state.value = AiLyricsUiState.Idle
                 return@launch
@@ -63,6 +70,7 @@ object AiLyricsCoordinator {
                 context = context,
                 song = song,
                 durationMs = durationMs,
+                targetLanguage = targetLang,
                 onModelProgress = { frac ->
                     _state.value = AiLyricsUiState.DownloadingModel(frac)
                 },

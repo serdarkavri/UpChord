@@ -69,6 +69,10 @@ object Innertube {
     @Volatile
     var contentRegionOverride: () -> String? = { null }
 
+    /** Optional user-selected audio/video track language (`tr`, `en`, `de`, ...). Null or `auto` follows [currentLanguage]. */
+    @Volatile
+    var audioLanguageOverride: () -> String? = { null }
+
     val currentLocaleTag: String
         get() {
             val raw = appLanguage()?.ifEmpty { null }
@@ -78,6 +82,16 @@ object Innertube {
 
     val currentLanguage: String
         get() = com.serdarkavri.upchord.data.LocaleTags.ytHl(currentLocaleTag)
+
+    /** Language sent to InnerTubeX stream resolution & YouTube video search so auto-dubbed tracks follow the user's audio language choice. */
+    val currentAudioLanguage: String
+        get() {
+            val override = audioLanguageOverride()?.trim()?.lowercase(Locale.ROOT)
+            if (!override.isNullOrBlank() && override != "auto") {
+                return com.serdarkavri.upchord.data.LocaleTags.ytHl(override)
+            }
+            return currentLanguage
+        }
 
     val currentRegion: String
         get() = contentRegionOverride()

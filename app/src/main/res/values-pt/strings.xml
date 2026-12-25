@@ -2033,4 +2033,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Ajuste o quão nítido ou translúcido o relógio aparece</string>
     <string name="lock_screen_live_lyrics">Letras ao vivo na tela de bloqueio</string>
     <string name="lock_screen_live_lyrics_subtitle">Exibe automaticamente a linha sincronizada acima do cartão de mídia</string>
+    <string name="preferred_audio_language">Idioma de vídeo e áudio</string>
+    <string name="preferred_audio_language_subtitle">Idioma preferido de áudio no YouTube (evita dublagem automática indesejada)</string>
+    <string name="audio_language_auto">Original / Automático</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Idioma das legendas</string>
 </resources>

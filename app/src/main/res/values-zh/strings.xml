@@ -1994,4 +1994,10 @@
     <string name="lock_screen_clock_opacity_subtitle">调整锁屏时钟的清晰度与半透明程度</string>
     <string name="lock_screen_live_lyrics">锁屏实时歌词</string>
     <string name="lock_screen_live_lyrics_subtitle">自动在媒体卡片上方显示当前同步歌词</string>
+    <string name="preferred_audio_language">Video &amp; audio language</string>
+    <string name="preferred_audio_language_subtitle">Preferred YouTube audio track language (prevents unwanted auto-dubbing)</string>
+    <string name="audio_language_auto">Original / Auto</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Subtitle language</string>
 </resources>

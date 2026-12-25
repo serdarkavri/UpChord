@@ -53,10 +53,10 @@ object AiLyricsModels {
         val current = _state.value
         if (current is State.Downloading) return
         val selected = AppSettings.aiLyricsModelVariant.value
+        val fallback = AiLyricsModelVariant.entries.reversed().firstOrNull { isDownloaded(context, it) }
         _state.value = when {
             isDownloaded(context, selected) -> State.Ready(selected)
-            isDownloaded(context, AiLyricsModelVariant.BASE) -> State.Ready(AiLyricsModelVariant.BASE)
-            isDownloaded(context, AiLyricsModelVariant.TINY) -> State.Ready(AiLyricsModelVariant.TINY)
+            fallback != null -> State.Ready(fallback)
             else -> State.Missing
         }
     }
@@ -64,7 +64,7 @@ object AiLyricsModels {
     fun bestAvailableModel(context: Context): Pair<AiLyricsModelVariant, File>? {
         val preferred = AppSettings.aiLyricsModelVariant.value
         if (isDownloaded(context, preferred)) return preferred to modelFile(context, preferred)
-        for (variant in AiLyricsModelVariant.entries) {
+        for (variant in AiLyricsModelVariant.entries.reversed()) {
             if (isDownloaded(context, variant)) return variant to modelFile(context, variant)
         }
         return null

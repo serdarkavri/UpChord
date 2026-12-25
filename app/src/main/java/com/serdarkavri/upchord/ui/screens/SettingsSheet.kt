@@ -319,6 +319,7 @@ fun SettingsScreen(
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     var showTabsCustomizer by remember { mutableStateOf(false) }
     var showAiLyricsSheet by remember { mutableStateOf(false) }
+    var showAudioLanguageSheet by remember { mutableStateOf(false) }
     var showCountryPicker by remember { mutableStateOf(false) }
     var showBlockedKeywordsDialog by remember { mutableStateOf(false) }
     val contentCountryCode by AppSettings.contentCountryCode.collectAsStateWithLifecycle()
@@ -3294,6 +3295,22 @@ fun SettingsScreen(
                     onClick = onAppLanguage,
                 )
             }
+            val audioLangTitle = stringResource(R.string.preferred_audio_language)
+            val preferredAudioLang by AppSettings.preferredAudioLanguage.collectAsStateWithLifecycle()
+            row(audioLangTitle, "audio", "dub", "video", "ses", "dil", "language", "youtube") {
+                SettingsRow(
+                    icon = Icons.Rounded.Language,
+                    title = audioLangTitle,
+                    subtitle = videoLanguageLabel(preferredAudioLang),
+                    trailing = { Chevron() },
+                    onClick = { showAudioLanguageSheet = true },
+                )
+            }
+        }
+        if (showAudioLanguageSheet) {
+            AudioLanguageSettingsSheet(
+                onDismiss = { showAudioLanguageSheet = false },
+            )
         }
 
         val updateAvailable by AppUpdateChecker.available.collectAsStateWithLifecycle()
@@ -5000,6 +5017,7 @@ private fun AiLyricsSettingsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedVariant by AppSettings.aiLyricsModelVariant.collectAsStateWithLifecycle()
     val autoGenerate by AppSettings.aiLyricsAutoGenerate.collectAsStateWithLifecycle()
+    val subtitleLang by AppSettings.aiLyricsSubtitleLanguage.collectAsStateWithLifecycle()
     val modelState by AiLyricsModels.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedVariant) {
@@ -5027,18 +5045,122 @@ private fun AiLyricsSettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            SegmentedControl(
-                options = listOf(
-                    stringResource(R.string.ai_lyrics_model_tiny, AiLyricsModelVariant.TINY.approxMb),
-                    stringResource(R.string.ai_lyrics_model_base, AiLyricsModelVariant.BASE.approxMb),
-                ),
-                selectedIndex = AiLyricsModelVariant.entries.indexOf(selectedVariant),
-                onSelect = { idx ->
-                    val chosen = AiLyricsModelVariant.entries[idx]
-                    AppSettings.setAiLyricsModelVariant(chosen)
-                    AiLyricsModels.refreshState(context)
-                },
-            )
+            val fastRow = listOf(AiLyricsModelVariant.TINY, AiLyricsModelVariant.BASE)
+            val strongRow = listOf(AiLyricsModelVariant.SMALL, AiLyricsModelVariant.LARGE_V3_TURBO)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    fastRow.forEach { variant ->
+                        val active = selectedVariant == variant
+                        val label = when (variant) {
+                            AiLyricsModelVariant.TINY -> stringResource(R.string.ai_lyrics_model_tiny, variant.approxMb)
+                            AiLyricsModelVariant.BASE -> stringResource(R.string.ai_lyrics_model_base, variant.approxMb)
+                            else -> variant.id
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                )
+                                .clickable {
+                                    AppSettings.setAiLyricsModelVariant(variant)
+                                    AiLyricsModels.refreshState(context)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    strongRow.forEach { variant ->
+                        val active = selectedVariant == variant
+                        val label = when (variant) {
+                            AiLyricsModelVariant.SMALL -> stringResource(R.string.ai_lyrics_model_small, variant.approxMb)
+                            AiLyricsModelVariant.LARGE_V3_TURBO -> stringResource(R.string.ai_lyrics_model_turbo, variant.approxMb)
+                            else -> variant.id
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                )
+                                .clickable {
+                                    AppSettings.setAiLyricsModelVariant(variant)
+                                    AiLyricsModels.refreshState(context)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_lyrics_subtitle_language),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppSettings.VIDEO_LANGUAGE_OPTIONS.forEach { code ->
+                        val active = subtitleLang.equals(code, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                                )
+                                .clickable { AppSettings.setAiLyricsSubtitleLanguage(code) }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = videoLanguageLabel(code),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
 
             val isDownloaded = AiLyricsModels.isDownloaded(context, selectedVariant)
             val isDownloading = modelState is AiLyricsModels.State.Downloading
@@ -5124,6 +5246,95 @@ private fun AiLyricsSettingsSheet(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 Text(stringResource(R.string.ai_lyrics_clear_cache))
+            }
+        }
+    }
+}
+
+@Composable
+private fun videoLanguageLabel(code: String): String = when (code.lowercase(Locale.ROOT)) {
+    "auto" -> stringResource(R.string.audio_language_auto)
+    "tr" -> "Türkçe"
+    "en" -> "English"
+    "de" -> "Deutsch"
+    "es" -> "Español"
+    "fr" -> "Français"
+    "ru" -> "Русский"
+    "ar" -> "العربية"
+    "ja" -> "日本語"
+    "ko" -> "한국어"
+    "pt" -> "Português"
+    else -> code.uppercase(Locale.ROOT)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AudioLanguageSettingsSheet(
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val selected by AppSettings.preferredAudioLanguage.collectAsStateWithLifecycle()
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.preferred_audio_language),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            Text(
+                text = stringResource(R.string.preferred_audio_language_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppSettings.VIDEO_LANGUAGE_OPTIONS.forEach { code ->
+                    val active = selected.equals(code, ignoreCase = true)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (active) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            )
+                            .clickable {
+                                AppSettings.setPreferredAudioLanguage(code)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = videoLanguageLabel(code),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

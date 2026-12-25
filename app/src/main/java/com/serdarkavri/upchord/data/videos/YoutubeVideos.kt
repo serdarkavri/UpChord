@@ -3,6 +3,8 @@ package com.serdarkavri.upchord.data.videos
 import android.util.Log
 import com.serdarkavri.upchord.data.ContentFilter
 import com.serdarkavri.upchord.data.Http
+import com.serdarkavri.upchord.data.SearchRanking
+import com.serdarkavri.upchord.data.innertube.Innertube
 import com.serdarkavri.upchord.data.model.PlaybackSourceType
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
@@ -91,8 +93,11 @@ object YoutubeVideos {
                     .uppercase(Locale.ROOT)
                     .takeIf { it.length == 2 }
                     ?: locale.country.takeIf { it.isNotBlank() }
-                val langTag = locale.toLanguageTag().takeUnless { it == "und" } ?: "en"
-                val body = requestBody(query, continuation, locale, region).toString()
+                val preferredLang = Innertube.currentAudioLanguage
+                val langTag = preferredLang.takeIf { it.isNotBlank() }
+                    ?: locale.toLanguageTag().takeUnless { it == "und" }
+                    ?: "en"
+                val body = requestBody(query, continuation, locale, region, langTag).toString()
                 val request = Request.Builder()
                     .url(SEARCH_URL)
                     .header("Origin", "https://www.youtube.com")
@@ -104,7 +109,12 @@ object YoutubeVideos {
                     .build()
                 Http.client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
-                    parse(response.body?.string().orEmpty())
+                    val page = parse(response.body?.string().orEmpty())
+                    if (continuation == null && query.isNotBlank()) {
+                        page.copy(videos = SearchRanking.rankVideos(query, page.videos))
+                    } else {
+                        page
+                    }
                 }
             }.onFailure {
                 // A search that was dropped for a newer one is not a failure.
@@ -139,13 +149,14 @@ object YoutubeVideos {
         continuation: String?,
         locale: Locale,
         regionOverride: String? = null,
+        languageOverride: String? = null,
     ): JsonObject =
         buildJsonObject {
             put("context", buildJsonObject {
                 put("client", buildJsonObject {
                     put("clientName", "WEB")
                     put("clientVersion", CLIENT_VERSION)
-                    put("hl", locale.toLanguageTag().takeUnless { it == "und" } ?: "en")
+                    put("hl", languageOverride?.takeIf { it.isNotBlank() } ?: locale.toLanguageTag().takeUnless { it == "und" } ?: "en")
                     val gl = regionOverride?.takeIf { it.isNotBlank() } ?: locale.country
                     if (gl.isNotBlank()) put("gl", gl)
                 })

@@ -202,4 +202,6 @@
     <string name="ai_lyrics_generate_button">Generate with AiLyrics</string>
     <string name="ai_lyrics_downloading_model">Downloading Whisper model… %1$d%%</string>
     <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
+    <string name="video_audio_language">Idioma do áudio</string>
+    <string name="video_subtitle_language">Idioma das legendas IA</string>
 </resources>

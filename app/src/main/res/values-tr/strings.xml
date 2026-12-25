@@ -1980,4 +1980,10 @@
     <string name="lock_screen_clock_opacity_subtitle">Kilit ekranı saatinin ne kadar belirgin veya şeffaf görüneceğini ayarla</string>
     <string name="lock_screen_live_lyrics">Kilit ekranında canlı sözler</string>
     <string name="lock_screen_live_lyrics_subtitle">Senkronize şarkı sözünü medya kartının üzerinde otomatik gösterir</string>
+    <string name="preferred_audio_language">Video ve ses dili</string>
+    <string name="preferred_audio_language_subtitle">Tercih edilen YouTube ses parçası dili (istenmeyen otomatik dublajı önler)</string>
+    <string name="audio_language_auto">Orijinal / Otomatik</string>
+    <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
+    <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
+    <string name="ai_lyrics_subtitle_language">Altyazı dili</string>
 </resources>
