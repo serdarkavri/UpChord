@@ -1,6 +1,8 @@
 package com.serdarkavri.upchord.ui.lockscreen
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.MediaRouter2
@@ -48,8 +50,10 @@ import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -462,7 +466,13 @@ internal fun LockScreenPlayerScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            // Bottom Quick Action Row: Flashlight (left) & Audio Output / Waves (right)
+            // Bottom Quick Action Row: Flashlight (left), Biometric / PIN / Pattern Unlock (center), Audio Output (right)
+            val hasFingerprint = remember(context) {
+                context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+            }
+            val isSecureLock = remember(context) {
+                context.getSystemService(KeyguardManager::class.java)?.isKeyguardSecure == true
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -476,12 +486,25 @@ internal fun LockScreenPlayerScreen(
                     onClick = toggleTorch,
                 )
 
-                if (previewMode) {
-                    Text(
-                        text = stringResource(R.string.lock_screen_swipe_hint),
-                        color = Color.White.copy(alpha = 0.55f),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                // Direct system unlock trigger (Fingerprint / Face / Pattern / PIN / Password)
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.34f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (hasFingerprint && (isSecureLock || previewMode)) {
+                            Icons.Rounded.Fingerprint
+                        } else {
+                            Icons.Rounded.LockOpen
+                        },
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.94f),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
 
