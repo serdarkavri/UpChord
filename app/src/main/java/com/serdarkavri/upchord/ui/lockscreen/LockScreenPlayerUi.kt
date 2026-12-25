@@ -910,16 +910,18 @@ private fun formatLockTime(ms: Long): String {
     return String.format(Locale.US, "%d:%02d", minutes, seconds)
 }
 
-private fun setFlashlight(context: Context, on: Boolean): Boolean = runCatching {
-    val cm = context.getSystemService(CameraManager::class.java) ?: return false
-    val backFlashId = cm.cameraIdList.firstOrNull { id ->
-        val chars = cm.getCameraCharacteristics(id)
-        val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        val isBack = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
-        hasFlash && isBack
-    } ?: cm.cameraIdList.firstOrNull { id ->
-        cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-    } ?: return false
-    cm.setTorchMode(backFlashId, on)
-    true
-}.getOrDefault(false)
+private fun setFlashlight(context: Context, on: Boolean): Boolean {
+    return runCatching {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return@runCatching false
+        val backFlashId = cm.cameraIdList.firstOrNull { id ->
+            val chars = cm.getCameraCharacteristics(id)
+            val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            val isBack = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            hasFlash && isBack
+        } ?: cm.cameraIdList.firstOrNull { id ->
+            cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return@runCatching false
+        cm.setTorchMode(backFlashId, on)
+        true
+    }.getOrDefault(false)
+}
