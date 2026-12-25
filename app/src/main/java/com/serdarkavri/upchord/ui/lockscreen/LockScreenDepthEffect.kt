@@ -2,6 +2,8 @@ package com.serdarkavri.upchord.ui.lockscreen
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.serdarkavri.upchord.data.model.artworkAt
@@ -51,52 +53,100 @@ internal object LockScreenDepthEffect {
 
     private data class CacheEntry(val cutout: ImageBitmap?)
 
-    private val luminanceCache = object : LinkedHashMap<String, Float>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean {
+    data class ClockBandAnalysis(
+        val luminance: Float = 0.15f,
+        val isBrightTop: Boolean = false,
+        val adaptiveColor: Color = Color.White,
+        val haloColor: Color = Color(0x9E000000),
+    )
+
+    private val analysisCache = object : LinkedHashMap<String, ClockBandAnalysis>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ClockBandAnalysis>?): Boolean {
             return size > 16
         }
     }
 
     /**
-     * Measures average perceived luminance (0f = pure black .. 1f = pure white)
-     * in the top clock band (y = 4%..34%, x = 15%..85%) so the lock screen clock
-     * automatically switches between crisp light and rich dark tones for high contrast.
+     * Analyzes the visible center-top clock band (x = 24%..76%, y = 3%..26%) of the
+     * cropped album cover to derive a high-contrast artwork-harmonized clock color
+     * and opposing readability halo.
      */
-    suspend fun measureTopBandLuminance(context: Context, artworkUrl: String?): Float {
-        if (artworkUrl.isNullOrBlank()) return 0.15f
-        synchronized(luminanceCache) {
-            luminanceCache[artworkUrl]?.let { return it }
+    suspend fun analyzeClockBand(context: Context, artworkUrl: String?): ClockBandAnalysis {
+        if (artworkUrl.isNullOrBlank()) return ClockBandAnalysis()
+        synchronized(analysisCache) {
+            analysisCache[artworkUrl]?.let { return it }
         }
-        val bmp = IslandArtwork.bitmap(context, artworkUrl, 96) ?: return 0.15f
-        val lum = withContext(Dispatchers.Default) {
+        val bmp = IslandArtwork.bitmap(context, artworkUrl, 96) ?: return ClockBandAnalysis()
+        val result = withContext(Dispatchers.Default) {
             val w = bmp.width
             val h = bmp.height
-            if (w <= 0 || h <= 0) return@withContext 0.15f
-            val y0 = (h * 0.04f).roundToInt().coerceIn(0, h - 1)
-            val y1 = (h * 0.34f).roundToInt().coerceIn(y0 + 1, h)
-            val x0 = (w * 0.15f).roundToInt().coerceIn(0, w - 1)
-            val x1 = (w * 0.85f).roundToInt().coerceIn(x0 + 1, w)
+            if (w <= 0 || h <= 0) return@withContext ClockBandAnalysis()
+            val y0 = (h * 0.03f).roundToInt().coerceIn(0, h - 1)
+            val y1 = (h * 0.26f).roundToInt().coerceIn(y0 + 1, h)
+            val x0 = (w * 0.24f).roundToInt().coerceIn(0, w - 1)
+            val x1 = (w * 0.76f).roundToInt().coerceIn(x0 + 1, w)
             val pixels = IntArray(w * h)
             bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-            var sum = 0.0
+            var lumSum = 0.0
+            var rSum = 0L
+            var gSum = 0L
+            var bSum = 0L
+            var brightPx = 0
             var count = 0
             for (y in y0 until y1) {
                 val row = y * w
                 for (x in x0 until x1) {
                     val c = pixels[row + x]
-                    val r = ((c ushr 16) and 0xFF) / 255.0
-                    val g = ((c ushr 8) and 0xFF) / 255.0
-                    val b = (c and 0xFF) / 255.0
-                    sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    val r = (c ushr 16) and 0xFF
+                    val g = (c ushr 8) and 0xFF
+                    val b = c and 0xFF
+                    rSum += r
+                    gSum += g
+                    bSum += b
+                    val lum = 0.2126 * (r / 255.0) + 0.7152 * (g / 255.0) + 0.0722 * (b / 255.0)
+                    lumSum += lum
+                    if (lum >= 0.62) brightPx++
                     count++
                 }
             }
-            if (count > 0) (sum / count).toFloat().coerceIn(0f, 1f) else 0.15f
+            if (count == 0) return@withContext ClockBandAnalysis()
+            val avgLum = (lumSum / count).toFloat().coerceIn(0f, 1f)
+            val brightRatio = brightPx.toFloat() / count.toFloat()
+            val isBrightTop = avgLum >= 0.44f || brightRatio >= 0.34f
+
+            val avgR = (rSum / count).toInt().coerceIn(0, 255)
+            val avgG = (gSum / count).toInt().coerceIn(0, 255)
+            val avgB = (bSum / count).toInt().coerceIn(0, 255)
+            val hsv = FloatArray(3)
+            AndroidColor.RGBToHSV(avgR, avgG, avgB, hsv)
+            val complementaryHue = (hsv[0] + 180f) % 360f
+
+            val adaptiveColor = if (isBrightTop) {
+                // Rich deep artwork-complementary ink (e.g., deep midnight navy on orange/white covers)
+                val targetSat = if (hsv[1] > 0.18f) 0.52f else 0.14f
+                Color(AndroidColor.HSVToColor(floatArrayOf(complementaryHue, targetSat, 0.14f)))
+            } else {
+                // Luminous artwork-tinted pastel ivory on dark covers
+                val targetSat = if (hsv[1] > 0.18f) 0.18f else 0.04f
+                Color(AndroidColor.HSVToColor(floatArrayOf(hsv[0], targetSat, 0.99f)))
+            }
+            val haloColor = if (isBrightTop) {
+                Color.White.copy(alpha = 0.76f)
+            } else {
+                Color.Black.copy(alpha = 0.64f)
+            }
+
+            ClockBandAnalysis(
+                luminance = avgLum,
+                isBrightTop = isBrightTop,
+                adaptiveColor = adaptiveColor,
+                haloColor = haloColor,
+            )
         }
-        synchronized(luminanceCache) {
-            luminanceCache[artworkUrl] = lum
+        synchronized(analysisCache) {
+            analysisCache[artworkUrl] = result
         }
-        return lum
+        return result
     }
 
     private val cache = object : LinkedHashMap<String, CacheEntry>(MAX_CACHE, 0.75f, true) {
@@ -242,7 +292,26 @@ internal object LockScreenDepthEffect {
             }
         }
         val fgRatio = if (totalClockPx > 0) fgCount.toFloat() / totalClockPx.toFloat() else 0f
-        if (fgRatio < 0.04f || fgRatio > 0.52f) {
+        if (fgRatio < 0.04f || fgRatio > 0.44f) {
+            return null
+        }
+
+        // Guard against top-edge title banners (e.g. big typography across y = 0%..16%)
+        // that would cover the clock digits instead of a portrait rising from below.
+        val crownBottom = (h * 0.16f).roundToInt().coerceIn(2, h)
+        val crownLeft = (w * 0.22f).roundToInt().coerceIn(0, w - 1)
+        val crownRight = (w * 0.78f).roundToInt().coerceIn(crownLeft + 1, w)
+        var crownFg = 0
+        var crownTotal = 0
+        for (y in 0 until crownBottom) {
+            val row = y * w
+            for (x in crownLeft until crownRight) {
+                crownTotal++
+                if (!isBg[row + x]) crownFg++
+            }
+        }
+        val crownFgRatio = if (crownTotal > 0) crownFg.toFloat() / crownTotal.toFloat() else 0f
+        if (crownFgRatio > 0.16f) {
             return null
         }
 
