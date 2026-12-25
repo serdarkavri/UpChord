@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -774,11 +775,13 @@ internal fun AndroidMusicVideo(
         onDispose { release?.invoke() }
     }
 
-    val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
-    val frameOn by MusicVideoEngine.frameOn.collectAsStateWithLifecycle()
-    val aspect by MusicVideoEngine.aspect.collectAsStateWithLifecycle()
+    // Use lifecycle-agnostic collectAsState so PiP surfaces (forceForeground = true)
+    // still receive frameOn/shown updates even when OEMs briefly drop lifecycle below STARTED.
+    val shown by MusicVideoEngine.shownVideoId.collectAsState()
+    val frameOn by MusicVideoEngine.frameOn.collectAsState()
+    val aspect by MusicVideoEngine.aspect.collectAsState()
     val rendered = view != null && frameOn === view && shown == videoId
-    val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
+    val playing by MusicVideoEngine.playing.collectAsState()
 
     // A video being watched keeps the screen awake, as any video player does —
     // only while it plays, and only on the surface its frames are reaching.

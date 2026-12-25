@@ -125,6 +125,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.serdarkavri.upchord.auth.DiscordLoginScreen
@@ -541,9 +542,9 @@ class MainActivity : AppCompatActivity() {
                     // and every bar would only be scaled into it. Laid over the
                     // app rather than swapped for it, so nothing underneath is
                     // torn down and rebuilt when the window is expanded again.
-                    val inPictureInPicture by PictureInPicture.inPictureInPicture.collectAsStateWithLifecycle()
+                    val inPictureInPicture by PictureInPicture.inPictureInPicture.collectAsState()
                     if (inPictureInPicture) {
-                        val pictureInPictureVideo by PictureInPicture.videoId.collectAsStateWithLifecycle()
+                        val pictureInPictureVideo by PictureInPicture.videoId.collectAsState()
                         PictureInPictureVideo(pictureInPictureVideo)
                     }
                 }
@@ -5018,7 +5019,11 @@ private fun UpChordApp(
             )
         }
         // ---- Now Playing ----
-        if (playerRaised) {
+        // ModalBottomSheet hosts its own Android Dialog window above the activity's
+        // root Box; hide that window while in Picture-in-Picture so the full-bleed
+        // PictureInPictureVideo layer is never obscured by the player sheet UI.
+        val inPictureInPicture by PictureInPicture.inPictureInPicture.collectAsState()
+        if (playerRaised && !inPictureInPicture) {
             // What rememberModalBottomSheetState builds, but able to start open,
             // and with every hide routed through [playerSheetMotion] — a drag
             // released low, a back press, a tap on the scrim. Refused here and
