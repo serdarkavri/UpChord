@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * 3. Bilinearly upsample the smooth alpha mask back onto the full-resolution bitmap
  *    (upper 58% band only) so hair/edges stay crisp at native phone resolution.
  */
-private val MZSTATIC_SIZE_REGEX = Regex("/\d+x\d+(bb\.[a-zA-Z0-9]+)$")
+private val MZSTATIC_SIZE_REGEX = Regex("""/\d+x\d+(bb\.[a-zA-Z0-9]+)$""")
 
 /**
  * Full-bleed 9:20 lock screens crop a square cover vertically, so a 1200px cover still
@@ -38,7 +38,7 @@ internal fun lockScreenFullResArtworkUrl(url: String?): String? {
     if (url.isNullOrBlank()) return null
     val upgraded = url.artworkAt(2400) ?: url
     return if (upgraded.contains("mzstatic.com", ignoreCase = true)) {
-        upgraded.replace(MZSTATIC_SIZE_REGEX, "/2400x2400$1")
+        upgraded.replace(MZSTATIC_SIZE_REGEX, "/2400x2400\$1")
     } else {
         upgraded
     }
