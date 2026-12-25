@@ -1968,4 +1968,20 @@
     <string name="lock_screen_preview_subtitle">เปิดตัวอย่างเต็มหน้าจอและลองรูปแบบนาฬิกา</string>
     <string name="lock_screen_swipe_hint">ปัดขึ้นเพื่อปิด</string>
     <string name="lock_screen_no_lyrics">ไม่มีเนื้อเพลง</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">ฟอนต์นาฬิกา</string>
+    <string name="lock_screen_clock_font_subtitle">เลือกรูปแบบตัวอักษรสำหรับนาฬิกาหน้าจอล็อก</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">สีนาฬิกา</string>
+    <string name="lock_screen_clock_color_subtitle">สีขาว สีจากปกอัลบั้ม หรือไล่ระดับสี</string>
+    <string name="lock_screen_color_white">ขาว</string>
+    <string name="lock_screen_color_album">อัลบั้ม</string>
+    <string name="lock_screen_color_gradient">ไล่สี</string>
+    <string name="lock_screen_depth_effect">เอฟเฟกต์ความลึก</string>
+    <string name="lock_screen_depth_effect_subtitle">วางวัตถุด้านหน้าทับบนตัวเลขนาฬิกา</string>
 </resources>

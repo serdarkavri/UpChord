@@ -1935,4 +1935,20 @@
     <string name="lock_screen_preview_subtitle">Apri l’anteprima a schermo intero e prova gli stili</string>
     <string name="lock_screen_swipe_hint">Scorri verso l’alto per chiudere</string>
     <string name="lock_screen_no_lyrics">Nessun testo disponibile</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Carattere orologio</string>
+    <string name="lock_screen_clock_font_subtitle">Scegli lo stile tipografico per l\'orologio</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Colore orologio</string>
+    <string name="lock_screen_clock_color_subtitle">Bianco vetro, colore album o sfumatura</string>
+    <string name="lock_screen_color_white">Bianco</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Sfumato</string>
+    <string name="lock_screen_depth_effect">Effetto profondità</string>
+    <string name="lock_screen_depth_effect_subtitle">Porta il soggetto in primo piano davanti all\'orologio</string>
 </resources>

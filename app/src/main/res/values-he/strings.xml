@@ -2001,4 +2001,20 @@
     <string name="lock_screen_preview_subtitle">פתח תצוגה מקדימה במסך מלא ובדוק סגנונות שעון</string>
     <string name="lock_screen_swipe_hint">החלק למעלה לסגירה</string>
     <string name="lock_screen_no_lyrics">אין מילים זמינות</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">גופן השעון</string>
+    <string name="lock_screen_clock_font_subtitle">בחר את סגנון הגופן לשעון במסך הנעילה</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">צבע השעון</string>
+    <string name="lock_screen_clock_color_subtitle">לבן זכוכית, צבע האלבום או מעבר צבעים</string>
+    <string name="lock_screen_color_white">לבן</string>
+    <string name="lock_screen_color_album">אלבום</string>
+    <string name="lock_screen_color_gradient">מדורג</string>
+    <string name="lock_screen_depth_effect">אפקט עומק</string>
+    <string name="lock_screen_depth_effect_subtitle">מציב את הנושא המרכזי לפני השעון</string>
 </resources>

@@ -1997,4 +1997,20 @@
     <string name="lock_screen_preview_subtitle">Ouvrir l’aperçu plein écran et tester les styles d’horloge</string>
     <string name="lock_screen_swipe_hint">Balayez vers le haut pour fermer</string>
     <string name="lock_screen_no_lyrics">Aucune parole disponible</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Police de l\'horloge</string>
+    <string name="lock_screen_clock_font_subtitle">Choisissez la typographie de l\'horloge sur l\'écran verrouillé</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Couleur de l\'horloge</string>
+    <string name="lock_screen_clock_color_subtitle">Blanc verre, teinte de l\'album ou dégradé</string>
+    <string name="lock_screen_color_white">Blanc</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Dégradé</string>
+    <string name="lock_screen_depth_effect">Effet de profondeur</string>
+    <string name="lock_screen_depth_effect_subtitle">Place le sujet au premier plan devant l\'horloge</string>
 </resources>

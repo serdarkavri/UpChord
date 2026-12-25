@@ -2043,4 +2043,20 @@
     <string name="lock_screen_preview_subtitle">Otwórz pełnoekranowy podgląd i przetestuj style zegara</string>
     <string name="lock_screen_swipe_hint">Przesuń w górę, aby zamknąć</string>
     <string name="lock_screen_no_lyrics">Brak tekstu utworu</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Czcionka zegara</string>
+    <string name="lock_screen_clock_font_subtitle">Wybierz krój pisma dla zegara na ekranie blokady</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Kolor zegara</string>
+    <string name="lock_screen_clock_color_subtitle">Biały, kolor okładki lub gradient</string>
+    <string name="lock_screen_color_white">Biały</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Gradient</string>
+    <string name="lock_screen_depth_effect">Efekt głębi</string>
+    <string name="lock_screen_depth_effect_subtitle">Wyświetla obiekt z okładki przed zegarem</string>
 </resources>

@@ -1962,4 +1962,20 @@
     <string name="lock_screen_preview_subtitle">Buka pratinjau layar penuh dan coba gaya jam sekarang</string>
     <string name="lock_screen_swipe_hint">Usap ke atas untuk menutup</string>
     <string name="lock_screen_no_lyrics">Lirik tidak tersedia</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Font jam</string>
+    <string name="lock_screen_clock_font_subtitle">Pilih gaya tipografi untuk jam layar kunci</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Warna jam</string>
+    <string name="lock_screen_clock_color_subtitle">Putih kaca, warna album, atau gradien</string>
+    <string name="lock_screen_color_white">Putih</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Gradien</string>
+    <string name="lock_screen_depth_effect">Efek kedalaman</string>
+    <string name="lock_screen_depth_effect_subtitle">Menempatkan subjek utama di depan jam</string>
 </resources>

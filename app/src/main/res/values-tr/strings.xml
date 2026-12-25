@@ -1948,4 +1948,20 @@
     <string name="lock_screen_preview_subtitle">Tam ekran önizlemeyi aç ve saat stillerini şimdi dene</string>
     <string name="lock_screen_swipe_hint">Kapatmak için yukarı kaydır</string>
     <string name="lock_screen_no_lyrics">Şarkı sözü bulunamadı</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Saat yazı tipi</string>
+    <string name="lock_screen_clock_font_subtitle">Kilit ekranı saati için tipografi stilini seç</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Saat rengi</string>
+    <string name="lock_screen_clock_color_subtitle">Saati beyaz cam, albüm rengi veya gradyanla renklendir</string>
+    <string name="lock_screen_color_white">Beyaz</string>
+    <string name="lock_screen_color_album">Albüm</string>
+    <string name="lock_screen_color_gradient">Gradyan</string>
+    <string name="lock_screen_depth_effect">Derinlik efekti (Depth)</string>
+    <string name="lock_screen_depth_effect_subtitle">Kapaktaki ön plan öznesini saatin önüne taşıyarak derinlik katar</string>
 </resources>

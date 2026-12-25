@@ -446,8 +446,14 @@ object AppSettings {
     val dynamicIslandPlus = MutableStateFlow(false)
     /** Full-screen iOS-style Lock Screen Music Player over the keyguard while playing. */
     val lockScreenPlayer = MutableStateFlow(false)
-    /** Lock Screen clock layout: 0 Compact top row, 1 Large Liquid Glass clock. */
+    /** Lock Screen clock layout: 0 Compact, 1 Liquid Glass, 2 iOS Classic, 3 Material Expressive. */
     val lockScreenClockStyle = MutableStateFlow(1)
+    /** Lock Screen clock font: 0 iOS (SF Pro), 1 Expressive, 2 Serif, 3 Monospace. */
+    val lockScreenClockFont = MutableStateFlow(0)
+    /** Lock Screen clock color mode: 0 White/Glass, 1 Album tint, 2 Gradient. */
+    val lockScreenClockColor = MutableStateFlow(0)
+    /** Whether foreground subject cutout is layered over the lock screen clock (iOS Depth Effect). */
+    val lockScreenDepthEffect = MutableStateFlow(true)
     /** Whether Lyrics Share video export includes song audio (Sesli/Sessiz). */
     val lyricsShareAudio = MutableStateFlow(true)
     /** Country/region override (`gl`) for Content Preferences; empty means system default. */
@@ -1368,7 +1374,10 @@ object AppSettings {
             .coerceIn(IslandConfig.BAR_ANIM_IOS_WAVE, IslandConfig.BAR_ANIM_ORBIT_RING)
         dynamicIslandPlus.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_PLUS, false)
         lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
-        lockScreenClockStyle.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_STYLE, 1).coerceIn(0, 1)
+        lockScreenClockStyle.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_STYLE, 1).coerceIn(0, 3)
+        lockScreenClockFont.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_FONT, 0).coerceIn(0, 3)
+        lockScreenClockColor.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_COLOR, 0).coerceIn(0, 2)
+        lockScreenDepthEffect.value = prefs.getBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, true)
         lyricsShareAudio.value = prefs.getBoolean(KEY_LYRICS_SHARE_AUDIO, true)
         contentCountryCode.value = prefs.getString(KEY_CONTENT_COUNTRY_CODE, "").orEmpty().trim().uppercase(java.util.Locale.ROOT)
         contentKeywordFilterEnabled.value = prefs.getBoolean(KEY_CONTENT_KEYWORD_FILTER_ENABLED, true)
@@ -2656,9 +2665,26 @@ object AppSettings {
     }
 
     fun setLockScreenClockStyle(value: Int) {
-        val style = value.coerceIn(0, 1)
+        val style = value.coerceIn(0, 3)
         lockScreenClockStyle.value = style
         prefs.edit().putInt(KEY_LOCK_SCREEN_CLOCK_STYLE, style).apply()
+    }
+
+    fun setLockScreenClockFont(value: Int) {
+        val font = value.coerceIn(0, 3)
+        lockScreenClockFont.value = font
+        prefs.edit().putInt(KEY_LOCK_SCREEN_CLOCK_FONT, font).apply()
+    }
+
+    fun setLockScreenClockColor(value: Int) {
+        val mode = value.coerceIn(0, 2)
+        lockScreenClockColor.value = mode
+        prefs.edit().putInt(KEY_LOCK_SCREEN_CLOCK_COLOR, mode).apply()
+    }
+
+    fun setLockScreenDepthEffect(value: Boolean) {
+        lockScreenDepthEffect.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, value).apply()
     }
 
     fun setLyricsShareAudio(value: Boolean) {
@@ -3504,6 +3530,9 @@ object AppSettings {
     private const val KEY_DYNAMIC_ISLAND_SPEED = "dynamic_island_speed"
     private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
     private const val KEY_LOCK_SCREEN_CLOCK_STYLE = "lock_screen_clock_style"
+    private const val KEY_LOCK_SCREEN_CLOCK_FONT = "lock_screen_clock_font"
+    private const val KEY_LOCK_SCREEN_CLOCK_COLOR = "lock_screen_clock_color"
+    private const val KEY_LOCK_SCREEN_DEPTH_EFFECT = "lock_screen_depth_effect"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"

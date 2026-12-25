@@ -2001,4 +2001,20 @@
     <string name="lock_screen_preview_subtitle">Abrir prévia em tela cheia e testar estilos de relógio</string>
     <string name="lock_screen_swipe_hint">Deslize para cima para fechar</string>
     <string name="lock_screen_no_lyrics">Nenhuma letra disponível</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Fonte do relógio</string>
+    <string name="lock_screen_clock_font_subtitle">Escolha o estilo tipográfico do relógio</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Cor do relógio</string>
+    <string name="lock_screen_clock_color_subtitle">Branco vidro, cor do álbum ou gradiente</string>
+    <string name="lock_screen_color_white">Branco</string>
+    <string name="lock_screen_color_album">Álbum</string>
+    <string name="lock_screen_color_gradient">Gradiente</string>
+    <string name="lock_screen_depth_effect">Efeito de profundidade</string>
+    <string name="lock_screen_depth_effect_subtitle">Coloca o assunto principal à frente do relógio</string>
 </resources>

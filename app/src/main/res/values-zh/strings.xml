@@ -1962,4 +1962,20 @@
     <string name="lock_screen_preview_subtitle">打开全屏预览并测试时钟样式</string>
     <string name="lock_screen_swipe_hint">向上滑动关闭</string>
     <string name="lock_screen_no_lyrics">暂无歌词</string>
+    <string name="lock_screen_clock_liquid_glass">液态玻璃</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">时钟字体</string>
+    <string name="lock_screen_clock_font_subtitle">选择锁屏时钟的字体样式</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">衬线</string>
+    <string name="lock_screen_font_mono">等宽</string>
+    <string name="lock_screen_clock_color">时钟颜色</string>
+    <string name="lock_screen_clock_color_subtitle">纯白玻璃、专辑取色或渐变色</string>
+    <string name="lock_screen_color_white">纯白</string>
+    <string name="lock_screen_color_album">专辑</string>
+    <string name="lock_screen_color_gradient">渐变</string>
+    <string name="lock_screen_depth_effect">景深效果</string>
+    <string name="lock_screen_depth_effect_subtitle">将封面主体置于时钟前方呈现立体层次</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +76,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -84,6 +89,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,13 +97,19 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Size as CoilSize
 import com.serdarkavri.upchord.R
+import com.serdarkavri.upchord.data.model.PLAYER_ART_PX
+import com.serdarkavri.upchord.data.model.artworkAt
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsRepository
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.ui.island.IslandArtwork
 import com.serdarkavri.upchord.ui.island.IslandPlayer
+import com.serdarkavri.upchord.ui.theme.SFProDisplayLegacy
 import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -108,7 +120,8 @@ import kotlin.math.roundToInt
 /**
  * Full-screen iOS 26 / BitChord-style Lock Screen Music Player UI:
  * - Full-bleed edge-to-edge album artwork with dynamic palette scrim
- * - Switchable top clock (Compact top bar vs. Large Liquid Glass depth clock)
+ * - Customizable top clock (Compact, Liquid Glass, iOS Classic, Material Expressive)
+ *   with selectable font family, color mode, and true on-device Depth Effect layering
  * - Frosted glass bottom media card with interactive scrubber, star, prev/play/next, and synced lyrics
  * - Bottom-left Flashlight quick toggle & bottom-right Audio Output switcher + swipe-up home bar
  */
@@ -122,6 +135,9 @@ internal fun LockScreenPlayerScreen(
     val track by DynamicIsland.currentTrack.collectAsState()
     val controllerPlaying by IslandPlayer.playing.collectAsState()
     val clockStyle by AppSettings.lockScreenClockStyle.collectAsState()
+    val clockFont by AppSettings.lockScreenClockFont.collectAsState()
+    val clockColorMode by AppSettings.lockScreenClockColor.collectAsState()
+    val depthEnabled by AppSettings.lockScreenDepthEffect.collectAsState()
 
     val isPlaying = controllerPlaying ?: track.isPlaying
 
@@ -150,10 +166,15 @@ internal fun LockScreenPlayerScreen(
         }
     }
 
-    // Dynamic palette accent from album artwork for the bottom glass glow
+    // Always upgrade thumbnail URLs (e.g. w120-h120 / hqdefault) to full 1200px / maxresdefault quality
+    val highResArtworkUrl = remember(track.artworkUrl) {
+        track.artworkUrl.artworkAt(PLAYER_ART_PX) ?: track.artworkUrl
+    }
+
+    // Dynamic palette accent from album artwork for the bottom glass glow & adaptive clock color
     var rawTint by remember { mutableStateOf(Color(0xFF141822)) }
-    LaunchedEffect(track.artworkUrl) {
-        val url = track.artworkUrl
+    LaunchedEffect(highResArtworkUrl) {
+        val url = highResArtworkUrl
         rawTint = if (url.isNullOrBlank()) {
             Color(0xFF141822)
         } else {
@@ -165,6 +186,16 @@ internal fun LockScreenPlayerScreen(
         animationSpec = tween(durationMillis = 550),
         label = "lockScreenTint",
     )
+
+    // On-device foreground subject cutout for iOS-style Depth Effect (full high-res cutout)
+    var depthCutout by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(highResArtworkUrl, depthEnabled) {
+        depthCutout = if (depthEnabled && !highResArtworkUrl.isNullOrBlank()) {
+            LockScreenDepthEffect.extractForeground(context, highResArtworkUrl)
+        } else {
+            null
+        }
+    }
 
     // Synced lyrics state (loaded on demand when the quote-bubble button is tapped)
     var showLyrics by remember { mutableStateOf(false) }
@@ -221,6 +252,17 @@ internal fun LockScreenPlayerScreen(
         (frac * durationMs.coerceAtLeast(1L)).toLong()
     } ?: positionMs
 
+    val showDepthLayer = depthEnabled &&
+        depthCutout != null &&
+        clockStyle != LockScreenController.CLOCK_COMPACT &&
+        !showLyrics
+
+    val clockHitHeight = when (clockStyle) {
+        LockScreenController.CLOCK_COMPACT -> 56.dp
+        LockScreenController.CLOCK_MATERIAL_EXPRESSIVE -> 224.dp
+        else -> 148.dp
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -243,16 +285,23 @@ internal fun LockScreenPlayerScreen(
                 )
             },
     ) {
-        // 1. Full-bleed edge-to-edge album artwork background
+        // 1. Full-bleed edge-to-edge full-resolution album artwork background
         AnimatedContent(
-            targetState = track.artworkUrl,
+            targetState = highResArtworkUrl,
             transitionSpec = { fadeIn(tween(420)) togetherWith fadeOut(tween(420)) },
             label = "lockArtBackground",
             modifier = Modifier.fillMaxSize(),
         ) { artUrl ->
             if (!artUrl.isNullOrBlank()) {
+                val artRequest = remember(artUrl, context) {
+                    ImageRequest.Builder(context)
+                        .data(artUrl)
+                        .size(CoilSize.ORIGINAL)
+                        .precision(Precision.EXACT)
+                        .build()
+                }
                 AsyncImage(
-                    model = artUrl,
+                    model = artRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -287,7 +336,65 @@ internal fun LockScreenPlayerScreen(
                 ),
         )
 
-        // 3. Foreground column: Top clock + optional lyrics + bottom glass card + quick actions
+        // 3. Primary Clock layer (sits behind the foreground subject cutout when Depth Effect is active)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LockScreenClockHeader(
+                nowMillis = nowMillis,
+                clockStyle = clockStyle,
+                clockFont = clockFont,
+                clockColorMode = clockColorMode,
+                artworkTint = artworkTint,
+                specularGhost = false,
+            )
+        }
+
+        // 4. True Depth Effect foreground subject cutout layered cleanly OVER the clock
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showDepthLayer,
+            enter = fadeIn(tween(320)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            depthCutout?.let { cutout ->
+                Image(
+                    bitmap = cutout,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        // 5. Subtle specular readability rim over the cutout so overlapped digits stay effortless to read
+        if (showDepthLayer) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .alpha(0.18f),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                LockScreenClockHeader(
+                    nowMillis = nowMillis,
+                    clockStyle = clockStyle,
+                    clockFont = clockFont,
+                    clockColorMode = clockColorMode,
+                    artworkTint = artworkTint,
+                    specularGhost = true,
+                )
+            }
+        }
+
+        // 6. Interactive Foreground Column: clock tap zone + optional lyrics + bottom glass card + quick actions
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -296,18 +403,19 @@ internal fun LockScreenPlayerScreen(
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Clock & Date (tap to switch between Compact and Large Liquid Glass clock)
-            LockScreenClockHeader(
-                nowMillis = nowMillis,
-                clockStyle = clockStyle,
-                onToggleStyle = {
-                    val next = if (clockStyle == LockScreenController.CLOCK_LARGE_GLASS) {
-                        LockScreenController.CLOCK_COMPACT
-                    } else {
-                        LockScreenController.CLOCK_LARGE_GLASS
-                    }
-                    AppSettings.setLockScreenClockStyle(next)
-                },
+            // Transparent tap zone over the clock to cycle all 4 clock styles
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(clockHitHeight)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            val next = (clockStyle + 1) % LockScreenController.CLOCK_STYLE_COUNT
+                            AppSettings.setLockScreenClockStyle(next)
+                        },
+                    ),
             )
 
             // Middle area: synced lyrics when open, otherwise clean open artwork
@@ -331,7 +439,7 @@ internal fun LockScreenPlayerScreen(
                 }
             }
 
-            // 4. Frosted Liquid Glass Media Control Card
+            // Frosted Liquid Glass Media Control Card
             LockScreenMediaCard(
                 track = track,
                 isPlaying = isPlaying,
@@ -356,7 +464,7 @@ internal fun LockScreenPlayerScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            // 5. Bottom Quick Action Row: Flashlight (left) & Audio Output / Waves (right)
+            // Bottom Quick Action Row: Flashlight (left) & Audio Output / Waves (right)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -397,7 +505,7 @@ internal fun LockScreenPlayerScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // 6. iOS-style bottom home indicator bar
+            // iOS-style bottom home indicator bar
             Box(
                 modifier = Modifier
                     .width(134.dp)
@@ -439,11 +547,71 @@ internal fun LockScreenPlayerScreen(
     }
 }
 
+private fun resolveClockFontFamily(clockFont: Int): FontFamily {
+    return when (clockFont) {
+        LockScreenController.FONT_EXPRESSIVE -> FontFamily.SansSerif
+        LockScreenController.FONT_SERIF -> FontFamily.Serif
+        LockScreenController.FONT_MONO -> FontFamily.Monospace
+        else -> SFProDisplayLegacy
+    }
+}
+
+private fun resolveClockBaseColor(clockColorMode: Int, artworkTint: Color): Color {
+    return when (clockColorMode) {
+        LockScreenController.COLOR_ALBUM -> lerp(artworkTint, Color.White, 0.62f)
+        LockScreenController.COLOR_GRADIENT -> lerp(artworkTint, Color.White, 0.36f)
+        else -> Color.White
+    }
+}
+
+private fun resolveClockBrush(
+    clockColorMode: Int,
+    artworkTint: Color,
+    isLiquidGlass: Boolean,
+): Brush {
+    val pastelTint = lerp(artworkTint, Color.White, 0.56f)
+    val deepTint = lerp(artworkTint, Color.White, 0.28f)
+    return if (isLiquidGlass) {
+        when (clockColorMode) {
+            LockScreenController.COLOR_ALBUM -> Brush.verticalGradient(
+                0.0f to pastelTint.copy(alpha = 0.78f),
+                0.52f to pastelTint.copy(alpha = 0.42f),
+                1.0f to deepTint.copy(alpha = 0.18f),
+            )
+            LockScreenController.COLOR_GRADIENT -> Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.84f),
+                0.55f to pastelTint.copy(alpha = 0.48f),
+                1.0f to deepTint.copy(alpha = 0.24f),
+            )
+            else -> Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.78f),
+                0.52f to Color.White.copy(alpha = 0.42f),
+                1.0f to Color.White.copy(alpha = 0.18f),
+            )
+        }
+    } else {
+        when (clockColorMode) {
+            LockScreenController.COLOR_ALBUM -> Brush.verticalGradient(
+                listOf(pastelTint, lerp(pastelTint, Color.White, 0.22f)),
+            )
+            LockScreenController.COLOR_GRADIENT -> Brush.verticalGradient(
+                listOf(Color.White, pastelTint, deepTint),
+            )
+            else -> Brush.verticalGradient(
+                listOf(Color.White, Color.White.copy(alpha = 0.92f)),
+            )
+        }
+    }
+}
+
 @Composable
 private fun LockScreenClockHeader(
     nowMillis: Long,
     clockStyle: Int,
-    onToggleStyle: () -> Unit,
+    clockFont: Int,
+    clockColorMode: Int,
+    artworkTint: Color,
+    specularGhost: Boolean,
 ) {
     val context = LocalContext.current
     val is24h = remember(context) { DateFormat.is24HourFormat(context) }
@@ -451,10 +619,18 @@ private fun LockScreenClockHeader(
     val timeText = remember(nowMillis / 1_000L, is24h, locale) {
         SimpleDateFormat(if (is24h) "H:mm" else "h:mm", locale).format(Date(nowMillis))
     }
+    val hourText = remember(nowMillis / 1_000L, is24h, locale) {
+        SimpleDateFormat(if (is24h) "HH" else "hh", locale).format(Date(nowMillis))
+    }
+    val minuteText = remember(nowMillis / 1_000L, locale) {
+        SimpleDateFormat("mm", locale).format(Date(nowMillis))
+    }
     val dateText = remember(nowMillis / 60_000L, locale) {
         SimpleDateFormat("EEE, d MMM", locale).format(Date(nowMillis))
     }
 
+    val fontFamily = remember(clockFont) { resolveClockFontFamily(clockFont) }
+    val baseColor = resolveClockBaseColor(clockColorMode, artworkTint)
     val shadow = remember {
         Shadow(
             color = Color.Black.copy(alpha = 0.45f),
@@ -463,23 +639,14 @@ private fun LockScreenClockHeader(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onToggleStyle,
-            ),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        AnimatedContent(
-            targetState = clockStyle,
-            transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
-            label = "lockClockStyle",
-        ) { style ->
-            if (style == LockScreenController.CLOCK_COMPACT) {
-                // Style 0: Compact single-line header ("5:36   Thu, 24 Dec")
+    AnimatedContent(
+        targetState = clockStyle,
+        transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
+        label = "lockClockStyle",
+    ) { style ->
+        when (style) {
+            LockScreenController.CLOCK_COMPACT -> {
+                // Style 0: Compact single-line header ("10:30   Cum, 25 Ara")
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -490,7 +657,8 @@ private fun LockScreenClockHeader(
                     Text(
                         text = timeText,
                         style = TextStyle(
-                            color = Color.White,
+                            color = baseColor,
+                            fontFamily = fontFamily,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
@@ -501,15 +669,19 @@ private fun LockScreenClockHeader(
                     Text(
                         text = dateText,
                         style = TextStyle(
-                            color = Color.White.copy(alpha = 0.80f),
+                            color = baseColor.copy(alpha = 0.82f),
+                            fontFamily = fontFamily,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             shadow = shadow,
                         ),
                     )
                 }
-            } else {
-                // Style 1: Large Liquid Glass Depth Clock ("Thu, 24 Dec" + giant glass "5:39")
+            }
+
+            LockScreenController.CLOCK_IOS_CLASSIC -> {
+                // Style 2: Crisp classic iOS bold clock
+                val solidBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -519,8 +691,9 @@ private fun LockScreenClockHeader(
                     Text(
                         text = dateText,
                         style = TextStyle(
-                            color = Color.White.copy(alpha = 0.92f),
-                            fontSize = 18.sp,
+                            color = baseColor.copy(alpha = 0.94f),
+                            fontFamily = fontFamily,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.SemiBold,
                             shadow = shadow,
                         ),
@@ -529,23 +702,183 @@ private fun LockScreenClockHeader(
                     Text(
                         text = timeText,
                         style = TextStyle(
-                            brush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.78f),
-                                0.52f to Color.White.copy(alpha = 0.44f),
-                                1.0f to Color.White.copy(alpha = 0.22f),
-                            ),
-                            fontSize = 94.sp,
-                            lineHeight = 94.sp,
-                            letterSpacing = (-3.5).sp,
-                            fontWeight = FontWeight.Black,
+                            brush = solidBrush,
+                            fontFamily = fontFamily,
+                            fontSize = 92.sp,
+                            lineHeight = 92.sp,
+                            letterSpacing = if (clockFont == LockScreenController.FONT_MONO) (-1).sp else (-2.8).sp,
+                            fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum",
-                            shadow = Shadow(
-                                color = Color.Black.copy(alpha = 0.32f),
-                                offset = Offset(0f, 6f),
-                                blurRadius = 24f,
-                            ),
+                            shadow = if (specularGhost) {
+                                null
+                            } else {
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.36f),
+                                    offset = Offset(0f, 5f),
+                                    blurRadius = 20f,
+                                )
+                            },
                         ),
                     )
+                }
+            }
+
+            LockScreenController.CLOCK_MATERIAL_EXPRESSIVE -> {
+                // Style 3: Android 16 / Material 3 Expressive stacked giant two-line clock
+                val topBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false)
+                val bottomAccent = lerp(artworkTint, Color.White, 0.50f)
+                val bottomBrush = if (clockColorMode == LockScreenController.COLOR_WHITE) {
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.92f), bottomAccent))
+                } else {
+                    Brush.verticalGradient(listOf(bottomAccent, Color.White.copy(alpha = 0.88f)))
+                }
+                val expressiveWeight = if (clockFont == LockScreenController.FONT_SERIF) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Black
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // Rounded Material Expressive date pill
+                    if (!specularGhost) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(artworkTint.copy(alpha = 0.42f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
+                                .padding(horizontal = 14.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = dateText,
+                                style = TextStyle(
+                                    color = Color.White.copy(alpha = 0.95f),
+                                    fontFamily = fontFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.4.sp,
+                                ),
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(28.dp))
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = hourText,
+                        modifier = Modifier.offset(x = (-12).dp),
+                        style = TextStyle(
+                            brush = topBrush,
+                            fontFamily = fontFamily,
+                            fontSize = 86.sp,
+                            lineHeight = 78.sp,
+                            letterSpacing = (-3).sp,
+                            fontWeight = expressiveWeight,
+                            fontFeatureSettings = "tnum",
+                            shadow = if (specularGhost) {
+                                null
+                            } else {
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.36f),
+                                    offset = Offset(0f, 6f),
+                                    blurRadius = 22f,
+                                )
+                            },
+                        ),
+                    )
+                    Text(
+                        text = minuteText,
+                        modifier = Modifier.offset(x = 12.dp, y = (-12).dp),
+                        style = TextStyle(
+                            brush = bottomBrush,
+                            fontFamily = fontFamily,
+                            fontSize = 86.sp,
+                            lineHeight = 78.sp,
+                            letterSpacing = (-3).sp,
+                            fontWeight = expressiveWeight,
+                            fontFeatureSettings = "tnum",
+                            shadow = if (specularGhost) {
+                                null
+                            } else {
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.36f),
+                                    offset = Offset(0f, 6f),
+                                    blurRadius = 22f,
+                                )
+                            },
+                        ),
+                    )
+                }
+            }
+
+            else -> {
+                // Style 1: iOS 26 Liquid Glass refractive clock (translucent fill + luminous specular rim)
+                val glassBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = true)
+                val rimBrush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.88f),
+                    0.48f to baseColor.copy(alpha = 0.32f),
+                    1.0f to Color.White.copy(alpha = 0.62f),
+                )
+                val tracking = if (clockFont == LockScreenController.FONT_MONO) (-1.2).sp else (-3.5).sp
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = dateText,
+                        style = TextStyle(
+                            color = baseColor.copy(alpha = 0.92f),
+                            fontFamily = fontFamily,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            shadow = shadow,
+                        ),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        // Frosted glass body
+                        if (!specularGhost) {
+                            Text(
+                                text = timeText,
+                                style = TextStyle(
+                                    brush = glassBrush,
+                                    fontFamily = fontFamily,
+                                    fontSize = 96.sp,
+                                    lineHeight = 96.sp,
+                                    letterSpacing = tracking,
+                                    fontWeight = FontWeight.Black,
+                                    fontFeatureSettings = "tnum",
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.34f),
+                                        offset = Offset(0f, 6f),
+                                        blurRadius = 24f,
+                                    ),
+                                ),
+                            )
+                        }
+                        // Specular Liquid Glass refractive rim
+                        Text(
+                            text = timeText,
+                            style = TextStyle(
+                                brush = rimBrush,
+                                fontFamily = fontFamily,
+                                fontSize = 96.sp,
+                                lineHeight = 96.sp,
+                                letterSpacing = tracking,
+                                fontWeight = FontWeight.Black,
+                                fontFeatureSettings = "tnum",
+                                drawStyle = Stroke(
+                                    width = 2.6f,
+                                    join = StrokeJoin.Round,
+                                ),
+                            ),
+                        )
+                    }
                 }
             }
         }

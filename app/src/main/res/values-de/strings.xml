@@ -1991,4 +1991,20 @@
     <string name="lock_screen_preview_subtitle">Vollbildvorschau öffnen und Uhrstile testen</string>
     <string name="lock_screen_swipe_hint">Zum Schließen nach oben wischen</string>
     <string name="lock_screen_no_lyrics">Keine Songtexte verfügbar</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Uhr-Schriftart</string>
+    <string name="lock_screen_clock_font_subtitle">Typografie für die Sperrbildschirm-Uhr wählen</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Uhrfarbe</string>
+    <string name="lock_screen_clock_color_subtitle">Weiß, Albumfarbe oder Farbverlauf für die Uhr</string>
+    <string name="lock_screen_color_white">Weiß</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Verlauf</string>
+    <string name="lock_screen_depth_effect">Tiefeneffekt</string>
+    <string name="lock_screen_depth_effect_subtitle">Vordergrundmotiv über die Uhr legen</string>
 </resources>
