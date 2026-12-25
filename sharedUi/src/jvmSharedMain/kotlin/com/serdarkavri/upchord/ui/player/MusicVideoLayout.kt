@@ -439,7 +439,7 @@ private fun VideoLanguageChipRow(
                             else Color.White.copy(alpha = 0.12f),
                         )
                         .clickable {
-                            haptics.perform(Haptic.Tick)
+                            haptics.play(Haptic.Tick)
                             onSelect(code)
                         }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
