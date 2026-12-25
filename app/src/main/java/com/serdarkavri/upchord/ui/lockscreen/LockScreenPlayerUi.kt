@@ -7,7 +7,6 @@ import android.media.MediaRouter2
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -318,7 +317,7 @@ internal fun LockScreenPlayerScreen(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = showLyrics,
                     enter = fadeIn(tween(240)),
                     exit = fadeOut(tween(200)),
