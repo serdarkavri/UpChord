@@ -1996,4 +1996,8 @@
     <string name="album_wallpaper_backup">Respaldo del fondo original</string>
     <string name="album_wallpaper_backup_saved">Guardado — se restaurará automáticamente al terminar la música</string>
     <string name="album_wallpaper_backup_pick">Toca para elegir tu fondo original de la galería</string>
+    <string name="lock_screen_clock_opacity">Opacidad del reloj</string>
+    <string name="lock_screen_clock_opacity_subtitle">Ajusta qué tan nítido o translúcido se ve el reloj</string>
+    <string name="lock_screen_live_lyrics">Letras en vivo en bloqueo</string>
+    <string name="lock_screen_live_lyrics_subtitle">Muestra automáticamente la línea actual sobre la tarjeta de medios</string>
 </resources>

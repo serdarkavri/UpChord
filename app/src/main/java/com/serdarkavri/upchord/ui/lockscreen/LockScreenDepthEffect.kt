@@ -51,6 +51,54 @@ internal object LockScreenDepthEffect {
 
     private data class CacheEntry(val cutout: ImageBitmap?)
 
+    private val luminanceCache = object : LinkedHashMap<String, Float>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean {
+            return size > 16
+        }
+    }
+
+    /**
+     * Measures average perceived luminance (0f = pure black .. 1f = pure white)
+     * in the top clock band (y = 4%..34%, x = 15%..85%) so the lock screen clock
+     * automatically switches between crisp light and rich dark tones for high contrast.
+     */
+    suspend fun measureTopBandLuminance(context: Context, artworkUrl: String?): Float {
+        if (artworkUrl.isNullOrBlank()) return 0.15f
+        synchronized(luminanceCache) {
+            luminanceCache[artworkUrl]?.let { return it }
+        }
+        val bmp = IslandArtwork.bitmap(context, artworkUrl, 96) ?: return 0.15f
+        val lum = withContext(Dispatchers.Default) {
+            val w = bmp.width
+            val h = bmp.height
+            if (w <= 0 || h <= 0) return@withContext 0.15f
+            val y0 = (h * 0.04f).roundToInt().coerceIn(0, h - 1)
+            val y1 = (h * 0.34f).roundToInt().coerceIn(y0 + 1, h)
+            val x0 = (w * 0.15f).roundToInt().coerceIn(0, w - 1)
+            val x1 = (w * 0.85f).roundToInt().coerceIn(x0 + 1, w)
+            val pixels = IntArray(w * h)
+            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+            var sum = 0.0
+            var count = 0
+            for (y in y0 until y1) {
+                val row = y * w
+                for (x in x0 until x1) {
+                    val c = pixels[row + x]
+                    val r = ((c ushr 16) and 0xFF) / 255.0
+                    val g = ((c ushr 8) and 0xFF) / 255.0
+                    val b = (c and 0xFF) / 255.0
+                    sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                    count++
+                }
+            }
+            if (count > 0) (sum / count).toFloat().coerceIn(0f, 1f) else 0.15f
+        }
+        synchronized(luminanceCache) {
+            luminanceCache[artworkUrl] = lum
+        }
+        return lum
+    }
+
     private val cache = object : LinkedHashMap<String, CacheEntry>(MAX_CACHE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CacheEntry>?): Boolean {
             return size > MAX_CACHE
@@ -194,7 +242,7 @@ internal object LockScreenDepthEffect {
             }
         }
         val fgRatio = if (totalClockPx > 0) fgCount.toFloat() / totalClockPx.toFloat() else 0f
-        if (fgRatio < 0.04f || fgRatio > 0.80f) {
+        if (fgRatio < 0.04f || fgRatio > 0.52f) {
             return null
         }
 

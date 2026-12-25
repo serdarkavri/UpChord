@@ -1990,4 +1990,8 @@
     <string name="album_wallpaper_backup">原桌布備份</string>
     <string name="album_wallpaper_backup_saved">已備份 — 停止播放時自動還原（點擊更換）</string>
     <string name="album_wallpaper_backup_pick">點擊從相簿選擇原桌布供自動還原使用</string>
+    <string name="lock_screen_clock_opacity">時鐘不透明度</string>
+    <string name="lock_screen_clock_opacity_subtitle">調整鎖定畫面時鐘的清晰度與半透明程度</string>
+    <string name="lock_screen_live_lyrics">鎖定畫面即時歌詞</string>
+    <string name="lock_screen_live_lyrics_subtitle">自動在媒體卡片上方顯示目前同步歌詞</string>
 </resources>

@@ -1991,4 +1991,8 @@
     <string name="album_wallpaper_backup">元の壁紙のバックアップ</string>
     <string name="album_wallpaper_backup_saved">保存済み — 再生停止時に自動で元に戻ります</string>
     <string name="album_wallpaper_backup_pick">タップしてギャラリーから元の壁紙を選択</string>
+    <string name="lock_screen_clock_opacity">時計の不透明度</string>
+    <string name="lock_screen_clock_opacity_subtitle">ロック画面の時計のくっきり具合と透明度を調整します</string>
+    <string name="lock_screen_live_lyrics">ロック画面のライブ歌詞</string>
+    <string name="lock_screen_live_lyrics_subtitle">メディアカードの上に同期歌詞を自動で表示します</string>
 </resources>

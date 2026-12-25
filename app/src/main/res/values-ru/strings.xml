@@ -2063,4 +2063,8 @@
     <string name="album_wallpaper_backup">Резервная копия обоев</string>
     <string name="album_wallpaper_backup_saved">Сохранено — восстановится автоматически при остановке музыки</string>
     <string name="album_wallpaper_backup_pick">Нажмите, чтобы выбрать исходные обои из галереи</string>
+    <string name="lock_screen_clock_opacity">Непрозрачность часов</string>
+    <string name="lock_screen_clock_opacity_subtitle">Настройте яркость и прозрачность часов на экране блокировки</string>
+    <string name="lock_screen_live_lyrics">Живые тексты на экране блокировки</string>
+    <string name="lock_screen_live_lyrics_subtitle">Автоматически показывает текущую строку текста над карточкой плеера</string>
 </resources>

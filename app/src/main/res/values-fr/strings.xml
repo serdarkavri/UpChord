@@ -2025,4 +2025,8 @@
     <string name="album_wallpaper_backup">Sauvegarde du fond original</string>
     <string name="album_wallpaper_backup_saved">Sauvegardé — restauré automatiquement à l\'arrêt de la musique</string>
     <string name="album_wallpaper_backup_pick">Appuyez pour choisir votre fond d\'écran original</string>
+    <string name="lock_screen_clock_opacity">Opacité de l\'horloge</string>
+    <string name="lock_screen_clock_opacity_subtitle">Ajustez la netteté ou la transparence de l\'horloge</string>
+    <string name="lock_screen_live_lyrics">Paroles en direct sur l\'écran verrouillé</string>
+    <string name="lock_screen_live_lyrics_subtitle">Affiche automatiquement la ligne synchronisée au-dessus du lecteur</string>
 </resources>

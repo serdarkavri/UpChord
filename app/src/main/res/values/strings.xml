@@ -1901,4 +1901,8 @@
     <string name="album_wallpaper_backup">Original wallpaper backup</string>
     <string name="album_wallpaper_backup_saved">Backed up — restores automatically when playback stops (tap to change)</string>
     <string name="album_wallpaper_backup_pick">Tap to pick your original wallpaper from gallery for automatic restore</string>
+    <string name="lock_screen_clock_opacity">Clock opacity</string>
+    <string name="lock_screen_clock_opacity_subtitle">Adjust how bold or translucent the lock screen clock appears</string>
+    <string name="lock_screen_live_lyrics">Live lock screen lyrics</string>
+    <string name="lock_screen_live_lyrics_subtitle">Show the active synced lyric line automatically above the media card</string>
 </resources>

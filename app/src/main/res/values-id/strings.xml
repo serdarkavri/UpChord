@@ -1990,4 +1990,8 @@
     <string name="album_wallpaper_backup">Cadangan wallpaper asli</string>
     <string name="album_wallpaper_backup_saved">Tersimpan — dipulihkan otomatis saat musik berhenti</string>
     <string name="album_wallpaper_backup_pick">Ketuk untuk memilih wallpaper asli dari galeri</string>
+    <string name="lock_screen_clock_opacity">Opasitas jam</string>
+    <string name="lock_screen_clock_opacity_subtitle">Atur seberapa jelas atau transparan jam layar kunci</string>
+    <string name="lock_screen_live_lyrics">Lirik langsung di layar kunci</string>
+    <string name="lock_screen_live_lyrics_subtitle">Tampilkan baris lirik tersinkron otomatis di atas kartu media</string>
 </resources>

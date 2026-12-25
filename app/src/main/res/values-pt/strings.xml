@@ -2029,4 +2029,8 @@
     <string name="album_wallpaper_backup">Backup do papel de parede original</string>
     <string name="album_wallpaper_backup_saved">Salvo — restaurado automaticamente quando a música parar</string>
     <string name="album_wallpaper_backup_pick">Toque para escolher seu papel de parede original na galeria</string>
+    <string name="lock_screen_clock_opacity">Opacidade do relógio</string>
+    <string name="lock_screen_clock_opacity_subtitle">Ajuste o quão nítido ou translúcido o relógio aparece</string>
+    <string name="lock_screen_live_lyrics">Letras ao vivo na tela de bloqueio</string>
+    <string name="lock_screen_live_lyrics_subtitle">Exibe automaticamente a linha sincronizada acima do cartão de mídia</string>
 </resources>

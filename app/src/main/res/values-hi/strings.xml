@@ -2019,4 +2019,8 @@
     <string name="album_wallpaper_backup">मूल वॉलपेपर बैकअप</string>
     <string name="album_wallpaper_backup_saved">सहेजा गया — संगीत रुकने पर स्वतः बहाल होगा</string>
     <string name="album_wallpaper_backup_pick">गैलरी से अपना मूल वॉलपेपर चुनने के लिए टैप करें</string>
+    <string name="lock_screen_clock_opacity">घड़ी की अपारदर्शिता</string>
+    <string name="lock_screen_clock_opacity_subtitle">लॉक स्क्रीन घड़ी की स्पष्टता या पारदर्शिता समायोजित करें</string>
+    <string name="lock_screen_live_lyrics">लॉक स्क्रीन पर लाइव बोल</string>
+    <string name="lock_screen_live_lyrics_subtitle">मीडिया कार्ड के ऊपर वर्तमान सिंक की गई पंक्ति स्वतः दिखाता है</string>
 </resources>

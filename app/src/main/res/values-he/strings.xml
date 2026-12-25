@@ -2029,4 +2029,8 @@
     <string name="album_wallpaper_backup">גיבוי טפט מקורי</string>
     <string name="album_wallpaper_backup_saved">מגובה — ישוחזר אוטומטית כשהמוזיקה תעצור</string>
     <string name="album_wallpaper_backup_pick">הקש לבחירת הטפט המקורי שלך מהגלריה</string>
+    <string name="lock_screen_clock_opacity">אטימות השעון</string>
+    <string name="lock_screen_clock_opacity_subtitle">התאם עד כמה השעון בולט או שקוף במסך הנעילה</string>
+    <string name="lock_screen_live_lyrics">מילים חיות במסך הנעילה</string>
+    <string name="lock_screen_live_lyrics_subtitle">מציג אוטומטית את השורה המסונכרנת מעל כרטיס הנגן</string>
 </resources>

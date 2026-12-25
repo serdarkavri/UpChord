@@ -1963,4 +1963,8 @@
     <string name="album_wallpaper_backup">Backup sfondo originale</string>
     <string name="album_wallpaper_backup_saved">Salvato — ripristinato automaticamente quando la musica si ferma</string>
     <string name="album_wallpaper_backup_pick">Tocca per scegliere lo sfondo originale dalla galleria</string>
+    <string name="lock_screen_clock_opacity">Opacità orologio</string>
+    <string name="lock_screen_clock_opacity_subtitle">Regola quanto nitido o traslucido appare l\'orologio</string>
+    <string name="lock_screen_live_lyrics">Testi live su schermata di blocco</string>
+    <string name="lock_screen_live_lyrics_subtitle">Mostra automaticamente la riga sincronizzata sopra la scheda media</string>
 </resources>

@@ -454,6 +454,10 @@ object AppSettings {
     val lockScreenClockColor = MutableStateFlow(0)
     /** Whether foreground subject cutout is layered over the lock screen clock (iOS Depth Effect). */
     val lockScreenDepthEffect = MutableStateFlow(true)
+    /** Lock Screen clock opacity (0.30..1.00, default 0.88 for crisp legibility). */
+    val lockScreenClockOpacity = MutableStateFlow(0.88f)
+    /** Whether live synced lyrics ticker is shown automatically above the lock screen media card. */
+    val lockScreenLiveLyrics = MutableStateFlow(true)
     /** Automatically sets device wallpaper to the playing track's album cover and restores original on stop. */
     val albumWallpaperEnabled = MutableStateFlow(false)
     /** Dynamic album wallpaper target: 0 Lock screen, 1 Home screen, 2 Both. */
@@ -1384,6 +1388,8 @@ object AppSettings {
         lockScreenClockFont.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_FONT, 0).coerceIn(0, 3)
         lockScreenClockColor.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_COLOR, 0).coerceIn(0, 2)
         lockScreenDepthEffect.value = prefs.getBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, true)
+        lockScreenClockOpacity.value = prefs.getFloat(KEY_LOCK_SCREEN_CLOCK_OPACITY, 0.88f).coerceIn(0.30f, 1.00f)
+        lockScreenLiveLyrics.value = prefs.getBoolean(KEY_LOCK_SCREEN_LIVE_LYRICS, true)
         albumWallpaperEnabled.value = prefs.getBoolean(KEY_ALBUM_WALLPAPER_ENABLED, false)
         albumWallpaperTarget.value = prefs.getInt(KEY_ALBUM_WALLPAPER_TARGET, 0).coerceIn(0, 2)
         albumWallpaperBlur.value = prefs.getBoolean(KEY_ALBUM_WALLPAPER_BLUR, false)
@@ -2696,6 +2702,17 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, value).apply()
     }
 
+    fun setLockScreenClockOpacity(value: Float) {
+        val clamped = value.coerceIn(0.30f, 1.00f)
+        lockScreenClockOpacity.value = clamped
+        prefs.edit().putFloat(KEY_LOCK_SCREEN_CLOCK_OPACITY, clamped).apply()
+    }
+
+    fun setLockScreenLiveLyrics(value: Boolean) {
+        lockScreenLiveLyrics.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_LIVE_LYRICS, value).apply()
+    }
+
     fun setAlbumWallpaperEnabled(value: Boolean) {
         albumWallpaperEnabled.value = value
         prefs.edit().putBoolean(KEY_ALBUM_WALLPAPER_ENABLED, value).apply()
@@ -3558,6 +3575,8 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_CLOCK_FONT = "lock_screen_clock_font"
     private const val KEY_LOCK_SCREEN_CLOCK_COLOR = "lock_screen_clock_color"
     private const val KEY_LOCK_SCREEN_DEPTH_EFFECT = "lock_screen_depth_effect"
+    private const val KEY_LOCK_SCREEN_CLOCK_OPACITY = "lock_screen_clock_opacity"
+    private const val KEY_LOCK_SCREEN_LIVE_LYRICS = "lock_screen_live_lyrics"
     private const val KEY_ALBUM_WALLPAPER_ENABLED = "album_wallpaper_enabled"
     private const val KEY_ALBUM_WALLPAPER_TARGET = "album_wallpaper_target"
     private const val KEY_ALBUM_WALLPAPER_BLUR = "album_wallpaper_blur"

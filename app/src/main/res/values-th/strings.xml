@@ -1996,4 +1996,8 @@
     <string name="album_wallpaper_backup">สำรองวอลเปเปอร์เดิม</string>
     <string name="album_wallpaper_backup_saved">สำรองแล้ว — จะคืนค่าอัตโนมัติเมื่อเพลงหยุด</string>
     <string name="album_wallpaper_backup_pick">แตะเพื่อเลือกวอลเปเปอร์เดิมจากแกลเลอรี</string>
+    <string name="lock_screen_clock_opacity">ความทึบของนาฬิกา</string>
+    <string name="lock_screen_clock_opacity_subtitle">ปรับความชัดเจนหรือความโปร่งใสของนาฬิกาหน้าจอล็อก</string>
+    <string name="lock_screen_live_lyrics">เนื้อเพลงสดบนหน้าจอล็อก</string>
+    <string name="lock_screen_live_lyrics_subtitle">แสดงบรรทัดเนื้อเพลงที่ซิงค์โดยอัตโนมัติเหนือการ์ดสื่อ</string>
 </resources>

@@ -1866,4 +1866,8 @@
     <string name="album_wallpaper_backup">원본 배경화면 백업</string>
     <string name="album_wallpaper_backup_saved">백업됨 — 재생이 멈추면 자동으로 복원됩니다</string>
     <string name="album_wallpaper_backup_pick">갤러리에서 원본 배경화면을 선택하려면 탭하세요</string>
+    <string name="lock_screen_clock_opacity">시계 불투명도</string>
+    <string name="lock_screen_clock_opacity_subtitle">잠금 화면 시계의 선명도와 투명도를 조절합니다</string>
+    <string name="lock_screen_live_lyrics">잠금 화면 실시간 가사</string>
+    <string name="lock_screen_live_lyrics_subtitle">미디어 카드 위에 동기화된 가사를 자동으로 표시합니다</string>
 </resources>

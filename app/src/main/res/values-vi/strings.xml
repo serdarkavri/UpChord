@@ -1930,4 +1930,8 @@
     <string name="album_wallpaper_backup">Sao lưu hình nền gốc</string>
     <string name="album_wallpaper_backup_saved">Đã sao lưu — tự động khôi phục khi nhạc dừng</string>
     <string name="album_wallpaper_backup_pick">Chạm để chọn hình nền gốc từ thư viện</string>
+    <string name="lock_screen_clock_opacity">Độ mờ đục đồng hồ</string>
+    <string name="lock_screen_clock_opacity_subtitle">Điều chỉnh độ rõ nét hoặc trong suốt của đồng hồ màn hình khóa</string>
+    <string name="lock_screen_live_lyrics">Lời bài hát trực tiếp trên màn hình khóa</string>
+    <string name="lock_screen_live_lyrics_subtitle">Tự động hiển thị dòng lời đồng bộ phía trên thẻ phát nhạc</string>
 </resources>

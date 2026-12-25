@@ -2019,4 +2019,8 @@
     <string name="album_wallpaper_backup">Original-Hintergrundbild</string>
     <string name="album_wallpaper_backup_saved">Gesichert — wird bei Musikende automatisch wiederhergestellt</string>
     <string name="album_wallpaper_backup_pick">Tippe, um dein Original-Hintergrundbild aus der Galerie zu wählen</string>
+    <string name="lock_screen_clock_opacity">Uhr-Deckkraft</string>
+    <string name="lock_screen_clock_opacity_subtitle">Stelle ein, wie deutlich oder transparent die Uhr erscheint</string>
+    <string name="lock_screen_live_lyrics">Live-Songtexte auf Sperrbildschirm</string>
+    <string name="lock_screen_live_lyrics_subtitle">Zeigt die aktuelle Textzeile automatisch über der Medienkarte</string>
 </resources>

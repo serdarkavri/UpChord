@@ -1976,4 +1976,8 @@
     <string name="album_wallpaper_backup">Orijinal duvar kağıdı yedeği</string>
     <string name="album_wallpaper_backup_saved">Yedeklendi — müzik bitince otomatik geri yüklenir (değiştirmek için dokun)</string>
     <string name="album_wallpaper_backup_pick">Otomatik geri yükleme için orijinal duvar kağıdını galeriden seç</string>
+    <string name="lock_screen_clock_opacity">Saat opaklığı</string>
+    <string name="lock_screen_clock_opacity_subtitle">Kilit ekranı saatinin ne kadar belirgin veya şeffaf görüneceğini ayarla</string>
+    <string name="lock_screen_live_lyrics">Kilit ekranında canlı sözler</string>
+    <string name="lock_screen_live_lyrics_subtitle">Senkronize şarkı sözünü medya kartının üzerinde otomatik gösterir</string>
 </resources>

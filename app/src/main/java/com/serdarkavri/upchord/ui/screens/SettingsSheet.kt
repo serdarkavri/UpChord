@@ -2035,6 +2035,8 @@ fun SettingsScreen(
             val lockClockFont by AppSettings.lockScreenClockFont.collectAsStateWithLifecycle()
             val lockClockColor by AppSettings.lockScreenClockColor.collectAsStateWithLifecycle()
             val lockDepthEffect by AppSettings.lockScreenDepthEffect.collectAsStateWithLifecycle()
+            val lockClockOpacity by AppSettings.lockScreenClockOpacity.collectAsStateWithLifecycle()
+            val lockLiveLyrics by AppSettings.lockScreenLiveLyrics.collectAsStateWithLifecycle()
             val lockScreenTitle = stringResource(R.string.lock_screen_player)
             row(lockScreenTitle, "lock screen", "kilit ekranı", "clock", "saat", "depth", "derinlik", "artwork", "player", "ios", "bitchord") {
                 SettingsRow(
@@ -2118,6 +2120,19 @@ fun SettingsScreen(
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
+                val lockOpacityTitle = stringResource(R.string.lock_screen_clock_opacity)
+                row(lockOpacityTitle, "lock screen", "clock", "saat", "opacity", "opaklık", "liquid glass", "şeffaflık") {
+                    SliderRow(
+                        icon = Icons.Rounded.Brightness4,
+                        title = lockOpacityTitle,
+                        value = "${(lockClockOpacity * 100f).toInt()}%",
+                        sliderValue = lockClockOpacity,
+                        onSliderValue = AppSettings::setLockScreenClockOpacity,
+                        valueRange = 0.30f..1.00f,
+                        steps = 13,
+                        subtitle = stringResource(R.string.lock_screen_clock_opacity_subtitle),
+                    )
+                }
                 val lockDepthTitle = stringResource(R.string.lock_screen_depth_effect)
                 row(lockDepthTitle, "lock screen", "depth", "derinlik", "ios", "cutout", "clock", "saat") {
                     SettingsRow(
@@ -2131,6 +2146,21 @@ fun SettingsScreen(
                             )
                         },
                         onClick = { AppSettings.setLockScreenDepthEffect(!lockDepthEffect) },
+                    )
+                }
+                val lockLiveLyricsTitle = stringResource(R.string.lock_screen_live_lyrics)
+                row(lockLiveLyricsTitle, "lock screen", "lyrics", "sözler", "canlı", "live", "kilit") {
+                    SettingsRow(
+                        icon = Icons.AutoMirrored.Rounded.Notes,
+                        title = lockLiveLyricsTitle,
+                        subtitle = stringResource(R.string.lock_screen_live_lyrics_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = lockLiveLyrics,
+                                onCheckedChange = AppSettings::setLockScreenLiveLyrics,
+                            )
+                        },
+                        onClick = { AppSettings.setLockScreenLiveLyrics(!lockLiveLyrics) },
                     )
                 }
                 val lockPreviewTitle = stringResource(R.string.lock_screen_preview)

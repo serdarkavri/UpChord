@@ -1990,4 +1990,8 @@
     <string name="album_wallpaper_backup">原壁纸备份</string>
     <string name="album_wallpaper_backup_saved">已备份 — 停止播放时自动恢复（点击更换）</string>
     <string name="album_wallpaper_backup_pick">点击从相册选择原壁纸用于自动恢复</string>
+    <string name="lock_screen_clock_opacity">时钟不透明度</string>
+    <string name="lock_screen_clock_opacity_subtitle">调整锁屏时钟的清晰度与半透明程度</string>
+    <string name="lock_screen_live_lyrics">锁屏实时歌词</string>
+    <string name="lock_screen_live_lyrics_subtitle">自动在媒体卡片上方显示当前同步歌词</string>
 </resources>

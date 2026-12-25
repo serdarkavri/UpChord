@@ -140,6 +140,8 @@ internal fun LockScreenPlayerScreen(
     val clockFont by AppSettings.lockScreenClockFont.collectAsState()
     val clockColorMode by AppSettings.lockScreenClockColor.collectAsState()
     val depthEnabled by AppSettings.lockScreenDepthEffect.collectAsState()
+    val clockOpacity by AppSettings.lockScreenClockOpacity.collectAsState()
+    val liveLyricsEnabled by AppSettings.lockScreenLiveLyrics.collectAsState()
 
     val isPlaying = controllerPlaying ?: track.isPlaying
 
@@ -189,6 +191,17 @@ internal fun LockScreenPlayerScreen(
         label = "lockScreenTint",
     )
 
+    // Measure top clock-band brightness so clock color auto-adapts on bright vs dark covers
+    var topBandLuminance by remember { mutableFloatStateOf(0.15f) }
+    LaunchedEffect(highResArtworkUrl) {
+        topBandLuminance = if (highResArtworkUrl.isNullOrBlank()) {
+            0.15f
+        } else {
+            LockScreenDepthEffect.measureTopBandLuminance(context, highResArtworkUrl)
+        }
+    }
+    val isBrightTop = topBandLuminance >= 0.58f && !showLyrics
+
     // On-device foreground subject cutout for iOS-style Depth Effect (full high-res cutout)
     var depthCutout by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(highResArtworkUrl, depthEnabled) {
@@ -204,8 +217,8 @@ internal fun LockScreenPlayerScreen(
     var lyricsLines by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var lyricsLoading by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showLyrics, track.mediaId) {
-        if (!showLyrics) return@LaunchedEffect
+    LaunchedEffect(showLyrics, liveLyricsEnabled, track.mediaId) {
+        if (!showLyrics && !liveLyricsEnabled) return@LaunchedEffect
         val id = track.mediaId
         if (id.isNullOrBlank()) {
             lyricsLines = emptyList()
@@ -329,8 +342,9 @@ internal fun LockScreenPlayerScreen(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = 0.42f),
-                        0.26f to Color.Transparent,
+                        0.0f to Color.Black.copy(alpha = if (isBrightTop) 0.18f else 0.56f),
+                        0.18f to Color.Black.copy(alpha = if (isBrightTop) 0.06f else 0.24f),
+                        0.34f to Color.Transparent,
                         0.58f to artworkTint.copy(alpha = 0.25f),
                         0.82f to artworkTint.copy(alpha = 0.72f),
                         1.0f to Color.Black.copy(alpha = 0.94f),
@@ -352,6 +366,8 @@ internal fun LockScreenPlayerScreen(
                 clockStyle = clockStyle,
                 clockFont = clockFont,
                 clockColorMode = clockColorMode,
+                clockOpacity = clockOpacity,
+                isBrightTop = isBrightTop,
                 artworkTint = artworkTint,
                 specularGhost = false,
             )
@@ -382,7 +398,7 @@ internal fun LockScreenPlayerScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .alpha(0.18f),
+                    .alpha((0.28f * clockOpacity).coerceIn(0.16f, 0.36f)),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 LockScreenClockHeader(
@@ -390,6 +406,8 @@ internal fun LockScreenPlayerScreen(
                     clockStyle = clockStyle,
                     clockFont = clockFont,
                     clockColorMode = clockColorMode,
+                    clockOpacity = clockOpacity,
+                    isBrightTop = isBrightTop,
                     artworkTint = artworkTint,
                     specularGhost = true,
                 )
@@ -420,7 +438,7 @@ internal fun LockScreenPlayerScreen(
                     ),
             )
 
-            // Middle area: synced lyrics when open, otherwise clean open artwork
+            // Middle area: full synced lyrics when expanded, or floating live 2-line lyric ticker above the card
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -437,6 +455,21 @@ internal fun LockScreenPlayerScreen(
                         loading = lyricsLoading,
                         positionMs = effectivePos,
                         onSeek = { ms -> IslandPlayer.seekTo(ms) },
+                    )
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !showLyrics && liveLyricsEnabled && lyricsLines.isNotEmpty(),
+                    enter = fadeIn(tween(260)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp),
+                ) {
+                    LockScreenLiveLyricTicker(
+                        lines = lyricsLines,
+                        positionMs = effectivePos,
+                        onExpand = { showLyrics = true },
                     )
                 }
             }
@@ -577,11 +610,23 @@ private fun resolveClockFontFamily(clockFont: Int): FontFamily {
     }
 }
 
-private fun resolveClockBaseColor(clockColorMode: Int, artworkTint: Color): Color {
-    return when (clockColorMode) {
-        LockScreenController.COLOR_ALBUM -> lerp(artworkTint, Color.White, 0.62f)
-        LockScreenController.COLOR_GRADIENT -> lerp(artworkTint, Color.White, 0.36f)
-        else -> Color.White
+private fun resolveClockBaseColor(
+    clockColorMode: Int,
+    artworkTint: Color,
+    isBrightTop: Boolean,
+): Color {
+    return if (isBrightTop) {
+        when (clockColorMode) {
+            LockScreenController.COLOR_ALBUM -> lerp(artworkTint, Color(0xFF0A0C12), 0.62f)
+            LockScreenController.COLOR_GRADIENT -> lerp(artworkTint, Color(0xFF0A0C12), 0.70f)
+            else -> Color(0xFF10131A)
+        }
+    } else {
+        when (clockColorMode) {
+            LockScreenController.COLOR_ALBUM -> lerp(artworkTint, Color.White, 0.64f)
+            LockScreenController.COLOR_GRADIENT -> lerp(artworkTint, Color.White, 0.38f)
+            else -> Color.White
+        }
     }
 }
 
@@ -589,37 +634,46 @@ private fun resolveClockBrush(
     clockColorMode: Int,
     artworkTint: Color,
     isLiquidGlass: Boolean,
+    opacity: Float,
+    isBrightTop: Boolean,
 ): Brush {
-    val pastelTint = lerp(artworkTint, Color.White, 0.56f)
-    val deepTint = lerp(artworkTint, Color.White, 0.28f)
+    val op = opacity.coerceIn(0.30f, 1.00f)
+    val ink = Color(0xFF0E1118)
+    val primary = if (isBrightTop) ink else Color.White
+    val albumMain = if (isBrightTop) lerp(artworkTint, ink, 0.58f) else lerp(artworkTint, Color.White, 0.58f)
+    val albumDeep = if (isBrightTop) lerp(artworkTint, ink, 0.78f) else lerp(artworkTint, Color.White, 0.30f)
+
     return if (isLiquidGlass) {
+        val aTop = (0.98f * op).coerceIn(0.28f, 1.0f)
+        val aMid = (0.78f * op).coerceIn(0.20f, 0.95f)
+        val aBot = (0.58f * op).coerceIn(0.14f, 0.88f)
         when (clockColorMode) {
             LockScreenController.COLOR_ALBUM -> Brush.verticalGradient(
-                0.0f to pastelTint.copy(alpha = 0.78f),
-                0.52f to pastelTint.copy(alpha = 0.42f),
-                1.0f to deepTint.copy(alpha = 0.18f),
+                0.0f to albumMain.copy(alpha = aTop),
+                0.52f to albumMain.copy(alpha = aMid),
+                1.0f to albumDeep.copy(alpha = aBot),
             )
             LockScreenController.COLOR_GRADIENT -> Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.84f),
-                0.55f to pastelTint.copy(alpha = 0.48f),
-                1.0f to deepTint.copy(alpha = 0.24f),
+                0.0f to primary.copy(alpha = aTop),
+                0.55f to albumMain.copy(alpha = aMid),
+                1.0f to albumDeep.copy(alpha = aBot),
             )
             else -> Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.78f),
-                0.52f to Color.White.copy(alpha = 0.42f),
-                1.0f to Color.White.copy(alpha = 0.18f),
+                0.0f to primary.copy(alpha = aTop),
+                0.52f to primary.copy(alpha = aMid),
+                1.0f to primary.copy(alpha = aBot),
             )
         }
     } else {
         when (clockColorMode) {
             LockScreenController.COLOR_ALBUM -> Brush.verticalGradient(
-                listOf(pastelTint, lerp(pastelTint, Color.White, 0.22f)),
+                listOf(albumMain.copy(alpha = op), albumDeep.copy(alpha = op)),
             )
             LockScreenController.COLOR_GRADIENT -> Brush.verticalGradient(
-                listOf(Color.White, pastelTint, deepTint),
+                listOf(primary.copy(alpha = op), albumMain.copy(alpha = op), albumDeep.copy(alpha = op)),
             )
             else -> Brush.verticalGradient(
-                listOf(Color.White, Color.White.copy(alpha = 0.92f)),
+                listOf(primary.copy(alpha = op), primary.copy(alpha = (0.94f * op).coerceIn(0.28f, 1f))),
             )
         }
     }
@@ -631,6 +685,8 @@ private fun LockScreenClockHeader(
     clockStyle: Int,
     clockFont: Int,
     clockColorMode: Int,
+    clockOpacity: Float,
+    isBrightTop: Boolean,
     artworkTint: Color,
     specularGhost: Boolean,
 ) {
@@ -651,12 +707,12 @@ private fun LockScreenClockHeader(
     }
 
     val fontFamily = remember(clockFont) { resolveClockFontFamily(clockFont) }
-    val baseColor = resolveClockBaseColor(clockColorMode, artworkTint)
-    val shadow = remember {
+    val baseColor = resolveClockBaseColor(clockColorMode, artworkTint, isBrightTop)
+    val shadow = remember(isBrightTop) {
         Shadow(
-            color = Color.Black.copy(alpha = 0.45f),
+            color = if (isBrightTop) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.50f),
             offset = Offset(0f, 3f),
-            blurRadius = 14f,
+            blurRadius = 16f,
         )
     }
 
@@ -678,7 +734,7 @@ private fun LockScreenClockHeader(
                     Text(
                         text = timeText,
                         style = TextStyle(
-                            color = baseColor,
+                            color = baseColor.copy(alpha = clockOpacity),
                             fontFamily = fontFamily,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
@@ -702,7 +758,7 @@ private fun LockScreenClockHeader(
 
             LockScreenController.CLOCK_IOS_CLASSIC -> {
                 // Style 2: Crisp classic iOS bold clock
-                val solidBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false)
+                val solidBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false, opacity = clockOpacity, isBrightTop = isBrightTop)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -746,12 +802,12 @@ private fun LockScreenClockHeader(
 
             LockScreenController.CLOCK_MATERIAL_EXPRESSIVE -> {
                 // Style 3: Android 16 / Material 3 Expressive stacked giant two-line clock
-                val topBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false)
+                val topBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = false, opacity = clockOpacity, isBrightTop = isBrightTop)
                 val bottomAccent = lerp(artworkTint, Color.White, 0.50f)
                 val bottomBrush = if (clockColorMode == LockScreenController.COLOR_WHITE) {
-                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.92f), bottomAccent))
+                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.94f * clockOpacity), bottomAccent.copy(alpha = clockOpacity)))
                 } else {
-                    Brush.verticalGradient(listOf(bottomAccent, Color.White.copy(alpha = 0.88f)))
+                    Brush.verticalGradient(listOf(bottomAccent.copy(alpha = clockOpacity), Color.White.copy(alpha = 0.90f * clockOpacity)))
                 }
                 val expressiveWeight = if (clockFont == LockScreenController.FONT_SERIF) {
                     FontWeight.Bold
@@ -837,11 +893,13 @@ private fun LockScreenClockHeader(
 
             else -> {
                 // Style 1: iOS 26 Liquid Glass refractive clock (translucent fill + luminous specular rim)
-                val glassBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = true)
+                val glassBrush = resolveClockBrush(clockColorMode, artworkTint, isLiquidGlass = true, opacity = clockOpacity, isBrightTop = isBrightTop)
+                val rimAlpha = clockOpacity.coerceAtLeast(0.55f)
+                val rimColor = if (isBrightTop) Color(0xFF0A0C12) else Color.White
                 val rimBrush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.88f),
-                    0.48f to baseColor.copy(alpha = 0.32f),
-                    1.0f to Color.White.copy(alpha = 0.62f),
+                    0.0f to rimColor.copy(alpha = 0.96f * rimAlpha),
+                    0.48f to baseColor.copy(alpha = 0.56f * rimAlpha),
+                    1.0f to rimColor.copy(alpha = 0.80f * rimAlpha),
                 )
                 val tracking = if (clockFont == LockScreenController.FONT_MONO) (-1.2).sp else (-3.5).sp
                 Column(
@@ -875,9 +933,9 @@ private fun LockScreenClockHeader(
                                     fontWeight = FontWeight.Black,
                                     fontFeatureSettings = "tnum",
                                     shadow = Shadow(
-                                        color = Color.Black.copy(alpha = 0.34f),
+                                        color = if (isBrightTop) Color.White.copy(alpha = 0.52f) else Color.Black.copy(alpha = 0.58f),
                                         offset = Offset(0f, 6f),
-                                        blurRadius = 24f,
+                                        blurRadius = 28f,
                                     ),
                                 ),
                             )
@@ -894,7 +952,7 @@ private fun LockScreenClockHeader(
                                 fontWeight = FontWeight.Black,
                                 fontFeatureSettings = "tnum",
                                 drawStyle = Stroke(
-                                    width = 2.6f,
+                                    width = 3.0f,
                                     join = StrokeJoin.Round,
                                 ),
                             ),
@@ -1175,6 +1233,83 @@ private fun LockQuickCircleButton(
             tint = tint,
             modifier = Modifier.size(22.dp),
         )
+    }
+}
+
+
+@Composable
+private fun LockScreenLiveLyricTicker(
+    lines: List<LyricLine>,
+    positionMs: Long,
+    onExpand: () -> Unit,
+) {
+    val activeIndex = remember(lines, positionMs) {
+        var idx = -1
+        for (i in lines.indices) {
+            if (lines[i].timeMs <= positionMs + 150L) idx = i else break
+        }
+        idx
+    }
+    val currentLine = lines.getOrNull(activeIndex)?.text?.trim().orEmpty()
+    val nextLine = lines.getOrNull(activeIndex + 1)?.text?.trim().orEmpty()
+    if (currentLine.isBlank() && nextLine.isBlank()) return
+
+    val lineShadow = remember {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.72f),
+            offset = Offset(0f, 2f),
+            blurRadius = 12f,
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.Black.copy(alpha = 0.24f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onExpand,
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AnimatedContent(
+            targetState = currentLine.ifBlank { nextLine },
+            transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
+            label = "lockLiveLyricCurrent",
+        ) { text ->
+            Text(
+                text = text,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 16.5.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    shadow = lineShadow,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (currentLine.isNotBlank() && nextLine.isNotBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = nextLine,
+                style = TextStyle(
+                    color = Color.White.copy(alpha = 0.58f),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    shadow = lineShadow,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
