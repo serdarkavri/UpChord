@@ -1978,4 +1978,16 @@
     <string name="lock_screen_color_gradient">漸層</string>
     <string name="lock_screen_depth_effect">景深效果</string>
     <string name="lock_screen_depth_effect_subtitle">將封面主體置於時鐘前方呈現立體層次</string>
+    <string name="album_wallpaper_title">動態專輯桌布</string>
+    <string name="album_wallpaper_subtitle">將播放中的專輯封面設為桌布，停止播放後自動還原原桌布</string>
+    <string name="album_wallpaper_target">套用位置</string>
+    <string name="album_wallpaper_target_subtitle">選擇專輯封面套用的畫面</string>
+    <string name="album_wallpaper_target_lock">鎖定</string>
+    <string name="album_wallpaper_target_home">主畫面</string>
+    <string name="album_wallpaper_target_both">全部</string>
+    <string name="album_wallpaper_blur">模糊桌布</string>
+    <string name="album_wallpaper_blur_subtitle">柔和封面背景以利清晰辨識圖示</string>
+    <string name="album_wallpaper_backup">原桌布備份</string>
+    <string name="album_wallpaper_backup_saved">已備份 — 停止播放時自動還原（點擊更換）</string>
+    <string name="album_wallpaper_backup_pick">點擊從相簿選擇原桌布供自動還原使用</string>
 </resources>

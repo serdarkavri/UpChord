@@ -2145,6 +2145,93 @@ fun SettingsScreen(
                     )
                 }
             }
+            val albumWpOn by AppSettings.albumWallpaperEnabled.collectAsStateWithLifecycle()
+            val albumWpTarget by AppSettings.albumWallpaperTarget.collectAsStateWithLifecycle()
+            val albumWpBlur by AppSettings.albumWallpaperBlur.collectAsStateWithLifecycle()
+            val albumWpHasBackup by com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.hasOriginalBackup.collectAsStateWithLifecycle()
+            val pickOriginalWallpaper = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.GetContent(),
+            ) { uri ->
+                if (uri != null) {
+                    com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.saveUserOriginalWallpaper(context, uri)
+                }
+            }
+            val albumWpTitle = stringResource(R.string.album_wallpaper_title)
+            row(albumWpTitle, "wallpaper", "duvar kağıdı", "cover", "kapak", "lock screen", "home screen") {
+                SettingsRow(
+                    icon = Icons.Rounded.Fullscreen,
+                    title = albumWpTitle,
+                    subtitle = stringResource(R.string.album_wallpaper_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = albumWpOn,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.tryAutoBackup(context)
+                                }
+                                AppSettings.setAlbumWallpaperEnabled(enabled)
+                            },
+                        )
+                    },
+                    onClick = {
+                        val next = !albumWpOn
+                        if (next) {
+                            com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.tryAutoBackup(context)
+                        }
+                        AppSettings.setAlbumWallpaperEnabled(next)
+                    },
+                )
+            }
+            if (albumWpOn) {
+                val wpTargetTitle = stringResource(R.string.album_wallpaper_target)
+                row(wpTargetTitle, "wallpaper", "duvar kağıdı", "lock", "home", "kilit", "ana ekran") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Apps,
+                        title = wpTargetTitle,
+                        subtitle = stringResource(R.string.album_wallpaper_target_subtitle),
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.album_wallpaper_target_lock),
+                            stringResource(R.string.album_wallpaper_target_home),
+                            stringResource(R.string.album_wallpaper_target_both),
+                        ),
+                        selectedIndex = albumWpTarget.coerceIn(0, 2),
+                        onSelect = AppSettings::setAlbumWallpaperTarget,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val wpBlurTitle = stringResource(R.string.album_wallpaper_blur)
+                row(wpBlurTitle, "wallpaper", "duvar kağıdı", "blur", "bulanık") {
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = wpBlurTitle,
+                        subtitle = stringResource(R.string.album_wallpaper_blur_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = albumWpBlur,
+                                onCheckedChange = AppSettings::setAlbumWallpaperBlur,
+                            )
+                        },
+                        onClick = { AppSettings.setAlbumWallpaperBlur(!albumWpBlur) },
+                    )
+                }
+                val wpBackupTitle = stringResource(R.string.album_wallpaper_backup)
+                row(wpBackupTitle, "wallpaper", "duvar kağıdı", "backup", "original", "yedek", "orijinal") {
+                    SettingsRow(
+                        icon = Icons.Rounded.RestartAlt,
+                        title = wpBackupTitle,
+                        subtitle = stringResource(
+                            if (albumWpHasBackup) {
+                                R.string.album_wallpaper_backup_saved
+                            } else {
+                                R.string.album_wallpaper_backup_pick
+                            },
+                        ),
+                        onClick = { pickOriginalWallpaper.launch("image/*") },
+                    )
+                }
+            }
             val expressiveTitle = stringResource(R.string.material_expressive)
             row(expressiveTitle, "material", "expressive", "material you", "colour", "color", "theme") {
                 SettingsRow(

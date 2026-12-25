@@ -2007,4 +2007,16 @@
     <string name="lock_screen_color_gradient">ग्रेडिएंट</string>
     <string name="lock_screen_depth_effect">डेप्थ इफ़ेक्ट</string>
     <string name="lock_screen_depth_effect_subtitle">कवर के मुख्य विषय को घड़ी के सामने दिखाता है</string>
+    <string name="album_wallpaper_title">डायनामिक एल्बम वॉलपेपर</string>
+    <string name="album_wallpaper_subtitle">चल रहे गाने का कवर वॉलपेपर बनाता है और संगीत रुकने पर मूल वॉलपेपर लौटाता है</string>
+    <string name="album_wallpaper_target">वॉलपेपर स्क्रीन</string>
+    <string name="album_wallpaper_target_subtitle">चुनें कि कवर कहाँ लागू हो</string>
+    <string name="album_wallpaper_target_lock">लॉक</string>
+    <string name="album_wallpaper_target_home">होम</string>
+    <string name="album_wallpaper_target_both">दोनों</string>
+    <string name="album_wallpaper_blur">वॉलपेपर धुंधला करें</string>
+    <string name="album_wallpaper_blur_subtitle">आइकन स्पष्ट दिखने के लिए कवर को हल्का धुंधला करें</string>
+    <string name="album_wallpaper_backup">मूल वॉलपेपर बैकअप</string>
+    <string name="album_wallpaper_backup_saved">सहेजा गया — संगीत रुकने पर स्वतः बहाल होगा</string>
+    <string name="album_wallpaper_backup_pick">गैलरी से अपना मूल वॉलपेपर चुनने के लिए टैप करें</string>
 </resources>

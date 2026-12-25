@@ -2017,4 +2017,16 @@
     <string name="lock_screen_color_gradient">מדורג</string>
     <string name="lock_screen_depth_effect">אפקט עומק</string>
     <string name="lock_screen_depth_effect_subtitle">מציב את הנושא המרכזי לפני השעון</string>
+    <string name="album_wallpaper_title">טפט אלבום דינמי</string>
+    <string name="album_wallpaper_subtitle">מגדיר את עטיפת השיר כטפט ומשחזר את המקור כשהמוזיקה נפסקת</string>
+    <string name="album_wallpaper_target">מסך יעד</string>
+    <string name="album_wallpaper_target_subtitle">בחר היכן להחיל את עטיפת האלבום</string>
+    <string name="album_wallpaper_target_lock">נעילה</string>
+    <string name="album_wallpaper_target_home">בית</string>
+    <string name="album_wallpaper_target_both">שניהם</string>
+    <string name="album_wallpaper_blur">טשטש טפט</string>
+    <string name="album_wallpaper_blur_subtitle">מרכך את העטיפה לקריאות טובה יותר של הסמלים</string>
+    <string name="album_wallpaper_backup">גיבוי טפט מקורי</string>
+    <string name="album_wallpaper_backup_saved">מגובה — ישוחזר אוטומטית כשהמוזיקה תעצור</string>
+    <string name="album_wallpaper_backup_pick">הקש לבחירת הטפט המקורי שלך מהגלריה</string>
 </resources>

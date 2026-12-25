@@ -2013,4 +2013,16 @@
     <string name="lock_screen_color_gradient">Dégradé</string>
     <string name="lock_screen_depth_effect">Effet de profondeur</string>
     <string name="lock_screen_depth_effect_subtitle">Place le sujet au premier plan devant l\'horloge</string>
+    <string name="album_wallpaper_title">Fond d\'écran d\'album dynamique</string>
+    <string name="album_wallpaper_subtitle">Applique la pochette en fond d\'écran et restaure l\'original à l\'arrêt</string>
+    <string name="album_wallpaper_target">Écran cible</string>
+    <string name="album_wallpaper_target_subtitle">Choisissez où appliquer la pochette</string>
+    <string name="album_wallpaper_target_lock">Verrou</string>
+    <string name="album_wallpaper_target_home">Accueil</string>
+    <string name="album_wallpaper_target_both">Les deux</string>
+    <string name="album_wallpaper_blur">Flouter le fond d\'écran</string>
+    <string name="album_wallpaper_blur_subtitle">Adoucit la pochette pour garder les icônes lisibles</string>
+    <string name="album_wallpaper_backup">Sauvegarde du fond original</string>
+    <string name="album_wallpaper_backup_saved">Sauvegardé — restauré automatiquement à l\'arrêt de la musique</string>
+    <string name="album_wallpaper_backup_pick">Appuyez pour choisir votre fond d\'écran original</string>
 </resources>

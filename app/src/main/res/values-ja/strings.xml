@@ -1979,4 +1979,16 @@
     <string name="lock_screen_color_gradient">グラデーション</string>
     <string name="lock_screen_depth_effect">被写界深度エフェクト</string>
     <string name="lock_screen_depth_effect_subtitle">アートワークの被写体を時計の手前に重ねます</string>
+    <string name="album_wallpaper_title">ダイナミック・アルバム壁紙</string>
+    <string name="album_wallpaper_subtitle">再生中のジャケットを壁紙にし、停止時に元の壁紙へ自動で戻します</string>
+    <string name="album_wallpaper_target">適用する画面</string>
+    <string name="album_wallpaper_target_subtitle">壁紙を設定する画面を選択</string>
+    <string name="album_wallpaper_target_lock">ロック</string>
+    <string name="album_wallpaper_target_home">ホーム</string>
+    <string name="album_wallpaper_target_both">両方</string>
+    <string name="album_wallpaper_blur">壁紙をぼかす</string>
+    <string name="album_wallpaper_blur_subtitle">アイコンを見やすくするため背景をぼかします</string>
+    <string name="album_wallpaper_backup">元の壁紙のバックアップ</string>
+    <string name="album_wallpaper_backup_saved">保存済み — 再生停止時に自動で元に戻ります</string>
+    <string name="album_wallpaper_backup_pick">タップしてギャラリーから元の壁紙を選択</string>
 </resources>

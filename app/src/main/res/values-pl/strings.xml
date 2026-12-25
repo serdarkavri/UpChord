@@ -2059,4 +2059,16 @@
     <string name="lock_screen_color_gradient">Gradient</string>
     <string name="lock_screen_depth_effect">Efekt głębi</string>
     <string name="lock_screen_depth_effect_subtitle">Wyświetla obiekt z okładki przed zegarem</string>
+    <string name="album_wallpaper_title">Dynamiczna tapeta albumu</string>
+    <string name="album_wallpaper_subtitle">Ustawia okładkę utworu jako tapetę i przywraca oryginał po zakończeniu</string>
+    <string name="album_wallpaper_target">Ekran docelowy</string>
+    <string name="album_wallpaper_target_subtitle">Wybierz, gdzie zastosować okładkę</string>
+    <string name="album_wallpaper_target_lock">Blokada</string>
+    <string name="album_wallpaper_target_home">Główny</string>
+    <string name="album_wallpaper_target_both">Oba</string>
+    <string name="album_wallpaper_blur">Rozmyj tapetę</string>
+    <string name="album_wallpaper_blur_subtitle">Zmiękcza okładkę, aby ikony pozostały czytelne</string>
+    <string name="album_wallpaper_backup">Kopia oryginalnej tapety</string>
+    <string name="album_wallpaper_backup_saved">Zapisano — przywracana automatycznie po zatrzymaniu muzyki</string>
+    <string name="album_wallpaper_backup_pick">Dotknij, aby wybrać oryginalną tapetę z galerii</string>
 </resources>

@@ -1984,4 +1984,16 @@
     <string name="lock_screen_color_gradient">ไล่สี</string>
     <string name="lock_screen_depth_effect">เอฟเฟกต์ความลึก</string>
     <string name="lock_screen_depth_effect_subtitle">วางวัตถุด้านหน้าทับบนตัวเลขนาฬิกา</string>
+    <string name="album_wallpaper_title">วอลเปเปอร์ปกอัลบั้มอัตโนมัติ</string>
+    <string name="album_wallpaper_subtitle">ตั้งปกเพลงเป็นวอลเปเปอร์และคืนค่าเดิมเมื่อเพลงหยุด</string>
+    <string name="album_wallpaper_target">หน้าจอที่ใช้งาน</string>
+    <string name="album_wallpaper_target_subtitle">เลือกหน้าจอที่จะเปลี่ยนวอลเปเปอร์</string>
+    <string name="album_wallpaper_target_lock">ล็อก</string>
+    <string name="album_wallpaper_target_home">หน้าหลัก</string>
+    <string name="album_wallpaper_target_both">ทั้งคู่</string>
+    <string name="album_wallpaper_blur">เบลอวอลเปเปอร์</string>
+    <string name="album_wallpaper_blur_subtitle">ทำให้ภาพนุ่มลงเพื่อให้เห็นไอคอนชัดเจน</string>
+    <string name="album_wallpaper_backup">สำรองวอลเปเปอร์เดิม</string>
+    <string name="album_wallpaper_backup_saved">สำรองแล้ว — จะคืนค่าอัตโนมัติเมื่อเพลงหยุด</string>
+    <string name="album_wallpaper_backup_pick">แตะเพื่อเลือกวอลเปเปอร์เดิมจากแกลเลอรี</string>
 </resources>

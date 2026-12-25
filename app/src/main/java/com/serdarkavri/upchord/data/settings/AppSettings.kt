@@ -454,6 +454,12 @@ object AppSettings {
     val lockScreenClockColor = MutableStateFlow(0)
     /** Whether foreground subject cutout is layered over the lock screen clock (iOS Depth Effect). */
     val lockScreenDepthEffect = MutableStateFlow(true)
+    /** Automatically sets device wallpaper to the playing track's album cover and restores original on stop. */
+    val albumWallpaperEnabled = MutableStateFlow(false)
+    /** Dynamic album wallpaper target: 0 Lock screen, 1 Home screen, 2 Both. */
+    val albumWallpaperTarget = MutableStateFlow(0)
+    /** Whether dynamic album wallpaper applies a soft blur for icon/clock readability. */
+    val albumWallpaperBlur = MutableStateFlow(false)
     /** Whether Lyrics Share video export includes song audio (Sesli/Sessiz). */
     val lyricsShareAudio = MutableStateFlow(true)
     /** Country/region override (`gl`) for Content Preferences; empty means system default. */
@@ -1378,6 +1384,9 @@ object AppSettings {
         lockScreenClockFont.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_FONT, 0).coerceIn(0, 3)
         lockScreenClockColor.value = prefs.getInt(KEY_LOCK_SCREEN_CLOCK_COLOR, 0).coerceIn(0, 2)
         lockScreenDepthEffect.value = prefs.getBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, true)
+        albumWallpaperEnabled.value = prefs.getBoolean(KEY_ALBUM_WALLPAPER_ENABLED, false)
+        albumWallpaperTarget.value = prefs.getInt(KEY_ALBUM_WALLPAPER_TARGET, 0).coerceIn(0, 2)
+        albumWallpaperBlur.value = prefs.getBoolean(KEY_ALBUM_WALLPAPER_BLUR, false)
         lyricsShareAudio.value = prefs.getBoolean(KEY_LYRICS_SHARE_AUDIO, true)
         contentCountryCode.value = prefs.getString(KEY_CONTENT_COUNTRY_CODE, "").orEmpty().trim().uppercase(java.util.Locale.ROOT)
         contentKeywordFilterEnabled.value = prefs.getBoolean(KEY_CONTENT_KEYWORD_FILTER_ENABLED, true)
@@ -2687,6 +2696,22 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LOCK_SCREEN_DEPTH_EFFECT, value).apply()
     }
 
+    fun setAlbumWallpaperEnabled(value: Boolean) {
+        albumWallpaperEnabled.value = value
+        prefs.edit().putBoolean(KEY_ALBUM_WALLPAPER_ENABLED, value).apply()
+    }
+
+    fun setAlbumWallpaperTarget(value: Int) {
+        val target = value.coerceIn(0, 2)
+        albumWallpaperTarget.value = target
+        prefs.edit().putInt(KEY_ALBUM_WALLPAPER_TARGET, target).apply()
+    }
+
+    fun setAlbumWallpaperBlur(value: Boolean) {
+        albumWallpaperBlur.value = value
+        prefs.edit().putBoolean(KEY_ALBUM_WALLPAPER_BLUR, value).apply()
+    }
+
     fun setLyricsShareAudio(value: Boolean) {
         lyricsShareAudio.value = value
         prefs.edit().putBoolean(KEY_LYRICS_SHARE_AUDIO, value).apply()
@@ -3533,6 +3558,9 @@ object AppSettings {
     private const val KEY_LOCK_SCREEN_CLOCK_FONT = "lock_screen_clock_font"
     private const val KEY_LOCK_SCREEN_CLOCK_COLOR = "lock_screen_clock_color"
     private const val KEY_LOCK_SCREEN_DEPTH_EFFECT = "lock_screen_depth_effect"
+    private const val KEY_ALBUM_WALLPAPER_ENABLED = "album_wallpaper_enabled"
+    private const val KEY_ALBUM_WALLPAPER_TARGET = "album_wallpaper_target"
+    private const val KEY_ALBUM_WALLPAPER_BLUR = "album_wallpaper_blur"
     private const val KEY_DOLBY_ATMOS = "dolby_atmos"
     private const val KEY_DIRECT_SOURCE_STREAM = "direct_source_stream"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"

@@ -1854,4 +1854,16 @@
     <string name="lock_screen_color_gradient">그라데이션</string>
     <string name="lock_screen_depth_effect">심도 효과 (Depth)</string>
     <string name="lock_screen_depth_effect_subtitle">피사체를 시계 앞쪽으로 배치해 입체감을 줍니다</string>
+    <string name="album_wallpaper_title">다이내믹 앨범 배경화면</string>
+    <string name="album_wallpaper_subtitle">재생 중인 앨범 커버를 배경화면으로 설정하고 음악이 멈추면 원래대로 복원합니다</string>
+    <string name="album_wallpaper_target">적용 화면</string>
+    <string name="album_wallpaper_target_subtitle">앨범 커버를 적용할 화면 선택</string>
+    <string name="album_wallpaper_target_lock">잠금</string>
+    <string name="album_wallpaper_target_home">홈</string>
+    <string name="album_wallpaper_target_both">모두</string>
+    <string name="album_wallpaper_blur">배경화면 흐리게</string>
+    <string name="album_wallpaper_blur_subtitle">아이콘이 잘 보이도록 커버를 부드럽게 흐립니다</string>
+    <string name="album_wallpaper_backup">원본 배경화면 백업</string>
+    <string name="album_wallpaper_backup_saved">백업됨 — 재생이 멈추면 자동으로 복원됩니다</string>
+    <string name="album_wallpaper_backup_pick">갤러리에서 원본 배경화면을 선택하려면 탭하세요</string>
 </resources>

@@ -1964,4 +1964,16 @@
     <string name="lock_screen_color_gradient">Gradyan</string>
     <string name="lock_screen_depth_effect">Derinlik efekti (Depth)</string>
     <string name="lock_screen_depth_effect_subtitle">Kapaktaki ön plan öznesini saatin önüne taşıyarak derinlik katar</string>
+    <string name="album_wallpaper_title">Dinamik albüm duvar kağıdı</string>
+    <string name="album_wallpaper_subtitle">Çalan şarkının kapağını duvar kağıdı yapar, müzik bitince orijinal duvar kağıdına döner</string>
+    <string name="album_wallpaper_target">Uygulama ekranı</string>
+    <string name="album_wallpaper_target_subtitle">Albüm kapağının hangi ekrana uygulanacağını seç</string>
+    <string name="album_wallpaper_target_lock">Kilit</string>
+    <string name="album_wallpaper_target_home">Ana Ekran</string>
+    <string name="album_wallpaper_target_both">Her İkisi</string>
+    <string name="album_wallpaper_blur">Duvar kağıdını bulanıklaştır</string>
+    <string name="album_wallpaper_blur_subtitle">Uygulama simgelerinin ve saatin okunaklı kalması için kapağı yumuşatır</string>
+    <string name="album_wallpaper_backup">Orijinal duvar kağıdı yedeği</string>
+    <string name="album_wallpaper_backup_saved">Yedeklendi — müzik bitince otomatik geri yüklenir (değiştirmek için dokun)</string>
+    <string name="album_wallpaper_backup_pick">Otomatik geri yükleme için orijinal duvar kağıdını galeriden seç</string>
 </resources>

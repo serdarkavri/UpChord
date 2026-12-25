@@ -1978,4 +1978,16 @@
     <string name="lock_screen_color_gradient">Gradien</string>
     <string name="lock_screen_depth_effect">Efek kedalaman</string>
     <string name="lock_screen_depth_effect_subtitle">Menempatkan subjek utama di depan jam</string>
+    <string name="album_wallpaper_title">Wallpaper album dinamis</string>
+    <string name="album_wallpaper_subtitle">Gunakan sampul lagu sebagai wallpaper dan kembalikan asli saat berhenti</string>
+    <string name="album_wallpaper_target">Layar tujuan</string>
+    <string name="album_wallpaper_target_subtitle">Pilih layar untuk menerapkan sampul album</string>
+    <string name="album_wallpaper_target_lock">Kunci</string>
+    <string name="album_wallpaper_target_home">Beranda</string>
+    <string name="album_wallpaper_target_both">Keduanya</string>
+    <string name="album_wallpaper_blur">Buramkan wallpaper</string>
+    <string name="album_wallpaper_blur_subtitle">Haluskan sampul agar ikon tetap terbaca</string>
+    <string name="album_wallpaper_backup">Cadangan wallpaper asli</string>
+    <string name="album_wallpaper_backup_saved">Tersimpan — dipulihkan otomatis saat musik berhenti</string>
+    <string name="album_wallpaper_backup_pick">Ketuk untuk memilih wallpaper asli dari galeri</string>
 </resources>

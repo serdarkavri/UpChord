@@ -1978,4 +1978,16 @@
     <string name="lock_screen_color_gradient">渐变</string>
     <string name="lock_screen_depth_effect">景深效果</string>
     <string name="lock_screen_depth_effect_subtitle">将封面主体置于时钟前方呈现立体层次</string>
+    <string name="album_wallpaper_title">动态专辑壁纸</string>
+    <string name="album_wallpaper_subtitle">将播放中的专辑封面设为壁纸，停止播放后自动恢复原壁纸</string>
+    <string name="album_wallpaper_target">应用位置</string>
+    <string name="album_wallpaper_target_subtitle">选择专辑封面应用的屏幕</string>
+    <string name="album_wallpaper_target_lock">锁屏</string>
+    <string name="album_wallpaper_target_home">主屏</string>
+    <string name="album_wallpaper_target_both">全部</string>
+    <string name="album_wallpaper_blur">模糊壁纸</string>
+    <string name="album_wallpaper_blur_subtitle">柔和封面背景以便清晰查看图标</string>
+    <string name="album_wallpaper_backup">原壁纸备份</string>
+    <string name="album_wallpaper_backup_saved">已备份 — 停止播放时自动恢复（点击更换）</string>
+    <string name="album_wallpaper_backup_pick">点击从相册选择原壁纸用于自动恢复</string>
 </resources>

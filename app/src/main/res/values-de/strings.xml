@@ -2007,4 +2007,16 @@
     <string name="lock_screen_color_gradient">Verlauf</string>
     <string name="lock_screen_depth_effect">Tiefeneffekt</string>
     <string name="lock_screen_depth_effect_subtitle">Vordergrundmotiv über die Uhr legen</string>
+    <string name="album_wallpaper_title">Dynamisches Album-Hintergrundbild</string>
+    <string name="album_wallpaper_subtitle">Zeigt das Cover als Hintergrundbild und stellt das Original bei Stopp wieder her</string>
+    <string name="album_wallpaper_target">Zielbildschirm</string>
+    <string name="album_wallpaper_target_subtitle">Wähle, wo das Albumcover angewendet wird</string>
+    <string name="album_wallpaper_target_lock">Sperre</string>
+    <string name="album_wallpaper_target_home">Start</string>
+    <string name="album_wallpaper_target_both">Beide</string>
+    <string name="album_wallpaper_blur">Hintergrund weichzeichnen</string>
+    <string name="album_wallpaper_blur_subtitle">Macht das Cover weicher für bessere Lesbarkeit</string>
+    <string name="album_wallpaper_backup">Original-Hintergrundbild</string>
+    <string name="album_wallpaper_backup_saved">Gesichert — wird bei Musikende automatisch wiederhergestellt</string>
+    <string name="album_wallpaper_backup_pick">Tippe, um dein Original-Hintergrundbild aus der Galerie zu wählen</string>
 </resources>

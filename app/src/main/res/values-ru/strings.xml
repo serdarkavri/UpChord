@@ -2051,4 +2051,16 @@
     <string name="lock_screen_color_gradient">Градиент</string>
     <string name="lock_screen_depth_effect">Эффект глубины</string>
     <string name="lock_screen_depth_effect_subtitle">Помещает объект переднего плана поверх часов</string>
+    <string name="album_wallpaper_title">Динамические обои альбома</string>
+    <string name="album_wallpaper_subtitle">Устанавливает обложку трека на обои и возвращает исходные после остановки</string>
+    <string name="album_wallpaper_target">Экран применения</string>
+    <string name="album_wallpaper_target_subtitle">Выберите, куда устанавливать обложку</string>
+    <string name="album_wallpaper_target_lock">Блок.</string>
+    <string name="album_wallpaper_target_home">Главный</string>
+    <string name="album_wallpaper_target_both">Оба</string>
+    <string name="album_wallpaper_blur">Размыть обои</string>
+    <string name="album_wallpaper_blur_subtitle">Смягчает обложку для лучшей читаемости иконок</string>
+    <string name="album_wallpaper_backup">Резервная копия обоев</string>
+    <string name="album_wallpaper_backup_saved">Сохранено — восстановится автоматически при остановке музыки</string>
+    <string name="album_wallpaper_backup_pick">Нажмите, чтобы выбрать исходные обои из галереи</string>
 </resources>

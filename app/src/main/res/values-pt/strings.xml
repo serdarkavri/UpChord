@@ -2017,4 +2017,16 @@
     <string name="lock_screen_color_gradient">Gradiente</string>
     <string name="lock_screen_depth_effect">Efeito de profundidade</string>
     <string name="lock_screen_depth_effect_subtitle">Coloca o assunto principal à frente do relógio</string>
+    <string name="album_wallpaper_title">Papel de parede dinâmico do álbum</string>
+    <string name="album_wallpaper_subtitle">Define a capa como papel de parede e restaura o original ao parar</string>
+    <string name="album_wallpaper_target">Tela de destino</string>
+    <string name="album_wallpaper_target_subtitle">Escolha onde aplicar a capa do álbum</string>
+    <string name="album_wallpaper_target_lock">Bloqueio</string>
+    <string name="album_wallpaper_target_home">Início</string>
+    <string name="album_wallpaper_target_both">Ambas</string>
+    <string name="album_wallpaper_blur">Desfocar papel de parede</string>
+    <string name="album_wallpaper_blur_subtitle">Suaviza a capa para manter os ícones legíveis</string>
+    <string name="album_wallpaper_backup">Backup do papel de parede original</string>
+    <string name="album_wallpaper_backup_saved">Salvo — restaurado automaticamente quando a música parar</string>
+    <string name="album_wallpaper_backup_pick">Toque para escolher seu papel de parede original na galeria</string>
 </resources>

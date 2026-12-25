@@ -1951,4 +1951,16 @@
     <string name="lock_screen_color_gradient">Sfumato</string>
     <string name="lock_screen_depth_effect">Effetto profondità</string>
     <string name="lock_screen_depth_effect_subtitle">Porta il soggetto in primo piano davanti all\'orologio</string>
+    <string name="album_wallpaper_title">Sfondo dinamico dell\'album</string>
+    <string name="album_wallpaper_subtitle">Imposta la copertina come sfondo e ripristina l\'originale al termine</string>
+    <string name="album_wallpaper_target">Schermata di destinazione</string>
+    <string name="album_wallpaper_target_subtitle">Scegli dove applicare la copertina</string>
+    <string name="album_wallpaper_target_lock">Blocco</string>
+    <string name="album_wallpaper_target_home">Home</string>
+    <string name="album_wallpaper_target_both">Entrambe</string>
+    <string name="album_wallpaper_blur">Sfoca sfondo</string>
+    <string name="album_wallpaper_blur_subtitle">Ammorbidisce la copertina per mantenere leggibili le icone</string>
+    <string name="album_wallpaper_backup">Backup sfondo originale</string>
+    <string name="album_wallpaper_backup_saved">Salvato — ripristinato automaticamente quando la musica si ferma</string>
+    <string name="album_wallpaper_backup_pick">Tocca per scegliere lo sfondo originale dalla galleria</string>
 </resources>

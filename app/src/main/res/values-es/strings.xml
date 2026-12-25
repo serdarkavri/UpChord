@@ -1984,4 +1984,16 @@
     <string name="lock_screen_color_gradient">Degradado</string>
     <string name="lock_screen_depth_effect">Efecto de profundidad</string>
     <string name="lock_screen_depth_effect_subtitle">Coloca el sujeto principal por delante del reloj</string>
+    <string name="album_wallpaper_title">Fondo dinámico del álbum</string>
+    <string name="album_wallpaper_subtitle">Usa la portada como fondo y restaura el original al detener la música</string>
+    <string name="album_wallpaper_target">Pantalla de destino</string>
+    <string name="album_wallpaper_target_subtitle">Elige dónde aplicar la portada</string>
+    <string name="album_wallpaper_target_lock">Bloqueo</string>
+    <string name="album_wallpaper_target_home">Inicio</string>
+    <string name="album_wallpaper_target_both">Ambas</string>
+    <string name="album_wallpaper_blur">Desenfocar fondo</string>
+    <string name="album_wallpaper_blur_subtitle">Suaviza la portada para mantener legibles los iconos</string>
+    <string name="album_wallpaper_backup">Respaldo del fondo original</string>
+    <string name="album_wallpaper_backup_saved">Guardado — se restaurará automáticamente al terminar la música</string>
+    <string name="album_wallpaper_backup_pick">Toca para elegir tu fondo original de la galería</string>
 </resources>

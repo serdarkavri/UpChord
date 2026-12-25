@@ -167,6 +167,7 @@ class UpChordApplication : Application(), SingletonImageLoader.Factory, Configur
         FavoriteSongs.init(this)
         DynamicIsland.init(this)
         com.serdarkavri.upchord.ui.lockscreen.LockScreenController.init(this)
+        com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.init(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)

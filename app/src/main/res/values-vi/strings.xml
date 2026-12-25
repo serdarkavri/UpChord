@@ -1918,4 +1918,16 @@
     <string name="lock_screen_color_gradient">Chuyển sắc</string>
     <string name="lock_screen_depth_effect">Hiệu ứng chiều sâu</string>
     <string name="lock_screen_depth_effect_subtitle">Đặt chủ thể phía trước đồng hồ tạo chiều sâu</string>
+    <string name="album_wallpaper_title">Hình nền album động</string>
+    <string name="album_wallpaper_subtitle">Đặt ảnh bìa bài hát làm hình nền và khôi phục ảnh gốc khi dừng nhạc</string>
+    <string name="album_wallpaper_target">Màn hình áp dụng</string>
+    <string name="album_wallpaper_target_subtitle">Chọn nơi áp dụng ảnh bìa album</string>
+    <string name="album_wallpaper_target_lock">Khóa</string>
+    <string name="album_wallpaper_target_home">Chính</string>
+    <string name="album_wallpaper_target_both">Cả hai</string>
+    <string name="album_wallpaper_blur">Làm mờ hình nền</string>
+    <string name="album_wallpaper_blur_subtitle">Làm dịu ảnh bìa để các biểu tượng dễ nhìn hơn</string>
+    <string name="album_wallpaper_backup">Sao lưu hình nền gốc</string>
+    <string name="album_wallpaper_backup_saved">Đã sao lưu — tự động khôi phục khi nhạc dừng</string>
+    <string name="album_wallpaper_backup_pick">Chạm để chọn hình nền gốc từ thư viện</string>
 </resources>

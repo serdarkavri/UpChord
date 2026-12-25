@@ -1889,4 +1889,16 @@
     <string name="lock_screen_color_gradient">Gradient</string>
     <string name="lock_screen_depth_effect">Depth effect</string>
     <string name="lock_screen_depth_effect_subtitle">Layer the foreground subject in front of the clock</string>
+    <string name="album_wallpaper_title">Dynamic album wallpaper</string>
+    <string name="album_wallpaper_subtitle">Set the playing track\'s cover as wallpaper and restore your original when music stops</string>
+    <string name="album_wallpaper_target">Wallpaper screen</string>
+    <string name="album_wallpaper_target_subtitle">Choose where the playing track cover is applied</string>
+    <string name="album_wallpaper_target_lock">Lock</string>
+    <string name="album_wallpaper_target_home">Home</string>
+    <string name="album_wallpaper_target_both">Both</string>
+    <string name="album_wallpaper_blur">Blur wallpaper</string>
+    <string name="album_wallpaper_blur_subtitle">Soften the cover so app icons and widgets stay readable</string>
+    <string name="album_wallpaper_backup">Original wallpaper backup</string>
+    <string name="album_wallpaper_backup_saved">Backed up — restores automatically when playback stops (tap to change)</string>
+    <string name="album_wallpaper_backup_pick">Tap to pick your original wallpaper from gallery for automatic restore</string>
 </resources>
