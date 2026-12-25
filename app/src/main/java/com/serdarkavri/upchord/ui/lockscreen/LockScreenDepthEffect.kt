@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.serdarkavri.upchord.data.model.PLAYER_ART_PX
 import com.serdarkavri.upchord.data.model.artworkAt
 import com.serdarkavri.upchord.ui.island.IslandArtwork
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +27,27 @@ import kotlin.math.sqrt
  * 3. Bilinearly upsample the smooth alpha mask back onto the full-resolution bitmap
  *    (upper 58% band only) so hair/edges stay crisp at native phone resolution.
  */
+private val MZSTATIC_SIZE_REGEX = Regex("/\d+x\d+(bb\.[a-zA-Z0-9]+)$")
+
+/**
+ * Full-bleed 9:20 lock screens crop a square cover vertically, so a 1200px cover still
+ * upscales ~2x on 1080x2400 displays. Request 2400px master artwork (native 1:1 height)
+ * across Google/YouTube Music, YouTube thumbnails (`maxresdefault`), and Apple Music CDN.
+ */
+internal fun lockScreenFullResArtworkUrl(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    val upgraded = url.artworkAt(2400) ?: url
+    return if (upgraded.contains("mzstatic.com", ignoreCase = true)) {
+        upgraded.replace(MZSTATIC_SIZE_REGEX, "/2400x2400$1")
+    } else {
+        upgraded
+    }
+}
+
 internal object LockScreenDepthEffect {
     private const val MAX_CACHE = 6
     private const val MASK_MAX_DIM = 320
+    private const val CUTOUT_DECODE_PX = 1600
 
     private data class CacheEntry(val cutout: ImageBitmap?)
 
@@ -42,11 +59,11 @@ internal object LockScreenDepthEffect {
 
     suspend fun extractForeground(context: Context, artworkUrl: String?): ImageBitmap? {
         if (artworkUrl.isNullOrBlank()) return null
-        val highResUrl = artworkUrl.artworkAt(PLAYER_ART_PX) ?: artworkUrl
+        val highResUrl = lockScreenFullResArtworkUrl(artworkUrl) ?: artworkUrl
         synchronized(cache) {
             cache[highResUrl]?.let { return it.cutout }
         }
-        val source = IslandArtwork.bitmap(context, highResUrl, PLAYER_ART_PX) ?: return null
+        val source = IslandArtwork.bitmap(context, highResUrl, CUTOUT_DECODE_PX) ?: return null
         val cutout = withContext(Dispatchers.Default) {
             runCatching { computeCutout(source) }.getOrNull()
         }

@@ -101,8 +101,6 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
 import com.serdarkavri.upchord.R
-import com.serdarkavri.upchord.data.model.PLAYER_ART_PX
-import com.serdarkavri.upchord.data.model.artworkAt
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsRepository
 import com.serdarkavri.upchord.data.settings.AppSettings
@@ -166,9 +164,9 @@ internal fun LockScreenPlayerScreen(
         }
     }
 
-    // Always upgrade thumbnail URLs (e.g. w120-h120 / hqdefault) to full 1200px / maxresdefault quality
+    // Upgrade thumbnail URLs to 2400px master resolution so 9:20 full-bleed crop stays 1:1 sharp
     val highResArtworkUrl = remember(track.artworkUrl) {
-        track.artworkUrl.artworkAt(PLAYER_ART_PX) ?: track.artworkUrl
+        lockScreenFullResArtworkUrl(track.artworkUrl)
     }
 
     // Dynamic palette accent from album artwork for the bottom glass glow & adaptive clock color

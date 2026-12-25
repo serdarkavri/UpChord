@@ -61,6 +61,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
             }
         }
         configureSystemBars()
+        LockScreenController.cancelLaunchNotification(this)
 
         if (!previewMode) {
             val receiver = object : BroadcastReceiver() {
@@ -148,6 +149,11 @@ class LockScreenPlayerActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         IslandPlayer.acquire(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LockScreenController.cancelLaunchNotification(this)
     }
 
     override fun onStop() {

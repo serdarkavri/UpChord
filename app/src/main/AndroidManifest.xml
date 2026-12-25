@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- The Dynamic Island floats over other apps while music plays in the background. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- The system's own island: a Live Update, shown as a status bar chip on Android 16+. -->
@@ -653,7 +654,9 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:showOnLockScreen="true"
             android:showWhenLocked="true"
+            android:turnScreenOn="false"
             android:theme="@style/Theme.UpChord" />
 
         <!-- Optional: draws the Dynamic Island above the status bar. See the class. -->

@@ -2,19 +2,33 @@ package com.serdarkavri.upchord.ui.lockscreen
 
 import android.app.Application
 import android.app.KeyguardManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.serdarkavri.upchord.R
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.island.DynamicIsland
 import com.serdarkavri.upchord.ui.island.IslandPlayer
+import com.serdarkavri.upchord.widget.MediaWidgetSnapshot
 
 /**
- * Watches screen-off / screen-on / unlock transitions and launches the
- * full-screen [LockScreenPlayerActivity] over the keyguard while music is
- * playing and [AppSettings.lockScreenPlayer] is enabled.
+ * Watches screen-off / screen-on transitions and launches the full-screen
+ * [LockScreenPlayerActivity] over the keyguard while music is playing and
+ * [AppSettings.lockScreenPlayer] is enabled.
+ *
+ * Uses both direct activity launch (when overlay/foreground exemption applies)
+ * and Android's official silent `fullScreenIntent` notification path so
+ * Android 14–16 / Samsung One UI Background Activity Launch restrictions never
+ * swallow the lock screen player.
  */
 object LockScreenController {
     // Clock layout styles
@@ -36,6 +50,9 @@ object LockScreenController {
     const val COLOR_ALBUM = 1
     const val COLOR_GRADIENT = 2
 
+    private const val LAUNCH_CHANNEL_ID = "upchord_lock_screen_player"
+    private const val LAUNCH_NOTIFICATION_ID = 7419
+
     private var app: Application? = null
     private var receiverRegistered = false
 
@@ -54,38 +71,131 @@ object LockScreenController {
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
                     when (intent?.action) {
-                        Intent.ACTION_SCREEN_OFF -> maybeShow(application, requireKeyguard = false)
-                        Intent.ACTION_SCREEN_ON -> maybeShow(application, requireKeyguard = true)
+                        Intent.ACTION_SCREEN_OFF -> maybeShow(application, fromScreenOn = false)
+                        Intent.ACTION_SCREEN_ON -> maybeShow(application, fromScreenOn = true)
                     }
                 }
             },
             filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
     }
 
-    private fun maybeShow(application: Application, requireKeyguard: Boolean) {
+    /**
+     * Prompts for Android 14+ Full-Screen Intent permission (or Overlay fallback)
+     * when the user enables Lock Screen Player and neither exemption is granted yet.
+     */
+    fun requestPermissionIfNeeded(context: Context) {
+        if (Settings.canDrawOverlays(context)) return
+        if (Build.VERSION.SDK_INT >= 34) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (nm?.canUseFullScreenIntent() == true) return
+            val pkgUri = Uri.parse("package:${context.packageName}")
+            val opened = runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+                true
+            }.getOrDefault(false)
+            if (opened) return
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+            }
+        }
+    }
+
+    fun cancelLaunchNotification(context: Context) {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)?.cancel(LAUNCH_NOTIFICATION_ID)
+        }
+    }
+
+    private fun maybeShow(application: Application, fromScreenOn: Boolean) {
         if (!AppSettings.lockScreenPlayer.value) return
-        val track = DynamicIsland.currentTrack.value
+        val live = DynamicIsland.currentTrack.value
+        val track = if (live.hasTrack) live else MediaWidgetSnapshot.load(application)
         val playing = track.isPlaying || (IslandPlayer.playing.value == true)
         if (!track.hasTrack || !playing) return
-        if (requireKeyguard) {
-            val km = application.getSystemService(KeyguardManager::class.java)
-            if (km?.isKeyguardLocked != true) return
-        }
-        runCatching {
-            application.startActivity(
-                Intent(application, LockScreenPlayerActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                            Intent.FLAG_ACTIVITY_NO_USER_ACTION or
-                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
-                    )
-                    putExtra(LockScreenPlayerActivity.EXTRA_PREVIEW, false)
-                },
+
+        val km = application.getSystemService(KeyguardManager::class.java)
+        if (fromScreenOn && km?.isKeyguardLocked != true) return
+
+        val intent = Intent(application, LockScreenPlayerActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
             )
+            putExtra(LockScreenPlayerActivity.EXTRA_PREVIEW, false)
         }
+
+        val hasOverlay = Settings.canDrawOverlays(application)
+        if (hasOverlay || !fromScreenOn) {
+            runCatching { application.startActivity(intent) }
+        }
+
+        // On Android 14–16 / One UI, background startActivity is blocked without overlay
+        // permission; posting a silent fullScreenIntent notification is the official
+        // system-approved path to display over the lock screen.
+        if (!hasOverlay || fromScreenOn) {
+            postFullScreenLaunch(application, intent, track)
+        }
+    }
+
+    private fun postFullScreenLaunch(
+        application: Application,
+        intent: Intent,
+        track: MediaWidgetSnapshot,
+    ) {
+        val nm = application.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 34 && !nm.canUseFullScreenIntent()) return
+
+        ensureLaunchChannel(nm)
+
+        val pendingIntent = PendingIntent.getActivity(
+            application,
+            LAUNCH_NOTIFICATION_ID,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(application, LAUNCH_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_logo)
+            .setContentTitle(track.title.ifBlank { application.getString(R.string.app_name) })
+            .setContentText(track.artist)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(4_000L)
+            .setFullScreenIntent(pendingIntent, true)
+            .build()
+
+        runCatching { nm.notify(LAUNCH_NOTIFICATION_ID, notification) }
+    }
+
+    private fun ensureLaunchChannel(nm: NotificationManager) {
+        if (nm.getNotificationChannel(LAUNCH_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            LAUNCH_CHANNEL_ID,
+            "Lock Screen Player",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            enableLights(false)
+            setShowBadge(false)
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+        }
+        nm.createNotificationChannel(channel)
     }
 
     /** Opens the lock screen player immediately so the listener can preview and pick a clock style. */

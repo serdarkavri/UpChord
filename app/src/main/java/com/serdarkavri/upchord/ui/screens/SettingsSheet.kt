@@ -2044,10 +2044,21 @@ fun SettingsScreen(
                     trailing = {
                         IosSwitch(
                             checked = lockScreenOn,
-                            onCheckedChange = AppSettings::setLockScreenPlayer,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setLockScreenPlayer(enabled)
+                                if (enabled) {
+                                    com.serdarkavri.upchord.ui.lockscreen.LockScreenController.requestPermissionIfNeeded(context)
+                                }
+                            },
                         )
                     },
-                    onClick = { AppSettings.setLockScreenPlayer(!lockScreenOn) },
+                    onClick = {
+                        val next = !lockScreenOn
+                        AppSettings.setLockScreenPlayer(next)
+                        if (next) {
+                            com.serdarkavri.upchord.ui.lockscreen.LockScreenController.requestPermissionIfNeeded(context)
+                        }
+                    },
                 )
             }
             if (lockScreenOn) {
