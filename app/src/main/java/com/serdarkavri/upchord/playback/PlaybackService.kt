@@ -8744,6 +8744,7 @@ class PlaybackService : MediaLibraryService() {
             // Both, or a swipe-away mid-crossfade leaves the outgoing track
             // playing on its own out of a service that is on its way out.
             eachPlayer { it.stop() }
+            com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.onPlaybackStopped(applicationContext)
             stopSelf()
         }
     }
@@ -8772,6 +8773,7 @@ class PlaybackService : MediaLibraryService() {
         // swipe-away, so a widget left on the home screen would sit there with a
         // pause glyph on a service that no longer exists.
         publishWidgetState(playing = false)
+        com.serdarkavri.upchord.ui.lockscreen.AlbumWallpaperController.onPlaybackStopped(applicationContext)
         lyricsTickerJob?.cancel()
         lyricsTickerJob = null
         serviceLyricsJob?.cancel()

@@ -46,8 +46,8 @@ object AlbumWallpaperController {
     private const val FILE_AUTO_HOME = "upchord_wp_backup_home.jpg"
     private const val FILE_AUTO_LOCK = "upchord_wp_backup_lock.jpg"
 
-    private const val PAUSE_RESTORE_DELAY_MS = 12_000L
-    private const val ENDED_RESTORE_DELAY_MS = 1_500L
+    private const val PAUSE_RESTORE_DELAY_MS = 4_000L
+    private const val ENDED_RESTORE_DELAY_MS = 500L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var app: Application? = null
@@ -64,6 +64,11 @@ object AlbumWallpaperController {
         if (app != null) return
         app = application
         refreshBackupState(application)
+
+        // Recover immediately if a previous session was killed while dynamic wallpaper was active
+        if (isDynamicActive(application) && !DynamicIsland.currentTrack.value.isPlaying) {
+            scope.launch { restoreOriginalInternal(application) }
+        }
 
         watcherJob = scope.launch {
             combine(
@@ -139,6 +144,20 @@ object AlbumWallpaperController {
         }
     }
 
+    /**
+     * Called when PlaybackService is stopped or swiped away from Recents so the
+     * lock screen wallpaper never stays stuck on the last album cover.
+     */
+    fun onPlaybackStopped(context: Context) {
+        if (!isDynamicActive(context)) return
+        pendingRestoreJob?.cancel()
+        applyJob?.cancel()
+        lastAppliedKey = null
+        scope.launch {
+            restoreOriginalInternal(context)
+        }
+    }
+
     private fun handleState(context: Context, state: StateSnapshot) {
         if (!state.enabled) {
             pendingRestoreJob?.cancel()
@@ -197,7 +216,14 @@ object AlbumWallpaperController {
             }
         }
 
-        val flags = targetToFlags(target)
+        val rawFlags = targetToFlags(target)
+        // On Android 13+ without a user-selected backup photo, never overwrite FLAG_SYSTEM
+        // because only FLAG_LOCK can be cleanly reverted via WallpaperManager.clear(FLAG_LOCK).
+        val flags = if (!hasAnyBackup(context) && (rawFlags and WallpaperManager.FLAG_SYSTEM) != 0) {
+            WallpaperManager.FLAG_LOCK
+        } else {
+            rawFlags
+        }
         val wm = WallpaperManager.getInstance(context)
         val success = runCatching {
             wm.setBitmap(prepared, null, true, flags)
@@ -262,6 +288,16 @@ object AlbumWallpaperController {
                         bmp.recycle()
                     }
                 }
+            }
+        }
+
+        // Android 13+ fallback: if no backup bitmap was saved (system restricted reading
+        // the original wallpaper), clear FLAG_LOCK so Android immediately reverts the lock
+        // screen back to the user's home/system wallpaper instead of leaving the cover stuck.
+        if (!restored && (appliedFlags and WallpaperManager.FLAG_LOCK) != 0) {
+            runCatching {
+                wm.clear(WallpaperManager.FLAG_LOCK)
+                restored = true
             }
         }
 
