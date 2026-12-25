@@ -1873,4 +1873,20 @@
     <string name="lock_screen_preview_subtitle">Open full-screen preview and test clock styles now</string>
     <string name="lock_screen_swipe_hint">Swipe up to close</string>
     <string name="lock_screen_no_lyrics">No lyrics available</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Clock font</string>
+    <string name="lock_screen_clock_font_subtitle">Pick the typography style for the lock screen time</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Clock color</string>
+    <string name="lock_screen_clock_color_subtitle">Match the clock tint to glass white, album palette, or gradient</string>
+    <string name="lock_screen_color_white">White</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Gradient</string>
+    <string name="lock_screen_depth_effect">Depth effect</string>
+    <string name="lock_screen_depth_effect_subtitle">Layer the foreground subject in front of the clock</string>
 </resources>

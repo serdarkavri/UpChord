@@ -1991,4 +1991,20 @@
     <string name="lock_screen_preview_subtitle">फुल-स्क्रीन पूर्वावलोकन खोलें और घड़ी शैलियाँ आज़माएँ</string>
     <string name="lock_screen_swipe_hint">बंद करने के लिए ऊपर स्वाइप करें</string>
     <string name="lock_screen_no_lyrics">बोल उपलब्ध नहीं हैं</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">घड़ी का फ़ॉन्ट</string>
+    <string name="lock_screen_clock_font_subtitle">लॉक स्क्रीन समय के लिए फ़ॉन्ट शैली चुनें</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">घड़ी का रंग</string>
+    <string name="lock_screen_clock_color_subtitle">सफ़ेद, एल्बम रंग या ग्रेडिएंट चुनें</string>
+    <string name="lock_screen_color_white">सफ़ेद</string>
+    <string name="lock_screen_color_album">एल्बम</string>
+    <string name="lock_screen_color_gradient">ग्रेडिएंट</string>
+    <string name="lock_screen_depth_effect">डेप्थ इफ़ेक्ट</string>
+    <string name="lock_screen_depth_effect_subtitle">कवर के मुख्य विषय को घड़ी के सामने दिखाता है</string>
 </resources>

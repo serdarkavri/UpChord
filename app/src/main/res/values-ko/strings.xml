@@ -1838,4 +1838,20 @@
     <string name="lock_screen_preview_subtitle">전체 화면 미리보기를 열어 시계 스타일 테스트</string>
     <string name="lock_screen_swipe_hint">위로 스와이프하여 닫기</string>
     <string name="lock_screen_no_lyrics">가사가 없습니다</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">시계 글꼴</string>
+    <string name="lock_screen_clock_font_subtitle">잠금 화면 시계의 글꼴 스타일 선택</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">시계 색상</string>
+    <string name="lock_screen_clock_color_subtitle">화이트, 앨범 색상 또는 그라데이션</string>
+    <string name="lock_screen_color_white">화이트</string>
+    <string name="lock_screen_color_album">앨범</string>
+    <string name="lock_screen_color_gradient">그라데이션</string>
+    <string name="lock_screen_depth_effect">심도 효과 (Depth)</string>
+    <string name="lock_screen_depth_effect_subtitle">피사체를 시계 앞쪽으로 배치해 입체감을 줍니다</string>
 </resources>

@@ -2035,4 +2035,20 @@
     <string name="lock_screen_preview_subtitle">Открыть полноэкранный предпросмотр и проверить стили часов</string>
     <string name="lock_screen_swipe_hint">Смахните вверх, чтобы закрыть</string>
     <string name="lock_screen_no_lyrics">Текст песни недоступен</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Шрифт часов</string>
+    <string name="lock_screen_clock_font_subtitle">Выберите шрифт для часов на экране блокировки</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Цвет часов</string>
+    <string name="lock_screen_clock_color_subtitle">Белый, оттенок обложки или градиент</string>
+    <string name="lock_screen_color_white">Белый</string>
+    <string name="lock_screen_color_album">Альбом</string>
+    <string name="lock_screen_color_gradient">Градиент</string>
+    <string name="lock_screen_depth_effect">Эффект глубины</string>
+    <string name="lock_screen_depth_effect_subtitle">Помещает объект переднего плана поверх часов</string>
 </resources>

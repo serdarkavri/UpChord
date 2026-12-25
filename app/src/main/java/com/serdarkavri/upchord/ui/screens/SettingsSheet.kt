@@ -2032,8 +2032,11 @@ fun SettingsScreen(
             }
             val lockScreenOn by AppSettings.lockScreenPlayer.collectAsStateWithLifecycle()
             val lockClockStyle by AppSettings.lockScreenClockStyle.collectAsStateWithLifecycle()
+            val lockClockFont by AppSettings.lockScreenClockFont.collectAsStateWithLifecycle()
+            val lockClockColor by AppSettings.lockScreenClockColor.collectAsStateWithLifecycle()
+            val lockDepthEffect by AppSettings.lockScreenDepthEffect.collectAsStateWithLifecycle()
             val lockScreenTitle = stringResource(R.string.lock_screen_player)
-            row(lockScreenTitle, "lock screen", "kilit ekranı", "clock", "saat", "artwork", "player", "ios", "bitchord") {
+            row(lockScreenTitle, "lock screen", "kilit ekranı", "clock", "saat", "depth", "derinlik", "artwork", "player", "ios", "bitchord") {
                 SettingsRow(
                     icon = Icons.Rounded.Lock,
                     title = lockScreenTitle,
@@ -2049,7 +2052,7 @@ fun SettingsScreen(
             }
             if (lockScreenOn) {
                 val lockClockTitle = stringResource(R.string.lock_screen_clock_style)
-                row(lockClockTitle, "lock screen", "clock", "saat", "compact", "glass", "kilit") {
+                row(lockClockTitle, "lock screen", "clock", "saat", "compact", "liquid glass", "ios", "expressive", "kilit") {
                     SettingsRow(
                         icon = Icons.Rounded.AutoAwesome,
                         title = lockClockTitle,
@@ -2058,11 +2061,65 @@ fun SettingsScreen(
                     SegmentedControl(
                         options = listOf(
                             stringResource(R.string.lock_screen_clock_compact),
-                            stringResource(R.string.lock_screen_clock_large),
+                            stringResource(R.string.lock_screen_clock_liquid_glass),
+                            stringResource(R.string.lock_screen_clock_ios),
+                            stringResource(R.string.lock_screen_clock_expressive),
                         ),
-                        selectedIndex = lockClockStyle.coerceIn(0, 1),
+                        selectedIndex = lockClockStyle.coerceIn(0, 3),
                         onSelect = AppSettings::setLockScreenClockStyle,
                         modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val lockFontTitle = stringResource(R.string.lock_screen_clock_font)
+                row(lockFontTitle, "lock screen", "clock", "font", "yazı tipi", "ios", "sf pro", "serif", "mono", "expressive") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Draw,
+                        title = lockFontTitle,
+                        subtitle = stringResource(R.string.lock_screen_clock_font_subtitle),
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.lock_screen_font_ios),
+                            stringResource(R.string.lock_screen_font_expressive),
+                            stringResource(R.string.lock_screen_font_serif),
+                            stringResource(R.string.lock_screen_font_mono),
+                        ),
+                        selectedIndex = lockClockFont.coerceIn(0, 3),
+                        onSelect = AppSettings::setLockScreenClockFont,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val lockColorTitle = stringResource(R.string.lock_screen_clock_color)
+                row(lockColorTitle, "lock screen", "clock", "color", "renk", "album", "gradient", "gradyan") {
+                    SettingsRow(
+                        icon = Icons.Rounded.Palette,
+                        title = lockColorTitle,
+                        subtitle = stringResource(R.string.lock_screen_clock_color_subtitle),
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.lock_screen_color_white),
+                            stringResource(R.string.lock_screen_color_album),
+                            stringResource(R.string.lock_screen_color_gradient),
+                        ),
+                        selectedIndex = lockClockColor.coerceIn(0, 2),
+                        onSelect = AppSettings::setLockScreenClockColor,
+                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                }
+                val lockDepthTitle = stringResource(R.string.lock_screen_depth_effect)
+                row(lockDepthTitle, "lock screen", "depth", "derinlik", "ios", "cutout", "clock", "saat") {
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = lockDepthTitle,
+                        subtitle = stringResource(R.string.lock_screen_depth_effect_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = lockDepthEffect,
+                                onCheckedChange = AppSettings::setLockScreenDepthEffect,
+                            )
+                        },
+                        onClick = { AppSettings.setLockScreenDepthEffect(!lockDepthEffect) },
                     )
                 }
                 val lockPreviewTitle = stringResource(R.string.lock_screen_preview)

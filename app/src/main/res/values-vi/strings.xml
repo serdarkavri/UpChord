@@ -1902,4 +1902,20 @@
     <string name="lock_screen_preview_subtitle">Mở xem trước toàn màn hình và thử kiểu đồng hồ</string>
     <string name="lock_screen_swipe_hint">Vuốt lên để đóng</string>
     <string name="lock_screen_no_lyrics">Không có lời bài hát</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">Phông chữ đồng hồ</string>
+    <string name="lock_screen_clock_font_subtitle">Chọn kiểu chữ cho đồng hồ màn hình khóa</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">Màu đồng hồ</string>
+    <string name="lock_screen_clock_color_subtitle">Trắng kính, màu bìa album hoặc chuyển sắc</string>
+    <string name="lock_screen_color_white">Trắng</string>
+    <string name="lock_screen_color_album">Album</string>
+    <string name="lock_screen_color_gradient">Chuyển sắc</string>
+    <string name="lock_screen_depth_effect">Hiệu ứng chiều sâu</string>
+    <string name="lock_screen_depth_effect_subtitle">Đặt chủ thể phía trước đồng hồ tạo chiều sâu</string>
 </resources>

@@ -17,8 +17,24 @@ import com.serdarkavri.upchord.ui.island.IslandPlayer
  * playing and [AppSettings.lockScreenPlayer] is enabled.
  */
 object LockScreenController {
+    // Clock layout styles
     const val CLOCK_COMPACT = 0
-    const val CLOCK_LARGE_GLASS = 1
+    const val CLOCK_LIQUID_GLASS = 1
+    const val CLOCK_LARGE_GLASS = CLOCK_LIQUID_GLASS
+    const val CLOCK_IOS_CLASSIC = 2
+    const val CLOCK_MATERIAL_EXPRESSIVE = 3
+    const val CLOCK_STYLE_COUNT = 4
+
+    // Clock font families
+    const val FONT_IOS = 0
+    const val FONT_EXPRESSIVE = 1
+    const val FONT_SERIF = 2
+    const val FONT_MONO = 3
+
+    // Clock color modes
+    const val COLOR_WHITE = 0
+    const val COLOR_ALBUM = 1
+    const val COLOR_GRADIENT = 2
 
     private var app: Application? = null
     private var receiverRegistered = false

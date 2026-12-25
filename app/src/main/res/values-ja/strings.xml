@@ -1963,4 +1963,20 @@
     <string name="lock_screen_preview_subtitle">フルスクリーンプレビューを開いて時計スタイルを試す</string>
     <string name="lock_screen_swipe_hint">上にスワイプして閉じる</string>
     <string name="lock_screen_no_lyrics">歌詞がありません</string>
+    <string name="lock_screen_clock_liquid_glass">Liquid Glass</string>
+    <string name="lock_screen_clock_ios">iOS</string>
+    <string name="lock_screen_clock_expressive">Expressive</string>
+    <string name="lock_screen_clock_font">時計のフォント</string>
+    <string name="lock_screen_clock_font_subtitle">ロック画面の時計フォントを選択</string>
+    <string name="lock_screen_font_ios">iOS</string>
+    <string name="lock_screen_font_expressive">Expressive</string>
+    <string name="lock_screen_font_serif">Serif</string>
+    <string name="lock_screen_font_mono">Mono</string>
+    <string name="lock_screen_clock_color">時計の色</string>
+    <string name="lock_screen_clock_color_subtitle">ホワイト、アルバムカラー、グラデーション</string>
+    <string name="lock_screen_color_white">ホワイト</string>
+    <string name="lock_screen_color_album">アルバム</string>
+    <string name="lock_screen_color_gradient">グラデーション</string>
+    <string name="lock_screen_depth_effect">被写界深度エフェクト</string>
+    <string name="lock_screen_depth_effect_subtitle">アートワークの被写体を時計の手前に重ねます</string>
 </resources>
