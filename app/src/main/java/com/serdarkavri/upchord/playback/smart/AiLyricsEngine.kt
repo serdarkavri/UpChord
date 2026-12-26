@@ -3,14 +3,17 @@ package com.serdarkavri.upchord.playback.smart
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import android.os.Process
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
+import com.serdarkavri.upchord.data.lyrics.YouTubeCaptions
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.playback.audio.RustDsp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,7 +82,22 @@ object AiLyricsEngine {
         runCatching {
             val cleanTargetLang = normalizeLang(targetLanguage)
 
-            // Fast path: if original transcription is already cached and user chose a target subtitle language,
+            // Zero-CPU fast path #1: fetch official/auto-generated YouTube captions in the chosen language
+            // before invoking on-device Whisper CPU inference.
+            if (song.localUri.isNullOrBlank()) {
+                onTranscribeProgress(0.25f)
+                val ytCaptions = runCatching {
+                    YouTubeCaptions.fetch(song.videoId, cleanTargetLang)
+                }.getOrNull()
+                if (!ytCaptions.isNullOrEmpty()) {
+                    saveCached(context, song.videoId, ytCaptions, cleanTargetLang)
+                    onPartialLines(ytCaptions)
+                    onTranscribeProgress(1f)
+                    return@runCatching ytCaptions
+                }
+            }
+
+            // Fast path #2: if original transcription is already cached and user chose a target subtitle language,
             // translate the cached original lines directly without re-running Whisper on audio.
             if (cleanTargetLang != "auto") {
                 val baseCached = loadCached(context, song.videoId, "auto")
@@ -91,6 +109,9 @@ object AiLyricsEngine {
                     return@runCatching translated
                 }
             }
+
+            // Lower thread priority before heavy on-device Whisper inference so UI and audio stay smooth.
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
 
             if (!RustDsp.available) {
                 error("Rust DSP kütüphanesi yüklenemedi")
@@ -161,6 +182,8 @@ object AiLyricsEngine {
                     }
                     startSec = endSec
                     onTranscribeProgress((startSec / totalSeconds).toFloat().coerceIn(0f, 1f))
+                    // Brief thermal/CPU cooldown between Whisper chunks
+                    if (startSec < totalSeconds) delay(150L)
                 }
             }
 

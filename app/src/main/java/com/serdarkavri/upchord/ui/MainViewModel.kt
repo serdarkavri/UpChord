@@ -522,9 +522,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _lyrics.value = embeddedPlain
                 _lyricsSource.value = null
             } else if (selected == null) {
-                val aiCached = AiLyricsEngine.loadCached(getApplication(), videoId)
-                if (aiCached != null) {
-                    _lyrics.value = aiCached
+                val subLang = AppSettings.aiLyricsSubtitleLanguage.value
+                val aiCached = AiLyricsEngine.loadCached(getApplication(), videoId, subLang)
+                val ytCaptions = if (aiCached == null && localUri.isNullOrBlank()) {
+                    runCatching {
+                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
+                    }.getOrNull()?.also { fetched ->
+                        AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
+                    }
+                } else {
+                    null
+                }
+                val resolvedSubtitles = aiCached ?: ytCaptions
+                if (resolvedSubtitles != null) {
+                    _lyrics.value = resolvedSubtitles
                     _lyricsSource.value = null
                 } else {
                     _lyrics.value = null

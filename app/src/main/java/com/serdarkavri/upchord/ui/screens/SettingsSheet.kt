@@ -5045,77 +5045,38 @@ private fun AiLyricsSettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            val fastRow = listOf(AiLyricsModelVariant.TINY, AiLyricsModelVariant.BASE)
-            val strongRow = listOf(AiLyricsModelVariant.SMALL, AiLyricsModelVariant.LARGE_V3_TURBO)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    fastRow.forEach { variant ->
-                        val active = selectedVariant == variant
-                        val label = when (variant) {
-                            AiLyricsModelVariant.TINY -> stringResource(R.string.ai_lyrics_model_tiny, variant.approxMb)
-                            AiLyricsModelVariant.BASE -> stringResource(R.string.ai_lyrics_model_base, variant.approxMb)
-                            else -> variant.id
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                )
-                                .clickable {
-                                    AppSettings.setAiLyricsModelVariant(variant)
-                                    AiLyricsModels.refreshState(context)
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AiLyricsModelVariant.entries.forEach { variant ->
+                    val active = selectedVariant == variant
+                    val label = when (variant) {
+                        AiLyricsModelVariant.TINY -> stringResource(R.string.ai_lyrics_model_tiny, variant.approxMb)
+                        AiLyricsModelVariant.BASE -> stringResource(R.string.ai_lyrics_model_base, variant.approxMb)
+                        AiLyricsModelVariant.SMALL -> stringResource(R.string.ai_lyrics_model_small, variant.approxMb)
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    strongRow.forEach { variant ->
-                        val active = selectedVariant == variant
-                        val label = when (variant) {
-                            AiLyricsModelVariant.SMALL -> stringResource(R.string.ai_lyrics_model_small, variant.approxMb)
-                            AiLyricsModelVariant.LARGE_V3_TURBO -> stringResource(R.string.ai_lyrics_model_turbo, variant.approxMb)
-                            else -> variant.id
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                )
-                                .clickable {
-                                    AppSettings.setAiLyricsModelVariant(variant)
-                                    AiLyricsModels.refreshState(context)
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (active) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                             )
-                        }
+                            .clickable {
+                                AppSettings.setAiLyricsModelVariant(variant)
+                                AiLyricsModels.refreshState(context)
+                            }
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
                     }
                 }
             }

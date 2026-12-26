@@ -223,15 +223,9 @@ enum class AiLyricsModelVariant(
     ),
     SMALL(
         id = "small",
-        fileName = "ggml-small-q5_1.bin",
-        approxMb = 190,
-        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
-    ),
-    LARGE_V3_TURBO(
-        id = "large-v3-turbo",
-        fileName = "ggml-large-v3-turbo-q5_0.bin",
-        approxMb = 574,
-        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        fileName = "ggml-small-q8_0.bin",
+        approxMb = 264,
+        downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q8_0.bin",
     ),
 }
 
