@@ -792,18 +792,62 @@ pub(crate) fn prepare_whisper_pcm_16k(
         *s = y;
     }
 
-    // Resample to 16 kHz and pad/truncate to CHUNK_SAMPLES (30s)
+    // Anti-aliasing low-pass filter (~7.0 kHz) before downsampling to 16 kHz so
+    // high-frequency cymbals/sibilants do not fold back into speech consonants.
+    if sample_rate > SAMPLE_RATE_16K as u32 {
+        let rc_lp = 1.0 / (2.0 * PI * 7000.0);
+        let alpha_lp = (dt / (rc_lp + dt)) as f32;
+        // Two cascaded 1st-order passes (~12 dB/oct) for clean stopband attenuation
+        for _ in 0..2 {
+            let mut y_prev = 0.0f32;
+            for s in &mut mono {
+                y_prev += alpha_lp * (*s - y_prev);
+                *s = y_prev;
+            }
+        }
+    }
+
+    // Resample to 16 kHz using area-averaged interpolation when downsampling
     let mut out = vec![0.0f32; CHUNK_SAMPLES];
     let ratio = sample_rate as f64 / SAMPLE_RATE_16K as f64;
     let target_len = ((in_frames as f64) / ratio).floor() as usize;
     let count = target_len.min(CHUNK_SAMPLES);
-    for i in 0..count {
-        let src_pos = (i as f64) * ratio;
-        let idx = src_pos as usize;
-        let frac = (src_pos - idx as f64) as f32;
-        let s0 = mono[idx];
-        let s1 = mono.get(idx + 1).copied().unwrap_or(s0);
-        out[i] = s0 + (s1 - s0) * frac;
+    if ratio >= 1.5 {
+        for i in 0..count {
+            let start_f = (i as f64) * ratio;
+            let end_f = ((i + 1) as f64) * ratio;
+            let start_i = (start_f.floor() as usize).min(in_frames.saturating_sub(1));
+            let end_i = (end_f.ceil() as usize).clamp(start_i + 1, in_frames);
+            let mut acc = 0.0f32;
+            for s in &mono[start_i..end_i] {
+                acc += *s;
+            }
+            out[i] = acc / ((end_i - start_i) as f32);
+        }
+    } else {
+        for i in 0..count {
+            let src_pos = (i as f64) * ratio;
+            let idx = src_pos as usize;
+            let frac = (src_pos - idx as f64) as f32;
+            let s0 = mono[idx];
+            let s1 = mono.get(idx + 1).copied().unwrap_or(s0);
+            out[i] = s0 + (s1 - s0) * frac;
+        }
+    }
+
+    // Gentle RMS normalization on the active portion so quiet vocals/speech are clearly audible
+    if count > 0 {
+        let mut energy = 0.0f64;
+        for &s in &out[..count] {
+            energy += (s as f64) * (s as f64);
+        }
+        let rms = (energy / (count as f64)).sqrt() as f32;
+        if rms > 1e-4 {
+            let gain = (0.12f32 / rms).clamp(0.5, 4.0);
+            for s in &mut out[..count] {
+                *s = (*s * gain).clamp(-1.0, 1.0);
+            }
+        }
     }
     out
 }

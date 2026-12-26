@@ -31,8 +31,10 @@ object AiLyricsEngine {
 
     private const val TAG = "AiLyricsEngine"
     private const val CACHE_DIR = "ai_lyrics_cache"
+    private const val INITIAL_CHUNK_SECONDS = 15.0
     private const val CHUNK_SECONDS = 30.0
     private const val MAX_DURATION_SECONDS = 45 * 60.0
+    private const val WHISPER_SYNC_LEAD_MS = 250L
 
     private fun normalizeLang(language: String): String =
         language.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
@@ -136,10 +138,17 @@ object AiLyricsEngine {
                     ?: 180.0)
                     .coerceIn(10.0, MAX_DURATION_SECONDS)
 
+                val whisperLangHint = AppSettings.preferredAudioLanguage.value
+                    .trim()
+                    .lowercase(Locale.ROOT)
+                    .takeIf { it.isNotBlank() && it != "auto" }
+                    ?: "auto"
+
                 var startSec = 0.0
                 while (startSec < totalSeconds) {
                     currentCoroutineContext().ensureActive()
-                    val endSec = (startSec + CHUNK_SECONDS).coerceAtMost(totalSeconds)
+                    val step = if (startSec < 30.0) INITIAL_CHUNK_SECONDS else CHUNK_SECONDS
+                    val endSec = (startSec + step).coerceAtMost(totalSeconds)
                     val decoded = AudioDecoder.decodeRegion(
                         source = dataSource,
                         startSeconds = startSec,
@@ -159,7 +168,7 @@ object AiLyricsEngine {
                         sampleRate = pcm.sampleRate.toInt().coerceAtLeast(8000),
                         channels = 1,
                         chunkOffsetMs = offsetMs,
-                        languageCode = "auto",
+                        languageCode = whisperLangHint,
                     )
                     if (raw != null && raw.startsWith("ERR\t")) {
                         Log.w(TAG, "Rust Whisper error at ${startSec}s: $raw")
@@ -240,10 +249,12 @@ object AiLyricsEngine {
             if (prev != null && prev.text.equals(text, ignoreCase = true) && startMs - prev.timeMs < 1500L) {
                 continue
             }
+            val syncedStartMs = (startMs - WHISPER_SYNC_LEAD_MS).coerceAtLeast(0L)
+            val syncedEndMs = endMs?.let { (it - WHISPER_SYNC_LEAD_MS).coerceAtLeast(syncedStartMs + 200L) }
             result += LyricLine(
-                timeMs = startMs,
+                timeMs = syncedStartMs,
                 text = text,
-                sungUntilMs = endMs?.takeIf { it > startMs },
+                sungUntilMs = syncedEndMs?.takeIf { it > syncedStartMs },
             )
         }
         return result

@@ -1027,9 +1027,9 @@ fun NowPlayingScreen(
     // A music video put in audio mode from the player: its thumbnail is the cover.
     val videoAudioMode = canShowMusicVideo(song) && song.videoId in audioOnlyVideos
     val videoMode = showsMusicVideo(song) && !videoAudioMode
-    // Square video thumbnails: the picture takes the sleeve's own slot, cropped
-    // to it, in place of the full-width box at the video's shape.
-    val squareVideo = videoMode && VideoThumbnails.square
+    // Live playing videos always render at their full widescreen video aspect ratio,
+    // never cropped into a square album sleeve (VideoThumbnails.square applies to list thumbnails only).
+    val squareVideo = false
     val fullCanvasWindow = playerFillsWindow(windowWidth)
     val fullBleedArtSetting by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     // Expressive+ shows the cover as a rounded card on a plain tonal page, as
