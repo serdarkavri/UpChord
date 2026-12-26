@@ -131,12 +131,14 @@ object AiLyricsEngine {
                 ?: error("Ses akışı henüz önbellekte hazır değil")
 
             val accumulated = ArrayList<LyricLine>()
+            var resolvedDurationSec = durationMs.takeIf { it > 0L }?.div(1000.0) ?: 180.0
             source.use { dataSource ->
                 val containerDuration = AudioDecoder.containerDurationSeconds(dataSource)
                 val totalSeconds = (containerDuration
                     ?: (durationMs.takeIf { it > 0L }?.div(1000.0))
                     ?: 180.0)
                     .coerceIn(10.0, MAX_DURATION_SECONDS)
+                resolvedDurationSec = totalSeconds
 
                 val whisperLangHint = AppSettings.preferredAudioLanguage.value
                     .trim()
@@ -145,6 +147,7 @@ object AiLyricsEngine {
                     ?: "auto"
 
                 var startSec = 0.0
+                var consecutiveGaps = 0
                 while (startSec < totalSeconds) {
                     currentCoroutineContext().ensureActive()
                     val step = if (startSec < 30.0) INITIAL_CHUNK_SECONDS else CHUNK_SECONDS
@@ -158,8 +161,12 @@ object AiLyricsEngine {
                         if (startSec == 0.0) {
                             error("Ses çözümlenemedi")
                         }
-                        break
+                        consecutiveGaps++
+                        if (consecutiveGaps >= 3) break
+                        startSec = endSec
+                        continue
                     }
+                    consecutiveGaps = 0
                     val (pcm, _) = decoded
                     val offsetMs = (startSec * 1000.0).toLong()
                     val raw = RustDsp.aiLyricsTranscribeChunk(
@@ -201,10 +208,15 @@ object AiLyricsEngine {
             }
 
             val rawLines = accumulated.toList()
-            saveCached(context, song.videoId, rawLines, "auto")
+            val shouldCache = rawLines.size >= 4 || resolvedDurationSec <= 45.0
+            if (shouldCache) {
+                saveCached(context, song.videoId, rawLines, "auto")
+            }
             val finalLines = if (cleanTargetLang != "auto") {
                 val translated = translateIfNeeded(song.videoId, rawLines, cleanTargetLang)
-                saveCached(context, song.videoId, translated, cleanTargetLang)
+                if (shouldCache) {
+                    saveCached(context, song.videoId, translated, cleanTargetLang)
+                }
                 translated
             } else {
                 rawLines

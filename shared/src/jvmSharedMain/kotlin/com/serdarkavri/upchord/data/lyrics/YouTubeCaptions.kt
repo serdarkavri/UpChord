@@ -22,7 +22,7 @@ import java.util.Locale
 
 /**
  * Fetches synced YouTube timedtext captions (`captionTracks`) directly from
- * YouTube's player endpoint in `json3` format.
+ * YouTube's watch page and InnerTube player endpoints.
  *
  * Runs with near-zero CPU and sub-second latency for any video length, and
  * supports YouTube's server-side `&tlang=<lang>` translation with fallback to
@@ -31,8 +31,15 @@ import java.util.Locale
 object YouTubeCaptions {
 
     private const val PLAYER_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+    private const val BROWSER_UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val json = Json { ignoreUnknownKeys = true }
+
+    private val XML_TEXT_REGEX = Regex(
+        """<text\b[^>]*\bstart="([^"]+)"(?:[^>]*\bdur="([^"]+)")?[^>]*>(.*?)</text>""",
+        setOf(RegexOption.DOT_MATCHES_ALL),
+    )
 
     private data class CaptionTrack(
         val baseUrl: String,
@@ -49,8 +56,10 @@ object YouTubeCaptions {
         if (cleanId.isEmpty()) return@withContext null
 
         val target = targetLanguage.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
-        val tracks = fetchCaptionTracks(cleanId, "ANDROID", "19.29.37", target)
-            .ifEmpty { fetchCaptionTracks(cleanId, "WEB", "2.20251201.01.00", target) }
+        val tracks = fetchCaptionTracksFromWatchPage(cleanId, target)
+            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "ANDROID", "20.10.38", target, androidSdk = 35) }
+            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "IOS", "20.10.4", target, androidSdk = null) }
+            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "WEB", "2.20251201.01.00", target, androidSdk = null) }
         if (tracks.isEmpty()) return@withContext null
 
         val chosen = pickBestTrack(tracks, target) ?: return@withContext null
@@ -59,31 +68,99 @@ object YouTubeCaptions {
 
         // Try YouTube's built-in server-side translation first when supported.
         if (needsTranslation && chosen.isTranslatable) {
-            val translatedUrl = buildJson3Url(chosen.baseUrl, tlang = target)
-            val translatedLines = downloadAndParseJson3(translatedUrl)
+            val translatedLines = downloadCaptions(chosen.baseUrl, tlang = target)
             if (!translatedLines.isNullOrEmpty()) {
-                return@withContext translatedLines
+                return@withContext coalesceSubtitleLines(translatedLines)
             }
         }
 
-        val rawLines = downloadAndParseJson3(buildJson3Url(chosen.baseUrl, tlang = null))
+        val rawLines = downloadCaptions(chosen.baseUrl, tlang = null)
             ?.takeIf { it.isNotEmpty() }
             ?: return@withContext null
 
-        if (!needsTranslation) return@withContext rawLines
+        val coalesced = coalesceSubtitleLines(rawLines)
+        if (!needsTranslation) return@withContext coalesced
 
-        when (val res = LyricsTranslation.translate(cleanId, rawLines, target)) {
+        when (val res = LyricsTranslation.translate(cleanId, coalesced, target)) {
             is LyricsTranslation.Result.Translated -> res.lines
-            is LyricsTranslation.Result.SameLanguage -> rawLines
-            LyricsTranslation.Result.Unavailable -> rawLines
+            is LyricsTranslation.Result.SameLanguage -> coalesced
+            LyricsTranslation.Result.Unavailable -> coalesced
         }
     }
 
-    private fun fetchCaptionTracks(
+    /**
+     * Parses `"captionTracks":[...]` directly from `youtube.com/watch?v=...`
+     * HTML (`ytInitialPlayerResponse`), which reliably carries signed timedtext
+     * URLs without requiring a PoToken.
+     */
+    private fun fetchCaptionTracksFromWatchPage(
+        videoId: String,
+        targetLanguage: String,
+    ): List<CaptionTrack> {
+        val hl = if (targetLanguage != "auto") targetLanguage else Innertube.currentAudioLanguage
+        val url = "https://www.youtube.com/watch?v=$videoId&hl=$hl&bpctr=9999999999&has_verified=1"
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", BROWSER_UA)
+            .header("Accept-Language", "$hl;q=0.9,en;q=0.5")
+            .header("Cookie", "SOCS=CAI")
+            .get()
+            .build()
+
+        val html = runCatching {
+            Http.client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
+            }
+        }.getOrNull().orEmpty()
+        if (html.isBlank()) return emptyList()
+
+        val arrayJson = extractJsonArrayAfter(html, "\"captionTracks\":") ?: return emptyList()
+        val tracksArr = runCatching { json.parseToJsonElement(arrayJson).jsonArray }.getOrNull()
+            ?: return emptyList()
+        return parseCaptionTracksArray(tracksArr)
+    }
+
+    private fun extractJsonArrayAfter(text: String, marker: String): String? {
+        val startMarker = text.indexOf(marker)
+        if (startMarker < 0) return null
+        val start = text.indexOf('[', startMarker + marker.length)
+        if (start < 0) return null
+
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in start until text.length) {
+            val c = text[i]
+            if (inString) {
+                if (escaped) {
+                    escaped = false
+                } else if (c == '\\') {
+                    escaped = true
+                } else if (c == '"') {
+                    inString = false
+                }
+            } else {
+                when (c) {
+                    '"' -> inString = true
+                    '[' -> depth++
+                    ']' -> {
+                        depth--
+                        if (depth == 0) {
+                            return text.substring(start, i + 1)
+                        }
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun fetchCaptionTracksFromPlayer(
         videoId: String,
         clientName: String,
         clientVersion: String,
         targetLanguage: String,
+        androidSdk: Int?,
     ): List<CaptionTrack> {
         val hl = if (targetLanguage != "auto") targetLanguage else Innertube.currentAudioLanguage
         val gl = Innertube.currentRegion
@@ -93,6 +170,7 @@ object YouTubeCaptions {
                 put("client", buildJsonObject {
                     put("clientName", clientName)
                     put("clientVersion", clientVersion)
+                    if (androidSdk != null) put("androidSdkVersion", androidSdk)
                     put("hl", hl)
                     if (gl.isNotBlank()) put("gl", gl)
                 })
@@ -123,6 +201,10 @@ object YouTubeCaptions {
             ?.jsonArray
             ?: return emptyList()
 
+        return parseCaptionTracksArray(tracksArr)
+    }
+
+    private fun parseCaptionTracksArray(tracksArr: JsonArray): List<CaptionTrack> {
         val out = ArrayList<CaptionTrack>(tracksArr.size)
         for (el in tracksArr) {
             val obj = el as? JsonObject ?: continue
@@ -154,30 +236,47 @@ object YouTubeCaptions {
         return tracks.first()
     }
 
-    private fun buildJson3Url(baseUrl: String, tlang: String?): String {
-        val sb = StringBuilder(baseUrl)
-        if (!baseUrl.contains("fmt=")) {
-            sb.append(if ('?' in baseUrl) "&fmt=json3" else "?fmt=json3")
+    private fun buildCaptionUrl(baseUrl: String, fmt: String?, tlang: String?): String {
+        var url = baseUrl.replace(Regex("""([?&])fmt=[^&]*"""), "$1").replace("?&", "?").trimEnd('&', '?')
+        if (!fmt.isNullOrBlank()) {
+            url += if ('?' in url) "&fmt=$fmt" else "?fmt=$fmt"
         }
-        if (!tlang.isNullOrBlank() && !baseUrl.contains("tlang=")) {
-            sb.append("&tlang=").append(tlang)
+        if (!tlang.isNullOrBlank() && !url.contains("tlang=")) {
+            url += "&tlang=$tlang"
         }
-        return sb.toString()
+        return url
     }
 
-    private fun downloadAndParseJson3(url: String): List<LyricLine>? {
+    private fun downloadCaptions(baseUrl: String, tlang: String?): List<LyricLine>? {
+        val json3Url = buildCaptionUrl(baseUrl, fmt = "json3", tlang = tlang)
+        val json3Body = httpGet(json3Url)
+        if (json3Body.isNotBlank()) {
+            parseJson3(json3Body)?.let { return it }
+        }
+        // Fallback to standard XML timedtext when json3 is unavailable
+        val xmlUrl = buildCaptionUrl(baseUrl, fmt = null, tlang = tlang)
+        val xmlBody = httpGet(xmlUrl)
+        if (xmlBody.isNotBlank()) {
+            parseXmlTimedText(xmlBody)?.let { return it }
+        }
+        return null
+    }
+
+    private fun httpGet(url: String): String {
         val req = Request.Builder()
             .url(url)
+            .header("User-Agent", BROWSER_UA)
             .header("Cookie", "SOCS=CAI")
             .get()
             .build()
-        val body = runCatching {
+        return runCatching {
             Http.client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
             }
         }.getOrNull().orEmpty()
-        if (body.isBlank()) return null
+    }
 
+    private fun parseJson3(body: String): List<LyricLine>? {
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return null
         val events = root["events"] as? JsonArray ?: return null
 
@@ -212,6 +311,61 @@ object YouTubeCaptions {
         }
         return lines.takeIf { it.isNotEmpty() }
     }
+
+    private fun parseXmlTimedText(body: String): List<LyricLine>? {
+        val lines = ArrayList<LyricLine>()
+        for (m in XML_TEXT_REGEX.findAll(body)) {
+            val startSec = m.groupValues[1].toDoubleOrNull() ?: continue
+            val durSec = m.groupValues[2].toDoubleOrNull()
+            val text = decodeHtmlEntities(m.groupValues[3])
+                .replace(Regex("""<[^>]+>"""), " ")
+                .replace('\n', ' ')
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            if (text.isEmpty()) continue
+            val startMs = (startSec * 1000.0).toLong().coerceAtLeast(0L)
+            val endMs = durSec?.takeIf { it > 0.0 }?.let { startMs + (it * 1000.0).toLong() }
+            lines += LyricLine(timeMs = startMs, text = text, sungUntilMs = endMs)
+        }
+        return lines.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * Merges tiny consecutive ASR fragments into crisp, readable cinema subtitle
+     * cues (~75 chars / ~4s max) so they read naturally both on the video overlay
+     * and in the scrolling Lyrics panel.
+     */
+    private fun coalesceSubtitleLines(raw: List<LyricLine>): List<LyricLine> {
+        if (raw.size <= 1) return raw
+        val sorted = raw.sortedBy { it.timeMs }
+        val out = ArrayList<LyricLine>(sorted.size)
+        for (line in sorted) {
+            val prev = out.lastOrNull()
+            val prevEnd = prev?.sungUntilMs ?: ((prev?.timeMs ?: 0L) + 2500L)
+            val gapMs = if (prev != null) line.timeMs - prevEnd else Long.MAX_VALUE
+            val combinedLen = if (prev != null) prev.text.length + 1 + line.text.length else Int.MAX_VALUE
+            val spanMs = if (prev != null) (line.sungUntilMs ?: (line.timeMs + 2000L)) - prev.timeMs else Long.MAX_VALUE
+            val prevEndsSentence = prev?.text?.lastOrNull() in setOf('.', '?', '!')
+
+            if (prev != null && !prevEndsSentence && gapMs in -500L..600L && combinedLen <= 76 && spanMs <= 4500L) {
+                val mergedText = "${prev.text} ${line.text}".trim()
+                val mergedEnd = maxOf(prevEnd, line.sungUntilMs ?: (line.timeMs + 2000L))
+                out[out.lastIndex] = prev.copy(text = mergedText, sungUntilMs = mergedEnd)
+            } else {
+                out += line
+            }
+        }
+        return out
+    }
+
+    private fun decodeHtmlEntities(input: String): String = input
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&#10;", " ")
 
     private fun baseLang(tag: String): String =
         tag.trim().lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')

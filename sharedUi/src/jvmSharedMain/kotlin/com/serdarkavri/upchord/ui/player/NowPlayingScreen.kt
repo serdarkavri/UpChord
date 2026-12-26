@@ -2239,6 +2239,8 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    lyrics = lyrics,
+                    playhead = lyricsPlayhead,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2455,6 +2457,18 @@ fun NowPlayingScreen(
                                             onRenderedChanged = { videoRendered = it },
                                             modifier = Modifier.fillMaxSize(),
                                         )
+                                        if (!lyrics.isNullOrEmpty() && !panelOpen) {
+                                            VideoSubtitleOverlay(
+                                                trackKey = song.videoId,
+                                                lyrics = lyrics,
+                                                playhead = lyricsPlayhead,
+                                                isPlaying = isPlaying,
+                                                fullscreen = false,
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            )
+                                        }
                                         if (!panelOpen) {
                                             VideoCornerControls(
                                                 fullscreen = false,
@@ -4105,6 +4119,18 @@ fun NowPlayingScreen(
                                             .fillMaxSize()
                                             .clip(RoundedCornerShape(10.dp)),
                                     )
+                                    if (!lyrics.isNullOrEmpty()) {
+                                        VideoSubtitleOverlay(
+                                            trackKey = song.videoId,
+                                            lyrics = lyrics,
+                                            playhead = lyricsPlayhead,
+                                            isPlaying = isPlaying,
+                                            fullscreen = false,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        )
+                                    }
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,

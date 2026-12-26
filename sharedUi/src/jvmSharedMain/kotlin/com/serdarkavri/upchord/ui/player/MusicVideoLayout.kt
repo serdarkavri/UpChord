@@ -62,12 +62,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.ui.theme.HideSystemBars
 import kotlinx.coroutines.delay
@@ -94,6 +97,8 @@ internal fun FullscreenVideoPlayer(
     onOpenQuality: () -> Unit,
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
+    lyrics: List<LyricLine>? = null,
+    playhead: LyricPlayhead? = null,
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -124,6 +129,24 @@ internal fun FullscreenVideoPlayer(
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (!lyrics.isNullOrEmpty() && playhead != null) {
+            VideoSubtitleOverlay(
+                trackKey = song.videoId,
+                lyrics = lyrics,
+                playhead = playhead,
+                isPlaying = isPlaying,
+                fullscreen = true,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.displayCutout)
+                    .padding(
+                        start = 28.dp,
+                        end = 28.dp,
+                        bottom = if (controlsShown) 78.dp else 22.dp,
+                    ),
+            )
+        }
 
         AnimatedVisibility(
             visible = controlsShown,
@@ -552,6 +575,79 @@ private fun QualityRow(name: String, detail: String?, active: Boolean, onSelect:
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+
+/**
+ * Cinema-style live subtitle overlay rendered directly over the playing video
+ * frame (both portrait 16:9 card and fullscreen video). Synchronizes at 60 fps
+ * with [rememberLyricClock] so subtitles update smoothly in real time.
+ */
+@Composable
+internal fun VideoSubtitleOverlay(
+    trackKey: Any,
+    lyrics: List<LyricLine>,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+    fullscreen: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val isSynced = remember(lyrics) { lyrics.any { it.timeMs > 0L } }
+    if (!isSynced) return
+
+    val clock = rememberLyricClock(
+        trackKey = trackKey,
+        playhead = playhead,
+        isPlaying = isPlaying,
+        active = true,
+    )
+
+    val activeText by remember(lyrics) {
+        derivedStateOf {
+            val now = clock.longValue
+            val idx = lyrics.indexOfLast { it.timeMs <= now }
+            if (idx < 0) return@derivedStateOf ""
+            val line = lyrics[idx]
+            val nextStart = lyrics.getOrNull(idx + 1)?.timeMs
+            val maxEnd = line.sungUntilMs
+                ?.takeIf { it > line.timeMs }
+                ?.let { it + 600L }
+                ?: nextStart
+                ?: (line.timeMs + 6000L)
+            if (now <= maxEnd) line.text.trim() else ""
+        }
+    }
+
+    AnimatedContent(
+        targetState = activeText,
+        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(140)) },
+        modifier = modifier,
+        label = "videoSubtitleOverlay",
+    ) { text ->
+        if (text.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(
+                        horizontal = if (fullscreen) 14.dp else 10.dp,
+                        vertical = if (fullscreen) 6.dp else 4.dp,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = text,
+                    color = Color.White,
+                    fontSize = if (fullscreen) 17.sp else 12.sp,
+                    lineHeight = if (fullscreen) 22.sp else 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
