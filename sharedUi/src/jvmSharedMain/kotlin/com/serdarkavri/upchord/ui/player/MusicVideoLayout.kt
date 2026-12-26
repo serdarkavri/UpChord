@@ -596,7 +596,7 @@ internal fun VideoSubtitleOverlay(
     fullscreen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val isSynced = remember(lyrics) { lyrics.any { it.timeMs > 0L } }
+    val isSynced = remember(lyrics) { lyrics.any { it.timeMs > 0L || (it.sungUntilMs ?: 0L) > 0L } }
     if (!isSynced) return
 
     val clock = rememberLyricClock(

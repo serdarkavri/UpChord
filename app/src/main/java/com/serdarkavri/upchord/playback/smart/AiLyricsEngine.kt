@@ -1,9 +1,11 @@
 package com.serdarkavri.upchord.playback.smart
 
 import android.content.Context
+import android.media.MediaDataSource
 import android.net.Uri
-import android.util.Log
 import android.os.Process
+import android.util.Log
+import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.lyrics.YouTubeCaptions
@@ -23,18 +25,21 @@ import java.util.Locale
  * Generates synced lyrics on-device using Rust DSP (`libupchord_dsp.so`) +
  * a downloadable offline Whisper GGML model.
  *
- * Works for both songs and music videos by decoding cached or local audio in
- * 30-second windows, isolating center-channel vocals in Rust, and emitting
- * timestamped [LyricLine]s chunk by chunk.
+ * Works for both songs and music videos by first checking YouTube's native
+ * captions (0% CPU) and otherwise decoding cached or local audio in live
+ * streaming windows, waiting for newly buffered bytes instead of stopping
+ * after the first cached chunk.
  */
 object AiLyricsEngine {
 
     private const val TAG = "AiLyricsEngine"
     private const val CACHE_DIR = "ai_lyrics_cache"
-    private const val INITIAL_CHUNK_SECONDS = 15.0
-    private const val CHUNK_SECONDS = 30.0
+    private const val INITIAL_CHUNK_SECONDS = 10.0
+    private const val CHUNK_SECONDS = 20.0
     private const val MAX_DURATION_SECONDS = 45 * 60.0
     private const val WHISPER_SYNC_LEAD_MS = 250L
+    private const val MAX_BUFFER_WAITS_PER_CHUNK = 15
+    private const val BUFFER_WAIT_MS = 1_200L
 
     private fun normalizeLang(language: String): String =
         language.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
@@ -77,16 +82,18 @@ object AiLyricsEngine {
         song: Song,
         durationMs: Long,
         targetLanguage: String = AppSettings.aiLyricsSubtitleLanguage.value,
+        currentPositionMsProvider: () -> Long = { 0L },
         onModelProgress: (Float) -> Unit,
         onTranscribeProgress: (Float) -> Unit,
         onPartialLines: (List<LyricLine>) -> Unit,
     ): Result<List<LyricLine>> = withContext(Dispatchers.Default) {
         runCatching {
             val cleanTargetLang = normalizeLang(targetLanguage)
+            val isLocal = !song.localUri.isNullOrBlank()
 
             // Zero-CPU fast path #1: fetch official/auto-generated YouTube captions in the chosen language
             // before invoking on-device Whisper CPU inference.
-            if (song.localUri.isNullOrBlank()) {
+            if (!isLocal) {
                 onTranscribeProgress(0.25f)
                 val ytCaptions = runCatching {
                     YouTubeCaptions.fetch(song.videoId, cleanTargetLang)
@@ -127,13 +134,13 @@ object AiLyricsEngine {
                 )
                 ?: error("Whisper modeli indirilemedi")
 
-            val source = openAudioSource(context, song)
+            var dataSource: MediaDataSource? = waitForAudioSource(context, song, isLocal)
                 ?: error("Ses akışı henüz önbellekte hazır değil")
 
             val accumulated = ArrayList<LyricLine>()
             var resolvedDurationSec = durationMs.takeIf { it > 0L }?.div(1000.0) ?: 180.0
-            source.use { dataSource ->
-                val containerDuration = AudioDecoder.containerDurationSeconds(dataSource)
+            try {
+                val containerDuration = AudioDecoder.containerDurationSeconds(dataSource!!)
                 val totalSeconds = (containerDuration
                     ?: (durationMs.takeIf { it > 0L }?.div(1000.0))
                     ?: 180.0)
@@ -146,29 +153,72 @@ object AiLyricsEngine {
                     .takeIf { it.isNotBlank() && it != "auto" }
                     ?: "auto"
 
-                var startSec = 0.0
+                val initialPosSec = (currentPositionMsProvider() / 1000.0).coerceIn(0.0, (totalSeconds - 5.0).coerceAtLeast(0.0))
+                var startSec = if (initialPosSec > 15.0) (initialPosSec - 2.0).coerceAtLeast(0.0) else 0.0
                 var consecutiveGaps = 0
+                var bufferWaits = 0
+                var chunksDone = 0
+
+                TrackLog.d(
+                    TAG,
+                    "aiLyrics: starting Whisper live pass from ${startSec.toInt()}s / ${totalSeconds.toInt()}s (lang=$whisperLangHint)",
+                    about = song.videoId,
+                )
+
                 while (startSec < totalSeconds) {
                     currentCoroutineContext().ensureActive()
-                    val step = if (startSec < 30.0) INITIAL_CHUNK_SECONDS else CHUNK_SECONDS
+
+                    // If the user seeked far ahead of where Whisper currently is, jump right to
+                    // the live playback window so subtitles stay live instead of lagging minutes behind.
+                    val livePosSec = (currentPositionMsProvider() / 1000.0).coerceAtLeast(0.0)
+                    if (livePosSec > startSec + 45.0 && livePosSec < totalSeconds - 2.0) {
+                        startSec = (livePosSec - 2.0).coerceAtLeast(0.0)
+                        bufferWaits = 0
+                        consecutiveGaps = 0
+                    }
+
+                    val step = if (chunksDone < 3) INITIAL_CHUNK_SECONDS else CHUNK_SECONDS
                     val endSec = (startSec + step).coerceAtMost(totalSeconds)
-                    val decoded = AudioDecoder.decodeRegion(
-                        source = dataSource,
-                        startSeconds = startSec,
-                        endSeconds = endSec,
-                    )
+                    val activeSource = dataSource ?: openAudioSource(context, song)?.also { dataSource = it }
+                    val decoded = activeSource?.let { src ->
+                        AudioDecoder.decodeRegion(
+                            source = src,
+                            startSeconds = startSec,
+                            endSeconds = endSec,
+                        )
+                    }
+
                     if (decoded == null || decoded.first.samples.isEmpty()) {
-                        if (startSec == 0.0) {
+                        if (!isLocal && bufferWaits < MAX_BUFFER_WAITS_PER_CHUNK) {
+                            // Streaming track: the audio cache is still filling in the background.
+                            // Re-open the cache source after a short wait instead of aborting after chunk 1.
+                            runCatching { dataSource?.close() }
+                            dataSource = null
+                            bufferWaits++
+                            delay(BUFFER_WAIT_MS)
+                            dataSource = openAudioSource(context, song)
+                            continue
+                        }
+                        if (startSec == 0.0 && accumulated.isEmpty()) {
                             error("Ses çözümlenemedi")
                         }
+                        bufferWaits = 0
                         consecutiveGaps++
                         if (consecutiveGaps >= 3) break
                         startSec = endSec
                         continue
                     }
+
+                    bufferWaits = 0
                     consecutiveGaps = 0
-                    val (pcm, _) = decoded
-                    val offsetMs = (startSec * 1000.0).toLong()
+                    chunksDone++
+                    val (pcm, actualStartSec) = decoded
+                    val effectiveStartSec = if (actualStartSec >= 0.0 && kotlin.math.abs(actualStartSec - startSec) < 3.0) {
+                        actualStartSec
+                    } else {
+                        startSec
+                    }
+                    val offsetMs = (effectiveStartSec * 1000.0).toLong()
                     val raw = RustDsp.aiLyricsTranscribeChunk(
                         modelPath = modelFile.absolutePath,
                         samples = pcm.samples,
@@ -179,7 +229,7 @@ object AiLyricsEngine {
                     )
                     if (raw != null && raw.startsWith("ERR\t")) {
                         Log.w(TAG, "Rust Whisper error at ${startSec}s: $raw")
-                        if (startSec == 0.0) {
+                        if (accumulated.isEmpty()) {
                             error(raw.removePrefix("ERR\t"))
                         }
                         break
@@ -187,25 +237,40 @@ object AiLyricsEngine {
                     if (!raw.isNullOrBlank()) {
                         val chunkLines = parseWhisperTsv(raw)
                         if (chunkLines.isNotEmpty()) {
-                            accumulated += chunkLines
+                            mergeLines(accumulated, chunkLines)
+                            val snapshot = accumulated.toList()
                             val displayLines = if (cleanTargetLang != "auto") {
-                                translateIfNeeded(song.videoId, accumulated.toList(), cleanTargetLang)
+                                translateIfNeeded(song.videoId, snapshot, cleanTargetLang)
                             } else {
-                                accumulated.toList()
+                                snapshot
                             }
                             onPartialLines(displayLines)
                         }
                     }
-                    startSec = endSec
+
+                    // Advance by actual decoded audio length if the cache only had a partial chunk,
+                    // so we don't skip speech that hasn't buffered yet.
+                    val decodedDurationSec = pcm.samples.size.toDouble() / pcm.sampleRate.coerceAtLeast(8000.0)
+                    val requestedDurationSec = (endSec - startSec).coerceAtLeast(1.0)
+                    val advanceSec = if (!isLocal && decodedDurationSec < requestedDurationSec * 0.75 && decodedDurationSec >= 2.0) {
+                        decodedDurationSec
+                    } else {
+                        requestedDurationSec
+                    }
+                    startSec = (startSec + advanceSec).coerceAtMost(totalSeconds)
                     onTranscribeProgress((startSec / totalSeconds).toFloat().coerceIn(0f, 1f))
                     // Brief thermal/CPU cooldown between Whisper chunks
                     if (startSec < totalSeconds) delay(150L)
                 }
+            } finally {
+                runCatching { dataSource?.close() }
             }
 
             if (accumulated.isEmpty()) {
                 error("Bu parçada konuşma veya vokal söz algılanamadı")
             }
+
+            TrackLog.d(TAG, "aiLyrics: finished Whisper pass with ${accumulated.size} lines", about = song.videoId)
 
             val rawLines = accumulated.toList()
             val shouldCache = rawLines.size >= 4 || resolvedDurationSec <= 45.0
@@ -223,6 +288,30 @@ object AiLyricsEngine {
             }
             finalLines
         }
+    }
+
+    private suspend fun waitForAudioSource(context: Context, song: Song, isLocal: Boolean): MediaDataSource? {
+        openAudioSource(context, song)?.let { return it }
+        if (isLocal) return null
+        repeat(8) {
+            currentCoroutineContext().ensureActive()
+            delay(600L)
+            openAudioSource(context, song)?.let { return it }
+        }
+        return null
+    }
+
+    private fun mergeLines(target: MutableList<LyricLine>, incoming: List<LyricLine>) {
+        for (line in incoming) {
+            val duplicate = target.any { existing ->
+                kotlin.math.abs(existing.timeMs - line.timeMs) < 1200L &&
+                    existing.text.equals(line.text, ignoreCase = true)
+            }
+            if (!duplicate) {
+                target += line
+            }
+        }
+        target.sortBy { it.timeMs }
     }
 
     private suspend fun translateIfNeeded(

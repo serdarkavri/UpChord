@@ -469,15 +469,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lyrics.value = null
         _lyricsSource.value = null
         lyricsJob?.cancel()
-        if (sources.isEmpty()) {
-            // Switched off, or every source unticked. Nothing to look up, and
-            // nothing to say about it — the player drops the lyric strip
-            // rather than reporting a track with no lyrics.
-            _lyricsChecked.value = true
-            return
-        }
         _lyricsChecked.value = false
         lyricsJob = viewModelScope.launch {
+            val subLang = AppSettings.aiLyricsSubtitleLanguage.value
+            val aiCached = AiLyricsEngine.loadCached(getApplication(), videoId, subLang)
+            if (sources.isEmpty()) {
+                val ytCaptions = if (aiCached == null && localUri.isNullOrBlank()) {
+                    runCatching {
+                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
+                    }.getOrNull()?.also { fetched ->
+                        AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
+                    }
+                } else {
+                    null
+                }
+                _lyrics.value = aiCached ?: ytCaptions
+                _lyricsSource.value = null
+                _lyricsChecked.value = true
+                return@launch
+            }
             // The file first, and without the duration gate below: a length is
             // only needed to *match* a track against a stranger's database, and
             // nothing is being matched here — these lyrics were written into
@@ -504,6 +514,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lyricsFor = null
                 return@launch
             }
+            // Fetch YouTube captions concurrently with music lyrics providers so
+            // videos don't wait for all 8 music providers to time out before subtitles appear.
+            val ytCaptionsDeferred = if (aiCached == null && localUri.isNullOrBlank()) {
+                async {
+                    runCatching {
+                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
+                    }.getOrNull()?.also { fetched ->
+                        AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
+                    }
+                }
+            } else {
+                null
+            }
             val found = LyricsRepository.lyrics(
                 videoId, title, artist, durationMs, album, sources,
                 AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
@@ -518,21 +541,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // or a provider the listener picked by hand, displaces them.
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
+            if (selected != null) {
+                ytCaptionsDeferred?.cancel()
+            }
             if (selected == null && embeddedPlain != null) {
+                ytCaptionsDeferred?.cancel()
                 _lyrics.value = embeddedPlain
                 _lyricsSource.value = null
             } else if (selected == null) {
-                val subLang = AppSettings.aiLyricsSubtitleLanguage.value
-                val aiCached = AiLyricsEngine.loadCached(getApplication(), videoId, subLang)
-                val ytCaptions = if (aiCached == null && localUri.isNullOrBlank()) {
-                    runCatching {
-                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
-                    }.getOrNull()?.also { fetched ->
-                        AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
-                    }
-                } else {
-                    null
-                }
+                val ytCaptions = ytCaptionsDeferred?.await()
                 val resolvedSubtitles = aiCached ?: ytCaptions
                 if (resolvedSubtitles != null) {
                     _lyrics.value = resolvedSubtitles

@@ -5,6 +5,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
 import com.serdarkavri.upchord.ui.player.AiLyricsUiState
+import com.serdarkavri.upchord.ui.player.MusicVideoEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,6 +72,7 @@ object AiLyricsCoordinator {
                 song = song,
                 durationMs = durationMs,
                 targetLanguage = targetLang,
+                currentPositionMsProvider = { MusicVideoEngine.lastKnownPositionMs },
                 onModelProgress = { frac ->
                     _state.value = AiLyricsUiState.DownloadingModel(frac)
                 },

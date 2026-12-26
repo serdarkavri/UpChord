@@ -1,6 +1,7 @@
 package com.serdarkavri.upchord.data.lyrics
 
 import com.serdarkavri.upchord.data.Http
+import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.innertube.Innertube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,24 +22,69 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
 
 /**
- * Fetches synced YouTube timedtext captions (`captionTracks`) directly from
- * YouTube's watch page and InnerTube player endpoints.
+ * Fetches synced YouTube timedtext captions (`captionTracks`) using native
+ * InnerTube player clients (`ANDROID_VR`, `ANDROID`, `IOS`, `TVHTML5`) and
+ * watch-page HTML fallback.
  *
- * Runs with near-zero CPU and sub-second latency for any video length, and
- * supports YouTube's server-side `&tlang=<lang>` translation with fallback to
- * [LyricsTranslation] when a user picks a specific subtitle language.
+ * Each client's caption URLs are downloaded with the matching client
+ * User-Agent and visitorData; if a client returns empty timedtext (e.g.
+ * PoToken-gated `WEB` timedtext), the next client is tried automatically.
  */
 object YouTubeCaptions {
 
+    private const val TAG = "Captions"
     private const val PLAYER_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
     private const val BROWSER_UA =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val json = Json { ignoreUnknownKeys = true }
 
     private val XML_TEXT_REGEX = Regex(
         """<text\b[^>]*\bstart="([^"]+)"(?:[^>]*\bdur="([^"]+)")?[^>]*>(.*?)</text>""",
         setOf(RegexOption.DOT_MATCHES_ALL),
+    )
+
+    private val XML_SRV3_P_REGEX = Regex(
+        """<p\b[^>]*\bt="(\d+)"(?:[^>]*\bd="(\d+)")?[^>]*>(.*?)</p>""",
+        setOf(RegexOption.DOT_MATCHES_ALL),
+    )
+
+    private data class ClientProfile(
+        val clientName: String,
+        val clientVersion: String,
+        val userAgent: String,
+        val androidSdk: Int? = null,
+        val origin: String? = null,
+        val useCookie: Boolean = false,
+    )
+
+    private val PLAYER_CLIENTS = listOf(
+        ClientProfile(
+            clientName = "ANDROID_VR",
+            clientVersion = "1.65.10",
+            userAgent = "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            androidSdk = 32,
+        ),
+        ClientProfile(
+            clientName = "ANDROID",
+            clientVersion = "21.26.364",
+            userAgent = "com.google.android.youtube/21.26.364 " +
+                "(Linux; U; Android 15; en_US; Pixel 9 Pro; Build/AP4A.250205.002; Cronet/132.0.6834.79) gzip",
+            androidSdk = 35,
+        ),
+        ClientProfile(
+            clientName = "IOS",
+            clientVersion = "21.26.4",
+            userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+        ),
+        ClientProfile(
+            clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            clientVersion = "2.0",
+            userAgent = "Mozilla/5.0(SMART-TV; Linux; Tizen 4.0.0.2) AppleWebkit/605.1.15 " +
+                "(KHTML, like Gecko) SamsungBrowser/9.2 TV Safari/605.1.15",
+            origin = "https://www.youtube.com",
+        ),
     )
 
     private data class CaptionTrack(
@@ -56,32 +102,94 @@ object YouTubeCaptions {
         if (cleanId.isEmpty()) return@withContext null
 
         val target = targetLanguage.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
-        val tracks = fetchCaptionTracksFromWatchPage(cleanId, target)
-            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "ANDROID", "20.10.38", target, androidSdk = 35) }
-            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "IOS", "20.10.4", target, androidSdk = null) }
-            .ifEmpty { fetchCaptionTracksFromPlayer(cleanId, "WEB", "2.20251201.01.00", target, androidSdk = null) }
-        if (tracks.isEmpty()) return@withContext null
+        val visitorData = runCatching { Innertube.ensureVisitorData() }.getOrNull()
 
-        val chosen = pickBestTrack(tracks, target) ?: return@withContext null
+        // Try native InnerTube clients first (ANDROID_VR / ANDROID / IOS / TVHTML5),
+        // verifying that caption download actually yields lines before stopping.
+        for (client in PLAYER_CLIENTS) {
+            val tracks = fetchCaptionTracksFromPlayer(cleanId, client, target, visitorData)
+            if (tracks.isEmpty()) continue
+            val lines = resolveLinesFromTracks(
+                videoId = cleanId,
+                tracks = tracks,
+                target = target,
+                userAgent = client.userAgent,
+                visitorData = visitorData,
+                useCookie = client.useCookie,
+                sourceLabel = client.clientName,
+            )
+            if (!lines.isNullOrEmpty()) return@withContext lines
+        }
+
+        // Fallback: youtube.com/watch HTML (`ytInitialPlayerResponse`)
+        val watchTracks = fetchCaptionTracksFromWatchPage(cleanId, target)
+        if (watchTracks.isNotEmpty()) {
+            val lines = resolveLinesFromTracks(
+                videoId = cleanId,
+                tracks = watchTracks,
+                target = target,
+                userAgent = BROWSER_UA,
+                visitorData = visitorData,
+                useCookie = true,
+                sourceLabel = "WATCH_HTML",
+            )
+            if (!lines.isNullOrEmpty()) return@withContext lines
+        }
+
+        TrackLog.d(TAG, "captions: no downloadable tracks found for lang=$target", about = cleanId)
+        null
+    }
+
+    private suspend fun resolveLinesFromTracks(
+        videoId: String,
+        tracks: List<CaptionTrack>,
+        target: String,
+        userAgent: String,
+        visitorData: String?,
+        useCookie: Boolean,
+        sourceLabel: String,
+    ): List<LyricLine>? {
+        val chosen = pickBestTrack(tracks, target) ?: return null
         val chosenLang = baseLang(chosen.languageCode)
         val needsTranslation = target != "auto" && chosenLang != baseLang(target)
 
         // Try YouTube's built-in server-side translation first when supported.
         if (needsTranslation && chosen.isTranslatable) {
-            val translatedLines = downloadCaptions(chosen.baseUrl, tlang = target)
+            val translatedLines = downloadCaptions(
+                baseUrl = chosen.baseUrl,
+                tlang = target,
+                userAgent = userAgent,
+                visitorData = visitorData,
+                useCookie = useCookie,
+            )
             if (!translatedLines.isNullOrEmpty()) {
-                return@withContext coalesceSubtitleLines(translatedLines)
+                val coalesced = coalesceSubtitleLines(translatedLines)
+                TrackLog.d(
+                    TAG,
+                    "captions: loaded ${coalesced.size} lines via $sourceLabel (${chosen.languageCode}->tlang=$target)",
+                    about = videoId,
+                )
+                return coalesced
             }
         }
 
-        val rawLines = downloadCaptions(chosen.baseUrl, tlang = null)
-            ?.takeIf { it.isNotEmpty() }
-            ?: return@withContext null
+        val rawLines = downloadCaptions(
+            baseUrl = chosen.baseUrl,
+            tlang = null,
+            userAgent = userAgent,
+            visitorData = visitorData,
+            useCookie = useCookie,
+        )?.takeIf { it.isNotEmpty() } ?: return null
 
         val coalesced = coalesceSubtitleLines(rawLines)
-        if (!needsTranslation) return@withContext coalesced
+        TrackLog.d(
+            TAG,
+            "captions: loaded ${coalesced.size} lines via $sourceLabel (lang=${chosen.languageCode}, asr=${chosen.isAutoGenerated})",
+            about = videoId,
+        )
+        if (!needsTranslation) return coalesced
 
-        when (val res = LyricsTranslation.translate(cleanId, coalesced, target)) {
+        return when (val res = LyricsTranslation.translate(videoId, coalesced, target)) {
             is LyricsTranslation.Result.Translated -> res.lines
             is LyricsTranslation.Result.SameLanguage -> coalesced
             LyricsTranslation.Result.Unavailable -> coalesced
@@ -90,8 +198,7 @@ object YouTubeCaptions {
 
     /**
      * Parses `"captionTracks":[...]` directly from `youtube.com/watch?v=...`
-     * HTML (`ytInitialPlayerResponse`), which reliably carries signed timedtext
-     * URLs without requiring a PoToken.
+     * HTML (`ytInitialPlayerResponse`).
      */
     private fun fetchCaptionTracksFromWatchPage(
         videoId: String,
@@ -99,11 +206,18 @@ object YouTubeCaptions {
     ): List<CaptionTrack> {
         val hl = if (targetLanguage != "auto") targetLanguage else Innertube.currentAudioLanguage
         val url = "https://www.youtube.com/watch?v=$videoId&hl=$hl&bpctr=9999999999&has_verified=1"
+        val cookieHeader = buildString {
+            append("CONSENT=YES+cb.20250101-00-p0.en+FX+999; SOCS=CAI")
+            Innertube.cookie?.takeIf { it.isNotBlank() }?.let {
+                append("; ")
+                append(it)
+            }
+        }
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", BROWSER_UA)
             .header("Accept-Language", "$hl;q=0.9,en;q=0.5")
-            .header("Cookie", "SOCS=CAI")
+            .header("Cookie", cookieHeader)
             .get()
             .build()
 
@@ -157,36 +271,48 @@ object YouTubeCaptions {
 
     private fun fetchCaptionTracksFromPlayer(
         videoId: String,
-        clientName: String,
-        clientVersion: String,
+        client: ClientProfile,
         targetLanguage: String,
-        androidSdk: Int?,
+        visitorData: String?,
     ): List<CaptionTrack> {
         val hl = if (targetLanguage != "auto") targetLanguage else Innertube.currentAudioLanguage
         val gl = Innertube.currentRegion
         val payload = buildJsonObject {
             put("videoId", videoId)
+            put("contentCheckOk", true)
+            put("racyCheckOk", true)
             put("context", buildJsonObject {
                 put("client", buildJsonObject {
-                    put("clientName", clientName)
-                    put("clientVersion", clientVersion)
-                    if (androidSdk != null) put("androidSdkVersion", androidSdk)
+                    put("clientName", client.clientName)
+                    put("clientVersion", client.clientVersion)
+                    if (client.androidSdk != null) put("androidSdkVersion", client.androidSdk)
                     put("hl", hl)
                     if (gl.isNotBlank()) put("gl", gl)
+                    if (!visitorData.isNullOrBlank()) put("visitorData", visitorData)
                 })
+                if (client.clientName == "TVHTML5_SIMPLY_EMBEDDED_PLAYER") {
+                    put("thirdParty", buildJsonObject {
+                        put("embedUrl", "https://www.youtube.com/watch?v=$videoId")
+                    })
+                }
             })
         }.toString()
 
-        val req = Request.Builder()
+        val reqBuilder = Request.Builder()
             .url(PLAYER_URL)
-            .header("Origin", "https://www.youtube.com")
+            .header("User-Agent", client.userAgent)
             .header("Accept-Language", "$hl;q=0.9,en;q=0.5")
-            .header("Cookie", "SOCS=CAI")
             .post(payload.toRequestBody(JSON_MEDIA))
-            .build()
+        if (!visitorData.isNullOrBlank()) {
+            reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+        }
+        client.origin?.let { origin ->
+            reqBuilder.header("Origin", origin)
+            reqBuilder.header("Referer", "$origin/")
+        }
 
         val body = runCatching {
-            Http.client.newCall(req).execute().use { resp ->
+            Http.client.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
             }
         }.getOrNull().orEmpty()
@@ -247,30 +373,57 @@ object YouTubeCaptions {
         return url
     }
 
-    private fun downloadCaptions(baseUrl: String, tlang: String?): List<LyricLine>? {
+    private fun downloadCaptions(
+        baseUrl: String,
+        tlang: String?,
+        userAgent: String,
+        visitorData: String?,
+        useCookie: Boolean,
+    ): List<LyricLine>? {
         val json3Url = buildCaptionUrl(baseUrl, fmt = "json3", tlang = tlang)
-        val json3Body = httpGet(json3Url)
+        val json3Body = httpGet(json3Url, userAgent, visitorData, useCookie)
         if (json3Body.isNotBlank()) {
             parseJson3(json3Body)?.let { return it }
         }
-        // Fallback to standard XML timedtext when json3 is unavailable
+        // Fallback to standard XML timedtext (`<text>` or srv3 `<p>`) when json3 is unavailable
         val xmlUrl = buildCaptionUrl(baseUrl, fmt = null, tlang = tlang)
-        val xmlBody = httpGet(xmlUrl)
+        val xmlBody = httpGet(xmlUrl, userAgent, visitorData, useCookie)
         if (xmlBody.isNotBlank()) {
             parseXmlTimedText(xmlBody)?.let { return it }
+        }
+        val srv3Url = buildCaptionUrl(baseUrl, fmt = "srv3", tlang = tlang)
+        val srv3Body = httpGet(srv3Url, userAgent, visitorData, useCookie)
+        if (srv3Body.isNotBlank()) {
+            parseXmlTimedText(srv3Body)?.let { return it }
         }
         return null
     }
 
-    private fun httpGet(url: String): String {
-        val req = Request.Builder()
+    private fun httpGet(
+        url: String,
+        userAgent: String,
+        visitorData: String?,
+        useCookie: Boolean,
+    ): String {
+        val reqBuilder = Request.Builder()
             .url(url)
-            .header("User-Agent", BROWSER_UA)
-            .header("Cookie", "SOCS=CAI")
+            .header("User-Agent", userAgent)
             .get()
-            .build()
+        if (!visitorData.isNullOrBlank()) {
+            reqBuilder.header("X-Goog-Visitor-Id", visitorData)
+        }
+        if (useCookie) {
+            val cookieHeader = buildString {
+                append("CONSENT=YES+cb.20250101-00-p0.en+FX+999; SOCS=CAI")
+                Innertube.cookie?.takeIf { it.isNotBlank() }?.let {
+                    append("; ")
+                    append(it)
+                }
+            }
+            reqBuilder.header("Cookie", cookieHeader)
+        }
         return runCatching {
-            Http.client.newCall(req).execute().use { resp ->
+            Http.client.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
             }
         }.getOrNull().orEmpty()
@@ -325,6 +478,21 @@ object YouTubeCaptions {
             if (text.isEmpty()) continue
             val startMs = (startSec * 1000.0).toLong().coerceAtLeast(0L)
             val endMs = durSec?.takeIf { it > 0.0 }?.let { startMs + (it * 1000.0).toLong() }
+            lines += LyricLine(timeMs = startMs, text = text, sungUntilMs = endMs)
+        }
+        if (lines.isNotEmpty()) return lines
+
+        // Parse srv3 `<p t="ms" d="ms">...</p>` XML format
+        for (m in XML_SRV3_P_REGEX.findAll(body)) {
+            val startMs = m.groupValues[1].toLongOrNull() ?: continue
+            val durMs = m.groupValues[2].toLongOrNull()
+            val text = decodeHtmlEntities(m.groupValues[3])
+                .replace(Regex("""<[^>]+>"""), " ")
+                .replace('\n', ' ')
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            if (text.isEmpty()) continue
+            val endMs = durMs?.takeIf { it > 0L }?.let { startMs + it }
             lines += LyricLine(timeMs = startMs, text = text, sungUntilMs = endMs)
         }
         return lines.takeIf { it.isNotEmpty() }

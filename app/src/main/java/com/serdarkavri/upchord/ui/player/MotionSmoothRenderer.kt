@@ -408,7 +408,7 @@ internal class MotionSmoothRenderer(
         }
     }
 
-    /** Clears previous-frame history (call on track switch or seek). */
+    /** Clears previous-frame history (call on seek within the same video). */
     fun resetHistory() {
         if (released.get()) return
         notifiedView = null
@@ -425,6 +425,44 @@ internal class MotionSmoothRenderer(
             telemetryDrawnFrames = 0
             telemetrySceneCuts = 0
             telemetryTotalUs = 0L
+        }
+    }
+
+    /**
+     * Full reset on track switch / unload: drops both ping-pong frame slots,
+     * stops VSync interpolation, and clears the output surface to black so
+     * the previous video's last frame can never bleed into the next video.
+     */
+    fun resetForTrack() {
+        if (released.get()) return
+        notifiedView = null
+        glHandler.post {
+            cancelVsyncGl()
+            playing = false
+            hasAnyFrame = false
+            hasPrevFrame = false
+            pendingNewFrame = false
+            sceneCut = false
+            lastFrameArrivalNs = 0L
+            lastVsyncDrawNs = 0L
+            reportedSourceFps = 0f
+            highFpsBypass = false
+            highFpsCadenceStreak = 0
+            slowFrameStreak = 0
+            thermalBypass = false
+            telemetryWindowStartNs = 0L
+            telemetrySourceFrames = 0
+            telemetryDrawnFrames = 0
+            telemetrySceneCuts = 0
+            telemetryTotalUs = 0L
+            if (outputSurface != EGL14.EGL_NO_SURFACE && outputWidth > 0 && outputHeight > 0) {
+                makeCurrentGl(outputSurface)
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
+                GLES20.glViewport(0, 0, outputWidth, outputHeight)
+                GLES20.glClearColor(0f, 0f, 0f, 1f)
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+                EGL14.eglSwapBuffers(eglDisplay, outputSurface)
+            }
         }
     }
 

@@ -32,6 +32,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
@@ -83,19 +84,27 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideo"
 
-    /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 450L
-    private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 250L
+    /** Past this the picture jumps to the audio; under it, its rate is nudged gently. */
+    private const val SEEK_DRIFT_MS = 650L
+    private const val IGNORE_DRIFT_MS = 75L
+    private const val SETTLE_DRIFT_MS = 40L
+    private const val SYNC_EVERY_MS = 400L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SEEK_COOLDOWN_MS = 2_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
-    private const val CHUNK_BYTES = 1L * 1024 * 1024
+    private const val CHUNK_BYTES = 2L * 1024 * 1024
+
+    /** Thread-safe snapshot of the main player's playhead for live AI subtitle tracking. */
+    @Volatile
+    var lastKnownPositionMs: Long = 0L
+        private set
+
+    private var nudgingSpeed = false
 
     /** A googlevideo URL lives about six hours; a resolved stream is reused well inside that. */
     private const val STREAM_TTL_MS = 60 * 60 * 1000L
@@ -297,6 +306,7 @@ object MusicVideoEngine {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
+            lastKnownPositionMs = newPosition.positionMs.coerceAtLeast(0L)
             // A seek on the audio: follow it at once rather than on the next tick.
             lastSeekAt = 0L
             sync()
@@ -423,6 +433,16 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    /* minBufferMs = */ 15_000,
+                    /* maxBufferMs = */ 45_000,
+                    /* bufferForPlaybackMs = */ 1_500,
+                    /* bufferForPlaybackAfterRebufferMs = */ 2_500,
+                )
+                .build(),
+        )
         .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ false)
         .setHandleAudioBecomingNoisy(false)
         .build()
@@ -618,6 +638,8 @@ object MusicVideoEngine {
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            lastKnownPositionMs = start
+            smoothRenderer?.resetForTrack()
             exo.setMediaSource(source, start + seekLeadMs)
             val playingNow = controller?.isPlaying == true
             exo.playWhenReady = playingNow
@@ -648,15 +670,18 @@ object MusicVideoEngine {
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
-        smoothRenderer?.resetHistory()
+        nudgingSpeed = false
+        // Stop ExoPlayer BEFORE resetting MEMC so no trailing frame from the
+        // previous video can land in SurfaceTexture after resetForTrack().
+        player?.let {
+            it.stop()
+            it.clearMediaItems()
+        }
+        smoothRenderer?.resetForTrack()
         if (surfaces.isEmpty()) {
             smoothRenderer?.release()
             smoothRenderer = null
             boundInputSurface = null
-        }
-        player?.let {
-            it.stop()
-            it.clearMediaItems()
         }
         while (streams.size > 8) streams.remove(streams.keys.first())
     }
@@ -678,11 +703,13 @@ object MusicVideoEngine {
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
+        lastKnownPositionMs = audioPos.coerceAtLeast(0L)
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             smoothRenderer?.setPlaying(false)
-            setSpeed(exo, speed)
+            nudgingSpeed = false
+            setSpeed(exo, speed, forceExact = true)
             // Paused: the exact frame, so a scrub shows where it lands.
             if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
@@ -698,20 +725,32 @@ object MusicVideoEngine {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
-        // Catch up (or wait) over about a second, rather than jumping.
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
-        setSpeed(exo, speed * (1f + nudge))
+        // Hysteresis deadband avoids micro-stuttering MediaCodec's frame release pacing
+        // from normal ±25ms MediaController Binder IPC position jitter.
+        if (abs(drift) > IGNORE_DRIFT_MS) {
+            nudgingSpeed = true
+        } else if (abs(drift) < SETTLE_DRIFT_MS) {
+            nudgingSpeed = false
+        }
+        if (nudgingSpeed) {
+            val nudge = (-drift / 1500f).coerceIn(-0.05f, 0.05f)
+            setSpeed(exo, speed * (1f + nudge))
+        } else {
+            setSpeed(exo, speed, forceExact = true)
+        }
     }
 
     private fun seek(exo: ExoPlayer, positionMs: Long) {
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
+        nudgingSpeed = false
         smoothRenderer?.resetHistory()
         exo.seekTo(positionMs.coerceAtLeast(0L))
     }
 
-    private fun setSpeed(exo: ExoPlayer, speed: Float) {
-        if (abs(exo.playbackParameters.speed - speed) > 0.005f) {
+    private fun setSpeed(exo: ExoPlayer, speed: Float, forceExact: Boolean = false) {
+        val threshold = if (forceExact) 0.002f else 0.015f
+        if (abs(exo.playbackParameters.speed - speed) > threshold) {
             exo.playbackParameters = PlaybackParameters(speed)
         }
     }
