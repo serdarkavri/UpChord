@@ -1497,7 +1497,7 @@ object AppSettings {
         videoSmooth60Fps.value = prefs.getBoolean(KEY_VIDEO_SMOOTH_60FPS, false)
         videoDubbingEnabled.value = prefs.getBoolean(KEY_VIDEO_DUBBING_ENABLED, false)
         videoDubbingLanguage.value = prefs.getString(KEY_VIDEO_DUBBING_LANGUAGE, "auto")
-            ?.trim()?.lowercase(Locale.ROOT)?.ifBlank { "auto" } ?: "auto"
+            ?.trim()?.lowercase(java.util.Locale.ROOT)?.ifBlank { "auto" } ?: "auto"
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
@@ -2144,7 +2144,7 @@ object AppSettings {
     }
 
     fun setVideoDubbingLanguage(langCode: String) {
-        val clean = langCode.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
+        val clean = langCode.trim().lowercase(java.util.Locale.ROOT).ifBlank { "auto" }
         videoDubbingLanguage.value = clean
         prefs.edit().putString(KEY_VIDEO_DUBBING_LANGUAGE, clean).apply()
     }
