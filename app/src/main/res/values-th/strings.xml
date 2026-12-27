@@ -2006,4 +2006,16 @@
     <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
     <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
     <string name="ai_lyrics_subtitle_language">Subtitle language</string>
+    <string name="lock_screen_guide_title">Background Lock Screen Setup</string>
+    <string name="lock_screen_guide_subtitle">Enable at least one permission below so the lock screen appears when UpChord is in the background.</string>
+    <string name="lock_screen_guide_ready_title">Background Lock Screen Ready</string>
+    <string name="lock_screen_guide_ready_subtitle">Permissions are active. You can tap any step to review system settings.</string>
+    <string name="lock_screen_perm_fsi_title">1. Full-screen notifications</string>
+    <string name="lock_screen_perm_fsi_subtitle">Required on Android 14+ to show over the lock screen</string>
+    <string name="lock_screen_perm_overlay_title">2. Appear on top (Overlay)</string>
+    <string name="lock_screen_perm_overlay_subtitle">Backup launch path for Samsung One UI &amp; OEM ROMs</string>
+    <string name="lock_screen_perm_battery_title">3. Unrestricted battery</string>
+    <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
+    <string name="lock_screen_perm_granted">Active ✓</string>
+    <string name="lock_screen_perm_open">Allow →</string>
 </resources>

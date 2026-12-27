@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -94,6 +95,86 @@ object LockScreenController {
             filter,
             ContextCompat.RECEIVER_EXPORTED,
         )
+    }
+
+    /** Live snapshot of the Android permissions that enable background lock-screen display. */
+    data class PermissionStatus(
+        val fullScreenIntent: Boolean,
+        val overlay: Boolean,
+        val batteryUnrestricted: Boolean,
+    ) {
+        val isBackgroundReady: Boolean get() = fullScreenIntent || overlay
+        val allGranted: Boolean get() = fullScreenIntent && overlay && batteryUnrestricted
+    }
+
+    fun checkPermissions(context: Context): PermissionStatus {
+        val fsi = if (Build.VERSION.SDK_INT >= 34) {
+            context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+        } else {
+            true
+        }
+        val overlay = Settings.canDrawOverlays(context)
+        val battery = runCatching {
+            context.getSystemService(PowerManager::class.java)
+                ?.isIgnoringBatteryOptimizations(context.packageName) == true
+        }.getOrDefault(false)
+        return PermissionStatus(
+            fullScreenIntent = fsi,
+            overlay = overlay,
+            batteryUnrestricted = battery,
+        )
+    }
+
+    fun openFullScreenIntentSettings(context: Context) {
+        val pkgUri = Uri.parse("package:${context.packageName}")
+        if (Build.VERSION.SDK_INT >= 34) {
+            val opened = runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkgUri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+                true
+            }.getOrDefault(false)
+            if (opened) return
+        }
+        openAppDetailsSettings(context)
+    }
+
+    fun openOverlaySettings(context: Context) {
+        val pkgUri = Uri.parse("package:${context.packageName}")
+        val opened = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+            true
+        }.getOrDefault(false)
+        if (!opened) openAppDetailsSettings(context)
+    }
+
+    fun openBatterySettings(context: Context) {
+        val opened = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+            true
+        }.getOrDefault(false)
+        if (!opened) openAppDetailsSettings(context)
+    }
+
+    private fun openAppDetailsSettings(context: Context) {
+        val pkgUri = Uri.parse("package:${context.packageName}")
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+        }
     }
 
     /**

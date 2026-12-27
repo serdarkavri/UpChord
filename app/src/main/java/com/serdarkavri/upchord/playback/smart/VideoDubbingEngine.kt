@@ -110,7 +110,25 @@ object VideoDubbingEngine {
                 }
             }
         }
+        scope.launch {
+            MusicVideoEngine.shownVideoId.collect { shownId ->
+                if (shownId == null) {
+                    // Normal music song or audio-only mode: immediately stop dubbing.
+                    stopPlayback()
+                    synthCache.clear()
+                } else if (AppSettings.videoDubbingEnabled.value) {
+                    if (currentVideoId == null) currentVideoId = shownId
+                    if (currentVideoId == shownId) {
+                        startForCurrentTrack()
+                    }
+                }
+            }
+        }
     }
+
+    /** Dubbing is strictly for active videos — never for regular audio songs. */
+    private fun isActiveVideo(videoId: String?): Boolean =
+        !videoId.isNullOrBlank() && MusicVideoEngine.shownVideoId.value == videoId
 
     /** Called by [MainViewModel] whenever the active track or its lyrics/captions change. */
     fun onTrackLyricsUpdated(context: Context, videoId: String, lines: List<LyricLine>?) {
@@ -129,6 +147,10 @@ object VideoDubbingEngine {
             sourceLyrics = lines
         }
 
+        if (!isActiveVideo(videoId)) {
+            stopPlayback()
+            return
+        }
         if (AppSettings.videoDubbingEnabled.value) {
             startForCurrentTrack(forceRebuild = switchedTrack || dubbedLyrics.isEmpty())
         }
@@ -157,6 +179,10 @@ object VideoDubbingEngine {
         val ctx = appContext ?: return
         val videoId = currentVideoId ?: return
         if (!AppSettings.videoDubbingEnabled.value || !RustDsp.available) return
+        if (!isActiveVideo(videoId)) {
+            stopPlayback()
+            return
+        }
 
         val targetLang = resolveTargetLanguage(AppSettings.videoDubbingLanguage.value)
         val voiceGender = resolveVoiceGender(AppSettings.videoDubbingVoice.value)
@@ -280,7 +306,7 @@ object VideoDubbingEngine {
             var lastTriggeredIdx = -1
             var lastPosMs = -1L
 
-            while (isActive && AppSettings.videoDubbingEnabled.value && currentVideoId == videoId) {
+            while (isActive && AppSettings.videoDubbingEnabled.value && currentVideoId == videoId && isActiveVideo(videoId)) {
                 val isPlaying = MusicVideoEngine.playing.value
                 val posMs = MusicVideoEngine.lastKnownPositionMs
 

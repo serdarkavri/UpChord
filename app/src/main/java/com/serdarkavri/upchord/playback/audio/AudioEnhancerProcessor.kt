@@ -128,7 +128,7 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         val nightMode = AppSettings.rustNightMode.value
         val studioReverb = AppSettings.rustStudioReverb.value
 
-        val dubbingOn = AppSettings.videoDubbingEnabled.value
+        val dubbingOn = AppSettings.videoDubbingEnabled.value && com.serdarkavri.upchord.ui.player.MusicVideoEngine.shownVideoId.value != null
         val enhancerOn = nr || decrackle || aiCleanPunchy || boostDb > 0
         val audiophileOn = crossfeed || nightMode || studioReverb
 

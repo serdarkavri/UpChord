@@ -171,6 +171,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -2065,6 +2068,81 @@ fun SettingsScreen(
                 )
             }
             if (lockScreenOn) {
+                val lockLifecycle = LocalLifecycleOwner.current.lifecycle
+                var lockPerms by remember {
+                    mutableStateOf(
+                        com.serdarkavri.upchord.ui.lockscreen.LockScreenController.checkPermissions(context),
+                    )
+                }
+                androidx.compose.runtime.DisposableEffect(lockLifecycle) {
+                    val obs = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            lockPerms = com.serdarkavri.upchord.ui.lockscreen.LockScreenController.checkPermissions(context)
+                        }
+                    }
+                    lockLifecycle.addObserver(obs)
+                    onDispose { lockLifecycle.removeObserver(obs) }
+                }
+                val lockGuideTitle = stringResource(
+                    if (lockPerms.isBackgroundReady) R.string.lock_screen_guide_ready_title
+                    else R.string.lock_screen_guide_title,
+                )
+                row(lockGuideTitle, "lock screen", "permission", "izin", "rehber", "guide", "full screen", "overlay", "pil", "battery", "kilit") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ROW_INSET, vertical = 10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (lockPerms.isBackgroundReady) Color(0xFF30D158).copy(alpha = 0.12f)
+                                else Color(0xFFFF9F0A).copy(alpha = 0.14f),
+                            )
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = lockGuideTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (lockPerms.isBackgroundReady) Color(0xFF30D158) else Color(0xFFFF9F0A),
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (lockPerms.isBackgroundReady) R.string.lock_screen_guide_ready_subtitle
+                                    else R.string.lock_screen_guide_subtitle,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 34) {
+                            LockScreenPermissionStepRow(
+                                title = stringResource(R.string.lock_screen_perm_fsi_title),
+                                subtitle = stringResource(R.string.lock_screen_perm_fsi_subtitle),
+                                granted = lockPerms.fullScreenIntent,
+                                onClick = {
+                                    com.serdarkavri.upchord.ui.lockscreen.LockScreenController.openFullScreenIntentSettings(context)
+                                },
+                            )
+                        }
+                        LockScreenPermissionStepRow(
+                            title = stringResource(R.string.lock_screen_perm_overlay_title),
+                            subtitle = stringResource(R.string.lock_screen_perm_overlay_subtitle),
+                            granted = lockPerms.overlay,
+                            onClick = {
+                                com.serdarkavri.upchord.ui.lockscreen.LockScreenController.openOverlaySettings(context)
+                            },
+                        )
+                        LockScreenPermissionStepRow(
+                            title = stringResource(R.string.lock_screen_perm_battery_title),
+                            subtitle = stringResource(R.string.lock_screen_perm_battery_subtitle),
+                            granted = lockPerms.batteryUnrestricted,
+                            onClick = {
+                                com.serdarkavri.upchord.ui.lockscreen.LockScreenController.openBatterySettings(context)
+                            },
+                        )
+                    }
+                }
                 val lockClockTitle = stringResource(R.string.lock_screen_clock_style)
                 row(lockClockTitle, "lock screen", "clock", "saat", "compact", "liquid glass", "ios", "expressive", "kilit") {
                     SettingsRow(
@@ -5297,6 +5375,56 @@ private fun AudioLanguageSettingsSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LockScreenPermissionStepRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (granted) Color(0xFF30D158).copy(alpha = 0.20f)
+                    else Color(0xFFFF9F0A).copy(alpha = 0.24f),
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (granted) R.string.lock_screen_perm_granted
+                    else R.string.lock_screen_perm_open,
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = if (granted) Color(0xFF30D158) else Color(0xFFFF9F0A),
+            )
         }
     }
 }

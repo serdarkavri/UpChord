@@ -1986,4 +1986,16 @@
     <string name="ai_lyrics_model_small">Small (%1$d MB)</string>
     <string name="ai_lyrics_model_turbo">Turbo (%1$d MB)</string>
     <string name="ai_lyrics_subtitle_language">Altyazı dili</string>
+    <string name="lock_screen_guide_title">Arka Plan Kilit Ekranı Rehberi</string>
+    <string name="lock_screen_guide_subtitle">Uygulama arka plandayken kilit ekranının açılması için aşağıdaki izinleri açın.</string>
+    <string name="lock_screen_guide_ready_title">Arka Plan Kilit Ekranı Hazır</string>
+    <string name="lock_screen_guide_ready_subtitle">Gerekli izinler aktif. İstediğiniz adıma dokunup sistem ayarını kontrol edebilirsiniz.</string>
+    <string name="lock_screen_perm_fsi_title">1. Tam ekran bildirimleri</string>
+    <string name="lock_screen_perm_fsi_subtitle">Android 14+ cihazlarda kilit ekranında açılmak için gerekli</string>
+    <string name="lock_screen_perm_overlay_title">2. Üstte görün (Overlay)</string>
+    <string name="lock_screen_perm_overlay_subtitle">Samsung One UI ve diğer cihazlarda yedek başlatma izni</string>
+    <string name="lock_screen_perm_battery_title">3. Pil kısıtlamasız</string>
+    <string name="lock_screen_perm_battery_subtitle">Sistemin UpChord\'u arka planda uyutmasını engeller</string>
+    <string name="lock_screen_perm_granted">Açık ✓</string>
+    <string name="lock_screen_perm_open">İzin Ver →</string>
 </resources>
