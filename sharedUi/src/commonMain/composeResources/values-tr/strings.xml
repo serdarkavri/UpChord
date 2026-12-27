@@ -204,4 +204,6 @@
     <string name="ai_lyrics_generating">Rust AiLyrics dinliyor… %1$d%%</string>
     <string name="video_audio_language">Ses dili</string>
     <string name="video_subtitle_language">YZ altyazı dili</string>
+    <string name="video_dubbing_title">Canlı Dublaj (Rust)</string>
+    <string name="video_dubbing_language">Dublaj dili</string>
 </resources>

@@ -766,6 +766,12 @@ object AppSettings {
     /** Real-time 60 fps motion interpolation (Rust ARM64 NEON MEMC + GLES) for videos. */
     val videoSmooth60Fps = MutableStateFlow(false)
 
+    /** Live multi-language video dubbing (Android TTS + Rust DSP WSOLA/ducking mixer). */
+    val videoDubbingEnabled = MutableStateFlow(false)
+
+    /** Target language code for live video dubbing (`auto`, `tr`, `en`, `ru`, `de`, ...). */
+    val videoDubbingLanguage = MutableStateFlow("auto")
+
     /**
      * Music videos skip the spans SponsorBlock's community has marked as not
      * music — see [com.serdarkavri.upchord.data.sponsorblock.SponsorBlock].
@@ -1489,6 +1495,9 @@ object AppSettings {
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
         videoSmooth60Fps.value = prefs.getBoolean(KEY_VIDEO_SMOOTH_60FPS, false)
+        videoDubbingEnabled.value = prefs.getBoolean(KEY_VIDEO_DUBBING_ENABLED, false)
+        videoDubbingLanguage.value = prefs.getString(KEY_VIDEO_DUBBING_LANGUAGE, "auto")
+            ?.trim()?.lowercase(Locale.ROOT)?.ifBlank { "auto" } ?: "auto"
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
@@ -2127,6 +2136,17 @@ object AppSettings {
     fun setVideoSmooth60Fps(value: Boolean) {
         videoSmooth60Fps.value = value
         prefs.edit().putBoolean(KEY_VIDEO_SMOOTH_60FPS, value).apply()
+    }
+
+    fun setVideoDubbingEnabled(value: Boolean) {
+        videoDubbingEnabled.value = value
+        prefs.edit().putBoolean(KEY_VIDEO_DUBBING_ENABLED, value).apply()
+    }
+
+    fun setVideoDubbingLanguage(langCode: String) {
+        val clean = langCode.trim().lowercase(Locale.ROOT).ifBlank { "auto" }
+        videoDubbingLanguage.value = clean
+        prefs.edit().putString(KEY_VIDEO_DUBBING_LANGUAGE, clean).apply()
     }
 
     fun setSponsorBlockEnabled(value: Boolean) {
@@ -3662,6 +3682,8 @@ object AppSettings {
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
     private const val KEY_VIDEO_SMOOTH_60FPS = "video_smooth_60fps"
+    private const val KEY_VIDEO_DUBBING_ENABLED = "video_dubbing_enabled"
+    private const val KEY_VIDEO_DUBBING_LANGUAGE = "video_dubbing_language"
     private const val KEY_DOWNLOAD_FORMAT = "download_format"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_RECENTS = "hide_recents"

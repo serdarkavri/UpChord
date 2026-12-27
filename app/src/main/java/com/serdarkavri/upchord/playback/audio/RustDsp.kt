@@ -791,6 +791,81 @@ internal object RustDsp {
         outFlowRgba: ByteArray,
     ): Int
 
+    // ---- Live Multi-Language Video Dubbing (WSOLA + Ducking Mixer) ----
+
+    fun prepareDubClip(
+        pcmIn: FloatArray,
+        inRate: Int,
+        outRate: Int,
+        maxDurationMs: Int,
+    ): FloatArray? {
+        if (!available || pcmIn.isEmpty() || inRate <= 0 || outRate <= 0) return null
+        return runCatching {
+            nativeDubPrepareClip(pcmIn, inRate, outRate, maxDurationMs)
+        }.getOrNull()
+    }
+
+    fun createDubMixer(): Long = if (available) nativeDubMixerCreate() else 0L
+
+    fun destroyDubMixer(handle: Long) {
+        if (available && handle != 0L) nativeDubMixerDestroy(handle)
+    }
+
+    fun resetDubMixer(handle: Long, sampleRate: Int) {
+        if (available && handle != 0L && sampleRate > 0) nativeDubMixerReset(handle, sampleRate)
+    }
+
+    fun pushDubMixerClip(handle: Long, clip: FloatArray) {
+        if (available && handle != 0L && clip.isNotEmpty()) nativeDubMixerPushClip(handle, clip)
+    }
+
+    fun clearDubMixer(handle: Long) {
+        if (available && handle != 0L) nativeDubMixerClear(handle)
+    }
+
+    fun processDubMixer(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        duckGain: Float = 0.20f,
+    ): Boolean {
+        if (!available || handle == 0L || frameCount <= 0 || channels <= 0) return false
+        return nativeDubMixerProcess(handle, samples, frameCount, channels, duckGain)
+    }
+
+    @JvmStatic
+    private external fun nativeDubPrepareClip(
+        pcmIn: FloatArray,
+        inRate: Int,
+        outRate: Int,
+        maxDurationMs: Int,
+    ): FloatArray?
+
+    @JvmStatic
+    private external fun nativeDubMixerCreate(): Long
+
+    @JvmStatic
+    private external fun nativeDubMixerDestroy(handle: Long)
+
+    @JvmStatic
+    private external fun nativeDubMixerReset(handle: Long, sampleRate: Int)
+
+    @JvmStatic
+    private external fun nativeDubMixerPushClip(handle: Long, clip: FloatArray)
+
+    @JvmStatic
+    private external fun nativeDubMixerClear(handle: Long)
+
+    @JvmStatic
+    private external fun nativeDubMixerProcess(
+        handle: Long,
+        samples: FloatArray,
+        frameCount: Int,
+        channels: Int,
+        duckGain: Float,
+    ): Boolean
+
     @JvmStatic
     private external fun nativeVersion(): String
 }

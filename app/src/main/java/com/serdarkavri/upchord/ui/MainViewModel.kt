@@ -458,8 +458,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _lyrics.value = lines
                 _lyricsSource.value = null
                 _lyricsChecked.value = true
+                com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                    getApplication(), targetVideoId, lines,
+                )
             }
         }
+        com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+            getApplication(), videoId, null,
+        )
         selectedLyricsSource = null
         manualLyricsJobs.values.forEach(Job::cancel)
         manualLyricsJobs.clear()
@@ -483,9 +489,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     null
                 }
-                _lyrics.value = aiCached ?: ytCaptions
+                val resolved = aiCached ?: ytCaptions
+                _lyrics.value = resolved
                 _lyricsSource.value = null
                 _lyricsChecked.value = true
+                com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                    getApplication(), videoId, resolved,
+                )
                 return@launch
             }
             // The file first, and without the duration gate below: a length is
@@ -554,6 +564,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (resolvedSubtitles != null) {
                     _lyrics.value = resolvedSubtitles
                     _lyricsSource.value = null
+                    com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                        getApplication(), videoId, resolvedSubtitles,
+                    )
                 } else {
                     _lyrics.value = null
                     _lyricsSource.value = null
@@ -578,6 +591,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 _lyrics.value = selected.lines
                 _lyricsSource.value = selected.source
+                com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                    getApplication(), videoId, selected.lines,
+                )
             }
             _lyricsChecked.value = true
         }

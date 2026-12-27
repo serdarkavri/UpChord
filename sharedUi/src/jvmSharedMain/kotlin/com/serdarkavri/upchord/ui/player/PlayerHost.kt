@@ -127,6 +127,21 @@ interface PlayerHost {
     /** Updates AI subtitle target language and triggers generation/translation for the current video. */
     fun setAiSubtitleLanguage(langCode: String) = Unit
 
+    /** Whether live Rust DSP multi-language video dubbing is supported on this platform. */
+    val videoDubbingSupported: Boolean get() = false
+
+    /** Whether live Rust DSP video dubbing is currently enabled. */
+    val videoDubbingEnabled: StateFlow<Boolean> get() = DefaultVideoDubbingEnabled
+
+    /** Toggles live multi-language video dubbing. */
+    fun setVideoDubbingEnabled(enabled: Boolean) = Unit
+
+    /** Target language code for live video dubbing (`auto`, `tr`, `en`, `ru`, ...). */
+    val videoDubbingLanguage: StateFlow<String> get() = DefaultVideoDubbingLanguage
+
+    /** Updates target language code for live video dubbing. */
+    fun setVideoDubbingLanguage(langCode: String) = Unit
+
     /**
      * Artwork for [song], resolving covers that live inside a remote file
      * (WebDAV, SMB) where the platform can. Returns [Song.thumbnailUrl] otherwise.
@@ -226,6 +241,8 @@ private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 private val DefaultVideoSmooth60Fps = MutableStateFlow(false)
 private val DefaultPreferredAudioLanguage = MutableStateFlow("auto")
 private val DefaultAiSubtitleLanguage = MutableStateFlow("auto")
+private val DefaultVideoDubbingEnabled = MutableStateFlow(false)
+private val DefaultVideoDubbingLanguage = MutableStateFlow("auto")
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

@@ -204,4 +204,6 @@
     <string name="ai_lyrics_generating">Rust AiLyrics listening… %1$d%%</string>
     <string name="video_audio_language">Audio language</string>
     <string name="video_subtitle_language">AI subtitle language</string>
+    <string name="video_dubbing_title">Live Dubbing (Rust)</string>
+    <string name="video_dubbing_language">Dubbing language</string>
 </resources>

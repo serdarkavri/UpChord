@@ -1,5 +1,5 @@
 use jni::objects::{JByteArray, JClass, JFloatArray, JIntArray, JString, ReleaseMode};
-use jni::sys::{jboolean, jbyteArray, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
+use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use nnnoiseless::DenoiseState;
 use std::f64::consts::PI;
@@ -13,10 +13,12 @@ mod shazam;
 mod room;
 mod whisper;
 mod memc;
+mod dubbing;
 
 use audiophile::AudiophileDspState;
 use karaoke::KaraokeVocalReducer;
 use resampler::RustPolyphaseResampler;
+use dubbing::DubMixer;
 use spectrum::{LiveSpectrumAnalyzer, SPECTRUM_OUT_LEN};
 
 /// Four phases between each pair of samples (matches TruePeakLimiter.kt).
@@ -2679,6 +2681,160 @@ pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativ
         height as usize,
         out_slice,
     ) as jint
+}
+
+// =========================================================================
+// Live Multi-Language Video Dubbing (WSOLA + Ducking Float32 Mixer) JNI
+// =========================================================================
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubPrepareClip<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    pcm_in: JFloatArray<'local>,
+    in_rate: jint,
+    out_rate: jint,
+    max_duration_ms: jint,
+) -> jfloatArray {
+    if in_rate <= 0 || out_rate <= 0 {
+        return core::ptr::null_mut();
+    }
+    let guard = match unsafe { env.get_array_elements(&pcm_in, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return core::ptr::null_mut(),
+    };
+    let len = guard.len();
+    if len == 0 {
+        return core::ptr::null_mut();
+    }
+    let slice = unsafe { core::slice::from_raw_parts(guard.as_ptr(), len) };
+    let prepared = dubbing::prepare_dub_clip(
+        slice,
+        in_rate as u32,
+        out_rate as u32,
+        max_duration_ms.max(0) as u32,
+    );
+    drop(guard);
+    if prepared.is_empty() {
+        return core::ptr::null_mut();
+    }
+    let Ok(out_arr) = env.new_float_array(prepared.len() as i32) else {
+        return core::ptr::null_mut();
+    };
+    if env.set_float_array_region(&out_arr, 0, &prepared).is_err() {
+        return core::ptr::null_mut();
+    }
+    out_arr.into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerCreate<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+) -> jlong {
+    let boxed = Box::new(DubMixer::new());
+    Box::into_raw(boxed) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerDestroy<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        unsafe {
+            let _ = Box::from_raw(handle as *mut DubMixer);
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerReset<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    sample_rate: jint,
+) {
+    if handle != 0 && sample_rate > 0 {
+        let mixer = unsafe { &mut *(handle as *mut DubMixer) };
+        mixer.reset(sample_rate as u32);
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerPushClip<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    clip: JFloatArray<'local>,
+) {
+    if handle == 0 {
+        return;
+    }
+    let guard = match unsafe { env.get_array_elements(&clip, ReleaseMode::NoCopyBack) } {
+        Ok(g) => g,
+        Err(_) => return,
+    };
+    let len = guard.len();
+    if len == 0 {
+        return;
+    }
+    let slice = unsafe { core::slice::from_raw_parts(guard.as_ptr(), len) };
+    let owned = slice.to_vec();
+    drop(guard);
+    let mixer = unsafe { &*(handle as *const DubMixer) };
+    mixer.push_clip(owned);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerClear<
+    'local,
+>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    if handle != 0 {
+        let mixer = unsafe { &*(handle as *const DubMixer) };
+        mixer.clear();
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_serdarkavri_upchord_playback_audio_RustDsp_nativeDubMixerProcess<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+    frame_count: jint,
+    channels: jint,
+    duck_gain: jfloat,
+) -> jboolean {
+    if handle == 0 || frame_count <= 0 || channels <= 0 {
+        return JNI_FALSE;
+    }
+    let guard = match unsafe { env.get_array_elements(&samples, ReleaseMode::CopyBack) } {
+        Ok(g) => g,
+        Err(_) => return JNI_FALSE,
+    };
+    let len = guard.len();
+    let slice = unsafe { core::slice::from_raw_parts_mut(guard.as_ptr(), len) };
+    let mixer = unsafe { &mut *(handle as *mut DubMixer) };
+    let modified = mixer.process(slice, frame_count as usize, channels as usize, duck_gain);
+    if modified { JNI_TRUE } else { JNI_FALSE }
 }
 
 #[cfg(test)]

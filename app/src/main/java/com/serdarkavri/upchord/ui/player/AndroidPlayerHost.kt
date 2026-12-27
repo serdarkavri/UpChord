@@ -171,6 +171,22 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         com.serdarkavri.upchord.playback.smart.AiLyricsCoordinator.generateForCurrent(app, forceRestart = true)
     }
 
+    override val videoDubbingSupported: Boolean get() = RustDsp.available
+
+    override val videoDubbingEnabled: StateFlow<Boolean> get() = AppSettings.videoDubbingEnabled
+
+    override fun setVideoDubbingEnabled(enabled: Boolean) {
+        com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.init(app)
+        AppSettings.setVideoDubbingEnabled(enabled)
+    }
+
+    override val videoDubbingLanguage: StateFlow<String> get() = AppSettings.videoDubbingLanguage
+
+    override fun setVideoDubbingLanguage(langCode: String) {
+        com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.init(app)
+        AppSettings.setVideoDubbingLanguage(langCode)
+    }
+
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.serdarkavri.upchord.ui.components.rememberRemoteArtworkUrl(song)

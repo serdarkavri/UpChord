@@ -16,11 +16,35 @@ import com.serdarkavri.upchord.data.settings.AppSettings
  * preserving UpChord's bit-exact passthrough guarantee.
  */
 class AudioEnhancerProcessor : FloatAudioProcessor {
+    companion object {
+        @Volatile
+        var activeSampleRate: Int = 48_000
+            private set
+
+        @Volatile
+        private var activeDubMixerHandle: Long = 0L
+
+        fun pushDubClip(clip: FloatArray) {
+            val h = activeDubMixerHandle
+            if (h != 0L && clip.isNotEmpty()) {
+                RustDsp.pushDubMixerClip(h, clip)
+            }
+        }
+
+        fun clearDubMixer() {
+            val h = activeDubMixerHandle
+            if (h != 0L) {
+                RustDsp.clearDubMixer(h)
+            }
+        }
+    }
+
     private var handle: Long = 0L
     private var aiDetectorHandle: Long = 0L
     private var spectrumHandle: Long = 0L
     private var karaokeHandle: Long = 0L
     private var audiophileHandle: Long = 0L
+    private var dubMixerHandle: Long = 0L
     private val aiMetrics = IntArray(4)
     private val spectrumOut = FloatArray(RustSpectrumFeed.OUT_LENGTH)
     private var sampleRate: Int = 0
@@ -32,8 +56,16 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.sampleRate = sampleRate
         this.channelCount = channelCount
+        if (sampleRate > 0) activeSampleRate = sampleRate
         if (handle == 0L && RustDsp.available) {
             handle = RustDsp.createEnhancer()
+        }
+        if (dubMixerHandle == 0L && RustDsp.available) {
+            dubMixerHandle = RustDsp.createDubMixer()
+        }
+        if (dubMixerHandle != 0L) {
+            RustDsp.resetDubMixer(dubMixerHandle, sampleRate)
+            activeDubMixerHandle = dubMixerHandle
         }
         RustDsp.resetEnhancer(handle, sampleRate)
         if (aiDetectorHandle != 0L) RustDsp.resetAiDetector(aiDetectorHandle, sampleRate)
@@ -96,14 +128,15 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         val nightMode = AppSettings.rustNightMode.value
         val studioReverb = AppSettings.rustStudioReverb.value
 
+        val dubbingOn = AppSettings.videoDubbingEnabled.value
         val enhancerOn = nr || decrackle || aiCleanPunchy || boostDb > 0
         val audiophileOn = crossfeed || nightMode || studioReverb
 
-        if (!enhancerOn && !karaoke && !audiophileOn) {
+        if (!enhancerOn && !karaoke && !audiophileOn && !dubbingOn) {
             isActive = false
             return
         }
-        isActive = true
+        var modified = enhancerOn || karaoke || audiophileOn
 
         // 3) FFT Karaoke / Vocal Reducer (stereo only)
         if (karaoke && channelCount >= 2 && RustDsp.available) {
@@ -148,6 +181,20 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
                 studioReverb = studioReverb,
             )
         }
+
+        // 6) Live Multi-Language Video Dubbing (Rust WSOLA + smooth stereo ducking mixer)
+        if (dubbingOn && RustDsp.available) {
+            if (dubMixerHandle == 0L) {
+                dubMixerHandle = RustDsp.createDubMixer()
+                RustDsp.resetDubMixer(dubMixerHandle, sampleRate)
+                activeDubMixerHandle = dubMixerHandle
+            }
+            if (RustDsp.processDubMixer(dubMixerHandle, block.samples, frames, channelCount, 0.20f)) {
+                modified = true
+            }
+        }
+
+        isActive = modified
     }
 
     override fun flush() {
@@ -156,6 +203,7 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         if (spectrumHandle != 0L) RustDsp.resetSpectrum(spectrumHandle, sampleRate)
         if (karaokeHandle != 0L) RustDsp.resetKaraoke(karaokeHandle, sampleRate)
         if (audiophileHandle != 0L) RustDsp.resetAudiophile(audiophileHandle, sampleRate)
+        if (dubMixerHandle != 0L) RustDsp.clearDubMixer(dubMixerHandle)
         RustSpectrumFeed.reset()
     }
 
@@ -182,6 +230,11 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
         if (audiophileHandle != 0L) {
             RustDsp.destroyAudiophile(audiophileHandle)
             audiophileHandle = 0L
+        }
+        if (dubMixerHandle != 0L) {
+            if (activeDubMixerHandle == dubMixerHandle) activeDubMixerHandle = 0L
+            RustDsp.destroyDubMixer(dubMixerHandle)
+            dubMixerHandle = 0L
         }
         RustSpectrumFeed.reset()
     }

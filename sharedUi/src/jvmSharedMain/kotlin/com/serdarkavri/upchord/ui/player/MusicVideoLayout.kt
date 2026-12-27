@@ -43,6 +43,8 @@ import com.serdarkavri.upchord.sharedui.resources.video_back_to_video
 import com.serdarkavri.upchord.sharedui.resources.video_audio_language
 import com.serdarkavri.upchord.sharedui.resources.video_quality
 import com.serdarkavri.upchord.sharedui.resources.video_quality_auto
+import com.serdarkavri.upchord.sharedui.resources.video_dubbing_language
+import com.serdarkavri.upchord.sharedui.resources.video_dubbing_title
 import com.serdarkavri.upchord.sharedui.resources.video_subtitle_language
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
@@ -356,6 +358,9 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
     val quality by PlayerPlatform.host.musicVideoQuality.collectAsStateWithLifecycle()
     val smoothSupported = PlayerPlatform.host.musicVideoSmooth60FpsSupported
     val smooth60 by PlayerPlatform.host.musicVideoSmooth60Fps.collectAsStateWithLifecycle()
+    val dubbingSupported = PlayerPlatform.host.videoDubbingSupported
+    val dubbingEnabled by PlayerPlatform.host.videoDubbingEnabled.collectAsStateWithLifecycle()
+    val dubbingLang by PlayerPlatform.host.videoDubbingLanguage.collectAsStateWithLifecycle()
     val audioLang by PlayerPlatform.host.preferredAudioLanguage.collectAsStateWithLifecycle()
     val subtitleLang by PlayerPlatform.host.aiSubtitleLanguage.collectAsStateWithLifecycle()
     val selected = quality.selected()
@@ -373,6 +378,21 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
                     enabled = smooth60,
                     onToggle = { PlayerPlatform.host.setMusicVideoSmooth60Fps(!smooth60) },
                 )
+            }
+            if (dubbingSupported) {
+                VideoDubbingToggleRow(
+                    title = stringResource(Res.string.video_dubbing_title),
+                    enabled = dubbingEnabled,
+                    onToggle = { PlayerPlatform.host.setVideoDubbingEnabled(!dubbingEnabled) },
+                )
+                if (dubbingEnabled) {
+                    VideoLanguageChipRow(
+                        label = stringResource(Res.string.video_dubbing_language),
+                        selectedCode = dubbingLang,
+                        codes = VIDEO_DUB_LANG_CODES,
+                        onSelect = { code -> PlayerPlatform.host.setVideoDubbingLanguage(code) },
+                    )
+                }
             }
             VideoLanguageChipRow(
                 label = stringResource(Res.string.video_audio_language),
@@ -423,10 +443,30 @@ private val VIDEO_LANG_CODES = listOf(
     "pt" to "PT",
 )
 
+private val VIDEO_DUB_LANG_CODES = listOf(
+    "auto" to "Auto",
+    "tr" to "TR",
+    "en" to "EN",
+    "ru" to "RU",
+    "de" to "DE",
+    "es" to "ES",
+    "fr" to "FR",
+    "it" to "IT",
+    "pt" to "PT",
+    "ar" to "AR",
+    "ja" to "JA",
+    "ko" to "KO",
+    "zh" to "ZH",
+    "uk" to "UK",
+    "pl" to "PL",
+    "nl" to "NL",
+)
+
 @Composable
 private fun VideoLanguageChipRow(
     label: String,
     selectedCode: String,
+    codes: List<Pair<String, String>> = VIDEO_LANG_CODES,
     onSelect: (String) -> Unit,
 ) {
     val haptics = rememberHaptics()
@@ -452,7 +492,7 @@ private fun VideoLanguageChipRow(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            VIDEO_LANG_CODES.forEach { (code, shortLabel) ->
+            codes.forEach { (code, shortLabel) ->
                 val active = selectedCode.equals(code, ignoreCase = true)
                 Box(
                     modifier = Modifier
@@ -477,6 +517,56 @@ private fun VideoLanguageChipRow(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Quick live toggle row for Rust DSP multi-language video dubbing. */
+@Composable
+private fun VideoDubbingToggleRow(title: String, enabled: Boolean, onToggle: () -> Unit) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ROW_SHAPE)
+            .background(
+                if (enabled) Color(0xFF30D158).copy(alpha = 0.22f)
+                else Color.White.copy(alpha = 0.05f),
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                haptics.play(Haptic.Select)
+                onToggle()
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (enabled) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = Color.White.copy(alpha = if (enabled) 1f else 0.85f),
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (enabled) Color(0xFF30D158) else Color.White.copy(alpha = 0.14f),
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (enabled) "ON" else "OFF",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
+                maxLines = 1,
+            )
         }
     }
 }
