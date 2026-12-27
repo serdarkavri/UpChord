@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">Langue des sous-titres IA</string>
     <string name="video_dubbing_title">Doublage en direct (Rust)</string>
     <string name="video_dubbing_language">Langue du doublage</string>
+    <string name="video_dubbing_voice">Voix du doublage</string>
+    <string name="video_dubbing_voice_female">Femme</string>
+    <string name="video_dubbing_voice_male">Homme</string>
 </resources>

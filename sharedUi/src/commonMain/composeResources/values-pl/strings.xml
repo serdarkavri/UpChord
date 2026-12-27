@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">Dubbing na żywo (Rust)</string>
     <string name="video_dubbing_language">Język dubbingu</string>
+    <string name="video_dubbing_voice">Głos dubbingu</string>
+    <string name="video_dubbing_voice_female">Żeński</string>
+    <string name="video_dubbing_voice_male">Męski</string>
 </resources>

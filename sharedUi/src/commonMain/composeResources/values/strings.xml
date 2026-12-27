@@ -288,4 +288,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">Live Dubbing (Rust)</string>
     <string name="video_dubbing_language">Dubbing language</string>
+    <string name="video_dubbing_voice">Dubbing voice</string>
+    <string name="video_dubbing_voice_female">Female</string>
+    <string name="video_dubbing_voice_male">Male</string>
 </resources>

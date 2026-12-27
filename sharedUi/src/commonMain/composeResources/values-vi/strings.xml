@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">Lồng tiếng trực tiếp (Rust)</string>
     <string name="video_dubbing_language">Ngôn ngữ lồng tiếng</string>
+    <string name="video_dubbing_voice">Giọng lồng tiếng</string>
+    <string name="video_dubbing_voice_female">Nữ</string>
+    <string name="video_dubbing_voice_male">Nam</string>
 </resources>

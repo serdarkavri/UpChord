@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">Idioma das legendas IA</string>
     <string name="video_dubbing_title">Live Dubbing (Rust)</string>
     <string name="video_dubbing_language">Dubbing language</string>
+    <string name="video_dubbing_voice">Voz de dublagem</string>
+    <string name="video_dubbing_voice_female">Feminina</string>
+    <string name="video_dubbing_voice_male">Masculina</string>
 </resources>

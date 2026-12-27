@@ -142,6 +142,12 @@ interface PlayerHost {
     /** Updates target language code for live video dubbing. */
     fun setVideoDubbingLanguage(langCode: String) = Unit
 
+    /** Voice gender for live video dubbing (`female` or `male`). */
+    val videoDubbingVoice: StateFlow<String> get() = DefaultVideoDubbingVoice
+
+    /** Updates voice gender (`female` or `male`) for live video dubbing. */
+    fun setVideoDubbingVoice(voice: String) = Unit
+
     /**
      * Artwork for [song], resolving covers that live inside a remote file
      * (WebDAV, SMB) where the platform can. Returns [Song.thumbnailUrl] otherwise.
@@ -243,6 +249,7 @@ private val DefaultPreferredAudioLanguage = MutableStateFlow("auto")
 private val DefaultAiSubtitleLanguage = MutableStateFlow("auto")
 private val DefaultVideoDubbingEnabled = MutableStateFlow(false)
 private val DefaultVideoDubbingLanguage = MutableStateFlow("auto")
+private val DefaultVideoDubbingVoice = MutableStateFlow("female")
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

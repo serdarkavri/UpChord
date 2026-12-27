@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">Sulih Suara Langsung (Rust)</string>
     <string name="video_dubbing_language">Bahasa sulih suara</string>
+    <string name="video_dubbing_voice">Suara sulih suara</string>
+    <string name="video_dubbing_voice_female">Wanita</string>
+    <string name="video_dubbing_voice_male">Pria</string>
 </resources>

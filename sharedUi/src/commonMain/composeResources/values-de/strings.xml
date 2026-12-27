@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">KI-Untertitelsprache</string>
     <string name="video_dubbing_title">Live-Synchronisation (Rust)</string>
     <string name="video_dubbing_language">Synchronisationssprache</string>
+    <string name="video_dubbing_voice">Synchronstimme</string>
+    <string name="video_dubbing_voice_female">Weiblich</string>
+    <string name="video_dubbing_voice_male">Männlich</string>
 </resources>

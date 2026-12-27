@@ -187,6 +187,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         AppSettings.setVideoDubbingLanguage(langCode)
     }
 
+    override val videoDubbingVoice: StateFlow<String> get() = AppSettings.videoDubbingVoice
+
+    override fun setVideoDubbingVoice(voice: String) {
+        com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.init(app)
+        AppSettings.setVideoDubbingVoice(voice)
+    }
+
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.serdarkavri.upchord.ui.components.rememberRemoteArtworkUrl(song)

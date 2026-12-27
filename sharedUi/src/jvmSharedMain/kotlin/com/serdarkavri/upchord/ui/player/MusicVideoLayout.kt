@@ -45,6 +45,9 @@ import com.serdarkavri.upchord.sharedui.resources.video_quality
 import com.serdarkavri.upchord.sharedui.resources.video_quality_auto
 import com.serdarkavri.upchord.sharedui.resources.video_dubbing_language
 import com.serdarkavri.upchord.sharedui.resources.video_dubbing_title
+import com.serdarkavri.upchord.sharedui.resources.video_dubbing_voice
+import com.serdarkavri.upchord.sharedui.resources.video_dubbing_voice_female
+import com.serdarkavri.upchord.sharedui.resources.video_dubbing_voice_male
 import com.serdarkavri.upchord.sharedui.resources.video_subtitle_language
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
@@ -361,6 +364,7 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
     val dubbingSupported = PlayerPlatform.host.videoDubbingSupported
     val dubbingEnabled by PlayerPlatform.host.videoDubbingEnabled.collectAsStateWithLifecycle()
     val dubbingLang by PlayerPlatform.host.videoDubbingLanguage.collectAsStateWithLifecycle()
+    val dubbingVoice by PlayerPlatform.host.videoDubbingVoice.collectAsStateWithLifecycle()
     val audioLang by PlayerPlatform.host.preferredAudioLanguage.collectAsStateWithLifecycle()
     val subtitleLang by PlayerPlatform.host.aiSubtitleLanguage.collectAsStateWithLifecycle()
     val selected = quality.selected()
@@ -391,6 +395,15 @@ internal fun VideoQualitySheet(hazeState: HazeState, onDismiss: () -> Unit) {
                         selectedCode = dubbingLang,
                         codes = VIDEO_DUB_LANG_CODES,
                         onSelect = { code -> PlayerPlatform.host.setVideoDubbingLanguage(code) },
+                    )
+                    VideoLanguageChipRow(
+                        label = stringResource(Res.string.video_dubbing_voice),
+                        selectedCode = dubbingVoice,
+                        codes = listOf(
+                            "female" to stringResource(Res.string.video_dubbing_voice_female),
+                            "male" to stringResource(Res.string.video_dubbing_voice_male),
+                        ),
+                        onSelect = { voice -> PlayerPlatform.host.setVideoDubbingVoice(voice) },
                     )
                 }
             }

@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">Lingua sottotitoli IA</string>
     <string name="video_dubbing_title">Doppiaggio dal vivo (Rust)</string>
     <string name="video_dubbing_language">Lingua doppiaggio</string>
+    <string name="video_dubbing_voice">Voce doppiaggio</string>
+    <string name="video_dubbing_voice_female">Donna</string>
+    <string name="video_dubbing_voice_male">Uomo</string>
 </resources>

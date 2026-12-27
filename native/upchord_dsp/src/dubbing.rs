@@ -5,7 +5,8 @@ use std::sync::Mutex;
 const SILENCE_THRESHOLD: f32 = 0.004;
 const TARGET_PEAK: f32 = 0.86;
 const MAX_NORM_GAIN: f32 = 4.0;
-const MAX_WSOLA_SPEED: f32 = 1.45;
+// Keep WSOLA time-compression gentle so human voice timbre never sounds metallic.
+const MAX_WSOLA_SPEED: f32 = 1.32;
 
 #[inline]
 fn soft_limit(x: f32) -> f32 {
@@ -18,9 +19,107 @@ fn soft_limit(x: f32) -> f32 {
     }
 }
 
+/// Lightweight Transposed Direct Form II biquad filter for broadcast voice polish.
+struct Biquad {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+    z1: f32,
+    z2: f32,
+}
+
+impl Biquad {
+    fn high_pass(sample_rate: f32, freq_hz: f32, q: f32) -> Self {
+        let w0 = 2.0 * PI * (freq_hz / sample_rate).clamp(0.0005, 0.45);
+        let cos_w0 = w0.cos();
+        let alpha = w0.sin() / (2.0 * q.max(0.1));
+        let a0 = 1.0 + alpha;
+        Self {
+            b0: ((1.0 + cos_w0) * 0.5) / a0,
+            b1: (-(1.0 + cos_w0)) / a0,
+            b2: ((1.0 + cos_w0) * 0.5) / a0,
+            a1: (-2.0 * cos_w0) / a0,
+            a2: (1.0 - alpha) / a0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+
+    fn peaking_eq(sample_rate: f32, freq_hz: f32, q: f32, gain_db: f32) -> Self {
+        let a = 10.0f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * (freq_hz / sample_rate).clamp(0.0005, 0.45);
+        let cos_w0 = w0.cos();
+        let alpha = w0.sin() / (2.0 * q.max(0.1));
+        let a0 = 1.0 + alpha / a;
+        Self {
+            b0: (1.0 + alpha * a) / a0,
+            b1: (-2.0 * cos_w0) / a0,
+            b2: (1.0 - alpha * a) / a0,
+            a1: (-2.0 * cos_w0) / a0,
+            a2: (1.0 - alpha / a) / a0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+
+    fn high_shelf(sample_rate: f32, freq_hz: f32, q: f32, gain_db: f32) -> Self {
+        let a = 10.0f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * (freq_hz / sample_rate).clamp(0.0005, 0.45);
+        let cos_w0 = w0.cos();
+        let sin_w0 = w0.sin();
+        let alpha = sin_w0 / (2.0 * q.max(0.1));
+        let two_sqrt_a_alpha = 2.0 * a.sqrt() * alpha;
+        let a0 = (a + 1.0) - (a - 1.0) * cos_w0 + two_sqrt_a_alpha;
+        Self {
+            b0: (a * ((a + 1.0) + (a - 1.0) * cos_w0 + two_sqrt_a_alpha)) / a0,
+            b1: (-2.0 * a * ((a - 1.0) + (a + 1.0) * cos_w0)) / a0,
+            b2: (a * ((a + 1.0) + (a - 1.0) * cos_w0 - two_sqrt_a_alpha)) / a0,
+            a1: (2.0 * ((a - 1.0) - (a + 1.0) * cos_w0)) / a0,
+            a2: ((a + 1.0) - (a - 1.0) * cos_w0 - two_sqrt_a_alpha) / a0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+
+    #[inline]
+    fn process_sample(&mut self, x: f32) -> f32 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+}
+
+/// Applies studio broadcast voice polish to synthesized speech:
+/// - 85 Hz HPF to remove low-end rumble/plosives
+/// - 210 Hz (+2.0 dB) subtle chest warmth
+/// - 2.8 kHz (+1.5 dB) diction & presence clarity
+/// - 6.8 kHz (-2.5 dB) high-shelf de-harshness to remove robotic/metallic sibilance
+fn apply_voice_polish(samples: &mut [f32], sample_rate: u32) {
+    if samples.is_empty() || sample_rate < 16_000 {
+        return;
+    }
+    let sr = sample_rate as f32;
+    let mut hpf = Biquad::high_pass(sr, 85.0, 0.707);
+    let mut warmth = Biquad::peaking_eq(sr, 210.0, 0.85, 2.0);
+    let mut clarity = Biquad::peaking_eq(sr, 2_800.0, 1.1, 1.5);
+    let mut smooth = Biquad::high_shelf(sr, 6_800.0, 0.707, -2.5);
+
+    for s in samples.iter_mut() {
+        let y = hpf.process_sample(*s);
+        let y = warmth.process_sample(y);
+        let y = clarity.process_sample(y);
+        let y = smooth.process_sample(y);
+        *s = if y.is_finite() { y } else { 0.0 };
+    }
+}
+
 /// Trims leading/trailing silence, resamples mono PCM from `in_rate` to
 /// `out_rate`, optionally time-compresses with pitch-preserving WSOLA to fit
-/// `max_duration_ms`, and normalizes with click-free fade edges.
+/// `max_duration_ms`, applies studio broadcast voice polish, and normalizes
+/// with click-free fade edges.
 pub fn prepare_dub_clip(
     pcm_in: &[f32],
     in_rate: u32,
@@ -31,8 +130,8 @@ pub fn prepare_dub_clip(
         return Vec::new();
     }
 
-    // 1. Trim leading/trailing silence while preserving 8 ms margin for plosives.
-    let margin = ((in_rate as usize) * 8 / 1000).max(16);
+    // 1. Trim leading/trailing silence while preserving 10 ms margin for natural breaths/plosives.
+    let margin = ((in_rate as usize) * 10 / 1000).max(16);
     let first_non_silent = pcm_in.iter().position(|&v| v.abs() >= SILENCE_THRESHOLD);
     let last_non_silent = pcm_in.iter().rposition(|&v| v.abs() >= SILENCE_THRESHOLD);
     let (start_idx, end_idx) = match (first_non_silent, last_non_silent) {
@@ -60,7 +159,7 @@ pub fn prepare_dub_clip(
         let min_window_samples = (out_rate as usize) / 5; // >= 200 ms
         if max_samples >= min_window_samples && resampled.len() > max_samples {
             let speed = (resampled.len() as f32 / max_samples as f32).clamp(1.0, MAX_WSOLA_SPEED);
-            if speed > 1.03 {
+            if speed > 1.04 {
                 resampled = wsola_compress(&resampled, out_rate, speed);
             }
         }
@@ -70,7 +169,10 @@ pub fn prepare_dub_clip(
         return resampled;
     }
 
-    // 4. Peak-normalize to -1.3 dBFS and soft-limit.
+    // 4. Broadcast voice warmth/clarity/de-harshness polish.
+    apply_voice_polish(&mut resampled, out_rate);
+
+    // 5. Peak-normalize to -1.3 dBFS and soft-limit.
     let mut peak = 0.0f32;
     for &v in &resampled {
         let a = v.abs();
@@ -85,8 +187,8 @@ pub fn prepare_dub_clip(
         }
     }
 
-    // 5. Apply 5 ms fade-in and fade-out edges for click-free splicing.
-    let fade = ((out_rate as usize) * 5 / 1000).min(resampled.len() / 4);
+    // 6. Apply 6 ms fade-in and fade-out edges for click-free splicing.
+    let fade = ((out_rate as usize) * 6 / 1000).min(resampled.len() / 4);
     if fade > 1 {
         let denom = fade as f32;
         let n = resampled.len();
@@ -385,6 +487,7 @@ mod tests {
         );
         let max_amp = prepared.iter().fold(0.0f32, |acc, &v| acc.max(v.abs()));
         assert!(max_amp > 0.75 && max_amp <= 1.0, "unexpected peak {max_amp}");
+        assert!(prepared.iter().all(|v| v.is_finite()));
     }
 
     #[test]

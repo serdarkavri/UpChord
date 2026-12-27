@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">พากย์เสียงสด (Rust)</string>
     <string name="video_dubbing_language">ภาษาพากย์</string>
+    <string name="video_dubbing_voice">เสียงพากย์</string>
+    <string name="video_dubbing_voice_female">หญิง</string>
+    <string name="video_dubbing_voice_male">ชาย</string>
 </resources>

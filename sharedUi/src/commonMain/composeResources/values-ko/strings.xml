@@ -286,4 +286,7 @@
     <string name="video_subtitle_language">AI 자막 언어</string>
     <string name="video_dubbing_title">실시간 더빙 (Rust)</string>
     <string name="video_dubbing_language">더빙 언어</string>
+    <string name="video_dubbing_voice">더빙 음성</string>
+    <string name="video_dubbing_voice_female">여성</string>
+    <string name="video_dubbing_voice_male">남성</string>
 </resources>

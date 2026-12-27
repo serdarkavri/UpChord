@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">YZ altyazı dili</string>
     <string name="video_dubbing_title">Canlı Dublaj (Rust)</string>
     <string name="video_dubbing_language">Dublaj dili</string>
+    <string name="video_dubbing_voice">Dublaj sesi</string>
+    <string name="video_dubbing_voice_female">Kadın</string>
+    <string name="video_dubbing_voice_male">Erkek</string>
 </resources>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import com.serdarkavri.upchord.data.TrackLog
 import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
@@ -32,12 +33,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Multi-language live video dubbing engine backed by Android's built-in
- * multilingual [TextToSpeech] synthesizer and UpChord's native Rust DSP
- * (`libupchord_dsp.so` WSOLA time-stretch + real-time Float32 ducking mixer).
- *
- * Works for any target language (TR, EN, RU, DE, FR, ES, AR, JA, KO, etc.)
- * with zero extra APK size.
+ * Multi-language live video dubbing engine combining:
+ * 1. Subtitle sentence coalescing (merges choppy 2–3 word YouTube cues into
+ *    fluid sentences for natural intonation and diction),
+ * 2. Hybrid Neural Female/Male TTS ([EdgeNeuralTts] 24 kHz studio neural voices
+ *    with automatic offline fallback to Android's highest-quality [Voice]),
+ * 3. Native Rust DSP (`libupchord_dsp.so`: gentle pitch-preserving WSOLA,
+ *    studio broadcast voice EQ, and real-time Float32 stereo ducking mixer).
  */
 object VideoDubbingEngine {
 
@@ -45,6 +47,9 @@ object VideoDubbingEngine {
     private const val POLL_MS = 80L
     private const val PREFETCH_AHEAD_LINES = 2
     private const val MAX_SYNTH_TIMEOUT_MS = 6_000L
+    private const val MERGE_MAX_GAP_MS = 450L
+    private const val MERGE_MAX_DURATION_MS = 7_500L
+    private const val MERGE_MAX_CHARS = 150
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ttsMutex = Mutex()
@@ -63,15 +68,18 @@ object VideoDubbingEngine {
     private var dubbedLyrics: List<LyricLine> = emptyList()
 
     @Volatile
-    private var preparedLang: String = ""
+    private var preparedKey: String = ""
 
     private var tts: TextToSpeech? = null
     private var ttsReady: CompletableDeferred<Boolean>? = null
-    private var activeLocaleTag: String = ""
+    private var activeVoiceKey: String = ""
     private var loopJob: Job? = null
     private var prepareJob: Job? = null
     private val pendingUtterances = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private val synthCache = ConcurrentHashMap<Int, FloatArray>()
+
+    @Volatile
+    private var loggedEngineForTrack: String = ""
 
     fun init(context: Context) {
         if (appContext != null) return
@@ -79,6 +87,7 @@ object VideoDubbingEngine {
         scope.launch {
             AppSettings.videoDubbingEnabled.collect { enabled ->
                 if (enabled) {
+                    EdgeNeuralTts.resetBackoff()
                     startForCurrentTrack()
                 } else {
                     stopPlayback()
@@ -88,6 +97,15 @@ object VideoDubbingEngine {
         scope.launch {
             AppSettings.videoDubbingLanguage.collect {
                 if (AppSettings.videoDubbingEnabled.value) {
+                    EdgeNeuralTts.resetBackoff()
+                    startForCurrentTrack(forceRebuild = true)
+                }
+            }
+        }
+        scope.launch {
+            AppSettings.videoDubbingVoice.collect {
+                if (AppSettings.videoDubbingEnabled.value) {
+                    EdgeNeuralTts.resetBackoff()
                     startForCurrentTrack(forceRebuild = true)
                 }
             }
@@ -102,7 +120,8 @@ object VideoDubbingEngine {
             currentVideoId = videoId
             sourceLyrics = lines.orEmpty()
             dubbedLyrics = emptyList()
-            preparedLang = ""
+            preparedKey = ""
+            loggedEngineForTrack = ""
             synthCache.clear()
             AudioEnhancerProcessor.clearDubMixer()
             TrackLog.d(TAG, "dub: track changed (lines=${sourceLyrics.size})", about = videoId)
@@ -120,7 +139,8 @@ object VideoDubbingEngine {
         currentVideoId = null
         sourceLyrics = emptyList()
         dubbedLyrics = emptyList()
-        preparedLang = ""
+        preparedKey = ""
+        loggedEngineForTrack = ""
         synthCache.clear()
         stopPlayback()
     }
@@ -139,32 +159,36 @@ object VideoDubbingEngine {
         if (!AppSettings.videoDubbingEnabled.value || !RustDsp.available) return
 
         val targetLang = resolveTargetLanguage(AppSettings.videoDubbingLanguage.value)
-        if (!forceRebuild && preparedLang == targetLang && dubbedLyrics.isNotEmpty() && loopJob?.isActive == true) {
+        val voiceGender = resolveVoiceGender(AppSettings.videoDubbingVoice.value)
+        val configKey = "$targetLang:$voiceGender"
+        if (!forceRebuild && preparedKey == configKey && dubbedLyrics.isNotEmpty() && loopJob?.isActive == true) {
             return
         }
 
         stopPlayback()
         synthCache.clear()
-        preparedLang = targetLang
+        preparedKey = configKey
+        loggedEngineForTrack = ""
 
         prepareJob = scope.launch {
-            TrackLog.d(TAG, "dub: preparing live dubbing (lang=$targetLang)", about = videoId)
-            val lines = resolveDubLines(videoId, targetLang)
-            if (lines.isNullOrEmpty()) {
+            TrackLog.d(TAG, "dub: preparing live dubbing (lang=$targetLang, voice=$voiceGender)", about = videoId)
+            val rawLines = resolveDubLines(videoId, targetLang)
+            if (rawLines.isNullOrEmpty()) {
                 TrackLog.w(TAG, "dub: no timed captions/lyrics available to dub", about = videoId)
                 return@launch
             }
             if (currentVideoId != videoId || !AppSettings.videoDubbingEnabled.value) return@launch
 
-            val ttsOk = ensureTts(ctx, targetLang)
-            if (!ttsOk) {
-                TrackLog.w(TAG, "dub: TextToSpeech unavailable for lang=$targetLang", about = videoId)
-                return@launch
-            }
+            val lines = mergeFragmentedLines(rawLines)
+            if (lines.isEmpty()) return@launch
 
             dubbedLyrics = lines
-            TrackLog.d(TAG, "dub: ready (${lines.size} lines, lang=$targetLang)", about = videoId)
-            launchDubbingLoop(ctx, videoId, lines, targetLang)
+            TrackLog.d(
+                TAG,
+                "dub: ready (${rawLines.size} cues -> ${lines.size} fluid sentences, lang=$targetLang, voice=$voiceGender)",
+                about = videoId,
+            )
+            launchDubbingLoop(ctx, videoId, lines, targetLang, voiceGender)
         }
     }
 
@@ -185,11 +209,71 @@ object VideoDubbingEngine {
         return translated.takeIf { it.any { line -> line.timeMs > 0L || (line.sungUntilMs ?: 0L) > 0L } }
     }
 
+    /**
+     * Merges choppy 2–3 word YouTube caption cues into natural full sentences
+     * so TTS speaks with fluid prosody, breath, and diction instead of robotic bursts.
+     */
+    internal fun mergeFragmentedLines(lines: List<LyricLine>): List<LyricLine> {
+        val timed = lines
+            .mapNotNull { line ->
+                val clean = line.text.replace(Regex("""\[[^\]]*]"""), "").replace(Regex("""\s+"""), " ").trim()
+                if (clean.isEmpty()) null else line.copy(text = clean)
+            }
+            .sortedBy { it.timeMs }
+        if (timed.size <= 1) return timed
+
+        val merged = ArrayList<LyricLine>(timed.size)
+        var accStart = timed[0].timeMs
+        var accEnd = timed[0].sungUntilMs?.takeIf { it > accStart }
+            ?: timed.getOrNull(1)?.timeMs?.coerceAtMost(accStart + 4_500L)
+            ?: (accStart + 3_500L)
+        val accText = StringBuilder(timed[0].text)
+
+        fun flush() {
+            val text = accText.toString().trim()
+            if (text.isNotEmpty()) {
+                merged.add(LyricLine(timeMs = accStart, text = text, sungUntilMs = accEnd))
+            }
+        }
+
+        for (i in 1 until timed.size) {
+            val cur = timed[i]
+            val curEnd = cur.sungUntilMs?.takeIf { it > cur.timeMs }
+                ?: timed.getOrNull(i + 1)?.timeMs?.coerceAtMost(cur.timeMs + 4_500L)
+                ?: (cur.timeMs + 3_500L)
+
+            val prevText = accText.toString().trimEnd()
+            val prevEndsSentence = prevText.isNotEmpty() && prevText.last() in SENTENCE_END_CHARS
+            val gapMs = cur.timeMs - accEnd
+            val combinedDuration = curEnd - accStart
+            val combinedLen = accText.length + 1 + cur.text.length
+
+            if (!prevEndsSentence &&
+                gapMs <= MERGE_MAX_GAP_MS &&
+                combinedDuration <= MERGE_MAX_DURATION_MS &&
+                combinedLen <= MERGE_MAX_CHARS
+            ) {
+                if (accText.isNotEmpty() && !accText.endsWith(' ')) accText.append(' ')
+                accText.append(cur.text)
+                accEnd = maxOf(accEnd, curEnd)
+            } else {
+                flush()
+                accStart = cur.timeMs
+                accEnd = curEnd
+                accText.clear()
+                accText.append(cur.text)
+            }
+        }
+        flush()
+        return merged
+    }
+
     private fun launchDubbingLoop(
         context: Context,
         videoId: String,
         lines: List<LyricLine>,
         targetLang: String,
+        voiceGender: String,
     ) {
         loopJob?.cancel()
         loopJob = scope.launch {
@@ -213,8 +297,8 @@ object VideoDubbingEngine {
                 }
                 lastPosMs = posMs
 
-                // Find active line at current playhead (with 180 ms lookahead for crisp lip-sync)
-                val idx = lines.indexOfLast { it.timeMs <= posMs + 180L }
+                // Find active sentence at current playhead (200 ms lookahead for crisp lip-sync)
+                val idx = lines.indexOfLast { it.timeMs <= posMs + 200L }
                 if (idx >= 0 && idx != lastTriggeredIdx) {
                     val line = lines[idx]
                     val nextStart = lines.getOrNull(idx + 1)?.timeMs
@@ -222,20 +306,19 @@ object VideoDubbingEngine {
                         ?: nextStart
                         ?: (line.timeMs + 5_000L)
 
-                    // Only trigger if we're still near the beginning of the line (not mid-way after seek)
-                    if (posMs <= windowEnd - 200L) {
+                    if (posMs <= windowEnd - 250L) {
                         val maxDurMs = (windowEnd - posMs.coerceAtLeast(line.timeMs))
-                            .coerceIn(700L, 12_000L)
+                            .coerceIn(800L, 14_000L)
                             .toInt()
                         val clip = synthCache.remove(idx)
-                            ?: synthesizeAndPrepare(context, line.text, maxDurMs, targetLang)
+                            ?: synthesizeAndPrepare(context, line.text, maxDurMs, targetLang, voiceGender)
                         if (clip != null && clip.isNotEmpty() && MusicVideoEngine.playing.value) {
                             AudioEnhancerProcessor.pushDubClip(clip)
                         }
                     }
                     lastTriggeredIdx = idx
 
-                    // Pre-synthesize the next 1..2 lines ahead of time so they fire with 0 ms latency
+                    // Pre-synthesize the next 1..2 sentences ahead of time for 0 ms trigger latency
                     for (ahead in 1..PREFETCH_AHEAD_LINES) {
                         val nextIdx = idx + ahead
                         if (nextIdx >= lines.size || synthCache.containsKey(nextIdx)) continue
@@ -244,24 +327,22 @@ object VideoDubbingEngine {
                         val nextEnd = nextLine.sungUntilMs?.takeIf { it > nextLine.timeMs }
                             ?: afterNext
                             ?: (nextLine.timeMs + 5_000L)
-                        val durMs = (nextEnd - nextLine.timeMs).coerceIn(700L, 12_000L).toInt()
-                        synthesizeAndPrepare(context, nextLine.text, durMs, targetLang)?.let { prepared ->
+                        val durMs = (nextEnd - nextLine.timeMs).coerceIn(800L, 14_000L).toInt()
+                        synthesizeAndPrepare(context, nextLine.text, durMs, targetLang, voiceGender)?.let { prepared ->
                             synthCache[nextIdx] = prepared
                         }
                     }
 
-                    // Keep cache compact
                     if (synthCache.size > 6) {
                         synthCache.keys.filter { it < idx }.forEach { synthCache.remove(it) }
                     }
                 } else if (idx < 0 && lines.isNotEmpty() && !synthCache.containsKey(0)) {
-                    // Before the very first subtitle line: pre-synthesize line #0 immediately
                     val first = lines[0]
                     val firstEnd = first.sungUntilMs?.takeIf { it > first.timeMs }
                         ?: lines.getOrNull(1)?.timeMs
                         ?: (first.timeMs + 5_000L)
-                    val durMs = (firstEnd - first.timeMs).coerceIn(700L, 12_000L).toInt()
-                    synthesizeAndPrepare(context, first.text, durMs, targetLang)?.let { prepared ->
+                    val durMs = (firstEnd - first.timeMs).coerceIn(800L, 14_000L).toInt()
+                    synthesizeAndPrepare(context, first.text, durMs, targetLang, voiceGender)?.let { prepared ->
                         synthCache[0] = prepared
                     }
                 }
@@ -271,7 +352,108 @@ object VideoDubbingEngine {
         }
     }
 
-    private suspend fun ensureTts(context: Context, langCode: String): Boolean = ttsMutex.withLock {
+    private suspend fun synthesizeAndPrepare(
+        context: Context,
+        rawText: String,
+        maxDurationMs: Int,
+        langCode: String,
+        voiceGender: String,
+    ): FloatArray? {
+        val text = rawText.replace(Regex("""\[[^\]]*]"""), "").trim()
+        if (text.isEmpty()) return null
+        val outSampleRate = AudioEnhancerProcessor.activeSampleRate.takeIf { it >= 8_000 } ?: 48_000
+
+        // Estimate natural prosody speed boost so Neural TTS speaks smoothly faster when needed
+        // (~14 chars/sec is natural comfortable speech across Latin/Cyrillic languages)
+        val estNaturalMs = ((text.length / 14.0) * 1000.0).toInt().coerceAtLeast(600)
+        val neededRatio = estNaturalMs.toFloat() / maxDurationMs.coerceAtLeast(700).toFloat()
+        val neuralRatePct = when {
+            neededRatio > 1.35f -> 20
+            neededRatio > 1.18f -> 12
+            neededRatio > 1.05f -> 6
+            else -> 2
+        }
+
+        // 1) Primary: Studio Neural Voice (EdgeNeuralTts — natural diction, Female/Male)
+        val neural = if (EdgeNeuralTts.isAvailable()) {
+            EdgeNeuralTts.synthesize(
+                context = context,
+                text = text,
+                langCode = langCode,
+                gender = voiceGender,
+                ratePercent = neuralRatePct,
+                videoIdForLog = currentVideoId,
+            )
+        } else {
+            null
+        }
+
+        val decoded = if (neural != null && neural.first.isNotEmpty()) {
+            val engineTag = "neural:${EdgeNeuralTts.voiceFor(langCode, voiceGender)}"
+            if (loggedEngineForTrack != engineTag) {
+                loggedEngineForTrack = engineTag
+                TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
+            }
+            neural
+        } else {
+            // 2) Fallback: Android HD / Network Voice with gender selection
+            synthesizeAndroidFallback(context, text, langCode, voiceGender, neuralRatePct)
+        }
+
+        if (decoded == null || decoded.first.isEmpty()) return null
+        val (monoPcm, wavRate) = decoded
+        return RustDsp.prepareDubClip(
+            pcmIn = monoPcm,
+            inRate = wavRate,
+            outRate = outSampleRate,
+            maxDurationMs = maxDurationMs,
+        )
+    }
+
+    private suspend fun synthesizeAndroidFallback(
+        context: Context,
+        text: String,
+        langCode: String,
+        voiceGender: String,
+        ratePercent: Int,
+    ): Pair<FloatArray, Int>? {
+        if (!ensureAndroidTts(context, langCode, voiceGender)) return null
+
+        val wavFile = File(context.cacheDir, "dub_tts").apply { mkdirs() }
+            .let { File(it, "utt_${utteranceCounter.getAndIncrement()}.wav") }
+        val utteranceId = wavFile.nameWithoutExtension
+        val done = CompletableDeferred<Boolean>()
+        pendingUtterances[utteranceId] = done
+
+        val queued = ttsMutex.withLock {
+            val engine = tts ?: return@withLock false
+            engine.setSpeechRate((1.0f + ratePercent / 100f).coerceIn(0.95f, 1.25f))
+            val params = Bundle()
+            engine.synthesizeToFile(text, params, wavFile, utteranceId) == TextToSpeech.SUCCESS
+        }
+        if (!queued) {
+            pendingUtterances.remove(utteranceId)
+            wavFile.delete()
+            return null
+        }
+
+        val ok = withTimeoutOrNull(MAX_SYNTH_TIMEOUT_MS) { done.await() } == true
+        pendingUtterances.remove(utteranceId)
+        if (!ok || !wavFile.isFile) {
+            wavFile.delete()
+            return null
+        }
+
+        val decoded = runCatching { decodeWavMonoFloat(wavFile) }.getOrNull()
+        wavFile.delete()
+        return decoded
+    }
+
+    private suspend fun ensureAndroidTts(
+        context: Context,
+        langCode: String,
+        voiceGender: String,
+    ): Boolean = ttsMutex.withLock {
         if (tts == null) {
             val ready = CompletableDeferred<Boolean>()
             ttsReady = ready
@@ -302,66 +484,78 @@ object VideoDubbingEngine {
         }
 
         val engine = tts ?: return@withLock false
-        if (activeLocaleTag != langCode) {
+        val voiceKey = "$langCode:$voiceGender"
+        if (activeVoiceKey != voiceKey) {
             val locale = Locale.forLanguageTag(langCode)
             val res = engine.setLanguage(locale)
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                TrackLog.w(TAG, "dub: TTS voice missing/unsupported for $langCode (code=$res)", about = currentVideoId)
-                // Still allow fallback voice if device can synthesize, or report cleanly
-                if (res == TextToSpeech.LANG_NOT_SUPPORTED) return@withLock false
+            if (res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                TrackLog.w(TAG, "dub: Android TTS unsupported for $langCode", about = currentVideoId)
+                return@withLock false
+            }
+
+            val picked = selectBestAndroidVoice(engine, langCode, voiceGender)
+            if (picked != null) {
+                runCatching { engine.voice = picked }
+                engine.setPitch(1.0f)
+                val tag = "android-hd:${picked.name}"
+                if (loggedEngineForTrack != tag) {
+                    loggedEngineForTrack = tag
+                    TrackLog.d(TAG, "dub: active voice=$tag (quality=${picked.quality})", about = currentVideoId)
+                }
+            } else {
+                // Single generic voice on device: subtle pitch nudge for male/female distinction
+                engine.setPitch(if (voiceGender == "male") 0.92f else 1.04f)
             }
             engine.setSpeechRate(1.04f)
-            engine.setPitch(1.0f)
-            activeLocaleTag = langCode
+            activeVoiceKey = voiceKey
         }
         true
     }
 
-    private suspend fun synthesizeAndPrepare(
-        context: Context,
-        rawText: String,
-        maxDurationMs: Int,
+    /**
+     * Picks the highest-quality Android [Voice] matching [langCode] and [voiceGender]
+     * (`female` / `male`), preferring Google's neural/network HD voices over robotic offline voices.
+     */
+    private fun selectBestAndroidVoice(
+        engine: TextToSpeech,
         langCode: String,
-    ): FloatArray? {
-        val text = rawText.replace(Regex("""\[[^\]]*]"""), "").trim()
-        if (text.isEmpty()) return null
-        val outSampleRate = AudioEnhancerProcessor.activeSampleRate.takeIf { it >= 8_000 } ?: 48_000
+        voiceGender: String,
+    ): Voice? {
+        val voices = runCatching { engine.voices }.getOrNull().orEmpty()
+        if (voices.isEmpty()) return null
+        val targetLang = langCode.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+        val wantMale = voiceGender == "male"
 
-        val wavFile = File(context.cacheDir, "dub_tts").apply { mkdirs() }
-            .let { File(it, "utt_${utteranceCounter.getAndIncrement()}.wav") }
-        val utteranceId = wavFile.nameWithoutExtension
-        val done = CompletableDeferred<Boolean>()
-        pendingUtterances[utteranceId] = done
-
-        val queued = ttsMutex.withLock {
-            val engine = tts ?: return@withLock false
-            val params = Bundle()
-            engine.synthesizeToFile(text, params, wavFile, utteranceId) == TextToSpeech.SUCCESS
+        val candidates = voices.filter { v ->
+            val vLang = v.locale?.language?.lowercase(Locale.ROOT).orEmpty()
+            vLang == targetLang && !v.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
         }
-        if (!queued) {
-            pendingUtterances.remove(utteranceId)
-            wavFile.delete()
-            return null
+        if (candidates.isEmpty()) return null
+
+        fun scoreVoice(v: Voice): Int {
+            val name = v.name.lowercase(Locale.ROOT)
+            var score = v.quality
+            // Prefer Google neural/network HD voices when online
+            if (name.contains("network") || name.contains("neural") || name.contains("wavenet")) score += 250
+            if (name.contains("local")) score += 80
+
+            val looksMale = MALE_VOICE_HINTS.any { name.contains(it) }
+            val looksFemale = FEMALE_VOICE_HINTS.any { name.contains(it) }
+            if (wantMale && looksMale) score += 500
+            if (!wantMale && looksFemale) score += 500
+            if (wantMale && looksFemale) score -= 250
+            if (!wantMale && looksMale) score -= 250
+            return score
         }
 
-        val ok = withTimeoutOrNull(MAX_SYNTH_TIMEOUT_MS) { done.await() } == true
-        pendingUtterances.remove(utteranceId)
-        if (!ok || !wavFile.isFile) {
-            wavFile.delete()
-            return null
+        val sorted = candidates.sortedByDescending(::scoreVoice)
+        // If no explicit gender hint matched and >=2 voices exist, still separate female/male picks
+        val top = sorted.first()
+        val hasHint = candidates.any { v ->
+            val n = v.name.lowercase(Locale.ROOT)
+            MALE_VOICE_HINTS.any { n.contains(it) } || FEMALE_VOICE_HINTS.any { n.contains(it) }
         }
-
-        val decoded = runCatching { decodeWavMonoFloat(wavFile) }.getOrNull()
-        wavFile.delete()
-        if (decoded == null || decoded.first.isEmpty()) return null
-
-        val (monoPcm, wavRate) = decoded
-        return RustDsp.prepareDubClip(
-            pcmIn = monoPcm,
-            inRate = wavRate,
-            outRate = outSampleRate,
-            maxDurationMs = maxDurationMs,
-        )
+        return if (!hasHint && wantMale && sorted.size >= 2) sorted[1] else top
     }
 
     /** Parses standard 16-bit PCM RIFF/WAVE produced by Android [TextToSpeech.synthesizeToFile]. */
@@ -433,4 +627,16 @@ object VideoDubbingEngine {
         if (clean.isNotBlank() && clean != "auto") return clean
         return Locale.getDefault().language.lowercase(Locale.ROOT).ifBlank { "en" }
     }
+
+    private fun resolveVoiceGender(setting: String): String =
+        if (setting.trim().equals("male", ignoreCase = true)) "male" else "female"
+
+    private val SENTENCE_END_CHARS = setOf('.', '!', '?', '…', '。', '！', '？')
+
+    private val MALE_VOICE_HINTS = listOf(
+        "male", "man", "tmc", "cfs", "iom", "iob", "rjs", "tpd", "ahmet", "guy", "dmitry", "conrad",
+    )
+    private val FEMALE_VOICE_HINTS = listOf(
+        "female", "woman", "ama", "efu", "mfm", "sfg", "tpc", "iog", "emel", "jenny", "svetlana", "katja",
+    )
 }

@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">AI subtitle language</string>
     <string name="video_dubbing_title">लाइव डबिंग (Rust)</string>
     <string name="video_dubbing_language">डबिंग भाषा</string>
+    <string name="video_dubbing_voice">डबिंग आवाज़</string>
+    <string name="video_dubbing_voice_female">महिला</string>
+    <string name="video_dubbing_voice_male">पुरुष</string>
 </resources>

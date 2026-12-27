@@ -206,4 +206,7 @@
     <string name="video_subtitle_language">Язык ИИ-субтитров</string>
     <string name="video_dubbing_title">Живой дубляж (Rust)</string>
     <string name="video_dubbing_language">Язык дубляжа</string>
+    <string name="video_dubbing_voice">Голос дубляжа</string>
+    <string name="video_dubbing_voice_female">Женский</string>
+    <string name="video_dubbing_voice_male">Мужской</string>
 </resources>
