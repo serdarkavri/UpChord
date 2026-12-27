@@ -657,6 +657,7 @@
             android:launchMode="singleTask"
             android:showOnLockScreen="true"
             android:showWhenLocked="true"
+            android:taskAffinity="com.serdarkavri.upchord.lockscreen"
             android:turnScreenOn="false"
             android:theme="@style/Theme.UpChord" />
 
