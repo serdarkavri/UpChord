@@ -253,7 +253,7 @@ object LockScreenController {
                 if (!AppSettings.lockScreenPlayer.value) return@Runnable
                 val currentKm = application.getSystemService(KeyguardManager::class.java)
                 if (currentKm?.isKeyguardLocked != true) return@Runnable
-                dispatchLaunch(application, buildLaunchIntent(application), track, fromScreenOn = false)
+                dispatchLaunch(application, buildLaunchIntent(application), track, fromScreenOn = false, isRetry = true)
             }
             screenOffFollowUpRunnable = followUp
             mainHandler.postDelayed(followUp, 350L)
@@ -266,7 +266,7 @@ object LockScreenController {
                 if (!AppSettings.lockScreenPlayer.value) return@Runnable
                 val currentKm = application.getSystemService(KeyguardManager::class.java)
                 if (currentKm?.isKeyguardLocked != true) return@Runnable
-                dispatchLaunch(application, buildLaunchIntent(application), track, fromScreenOn = true)
+                dispatchLaunch(application, buildLaunchIntent(application), track, fromScreenOn = true, isRetry = true)
             }
             retryRunnable = retry
             mainHandler.postDelayed(retry, 180L)
@@ -301,23 +301,18 @@ object LockScreenController {
         intent: Intent,
         track: MediaWidgetSnapshot,
         fromScreenOn: Boolean,
+        isRetry: Boolean = false,
     ) {
         val hasOverlay = Settings.canDrawOverlays(application)
         val nm = application.getSystemService(NotificationManager::class.java)
         val hasFsi = Build.VERSION.SDK_INT < 34 || (nm?.canUseFullScreenIntent() == true)
         DebugLog.d(
             TAG,
-            "dispatch(screenOn=$fromScreenOn, overlay=$hasOverlay, fsi=$hasFsi, visible=${LockScreenPlayerActivity.isVisible})",
+            "dispatch(screenOn=$fromScreenOn, retry=$isRetry, overlay=$hasOverlay, fsi=$hasFsi, visible=${LockScreenPlayerActivity.isVisible})",
         )
 
-        // 1) Official Android 14–17 lock-screen path: silent fullScreenIntent
-        // works even when UpChord is completely in the background.
-        if (hasFsi) {
-            postFullScreenLaunch(application, intent, track)
-        }
-
-        // 2) Direct / PendingIntent launch with explicit Android 14+ BAL opt-in
-        // when SYSTEM_ALERT_WINDOW (overlay) exemption is granted or during screen-off.
+        // 1) Prefer silent direct / PendingIntent launch with Android 14+ BAL opt-in
+        // when Overlay permission is granted — avoids posting any notification at all.
         if (hasOverlay || !fromScreenOn) {
             val balOpts = backgroundActivityOptions()
             val piSent = if (Build.VERSION.SDK_INT >= 34 && balOpts != null) {
@@ -337,6 +332,12 @@ object LockScreenController {
             if (!piSent) {
                 runCatching { application.startActivity(intent, balOpts) }
             }
+        }
+
+        // 2) Official Android 14–17 lock-screen path: silent fullScreenIntent
+        // (uses CATEGORY_TRANSPORT, never CATEGORY_ALARM, so One UI never pauses music).
+        if (hasFsi && (!hasOverlay || isRetry)) {
+            postFullScreenLaunch(application, intent, track)
         }
     }
 
@@ -373,8 +374,10 @@ object LockScreenController {
             .setContentTitle(track.title.ifBlank { application.getString(R.string.app_name) })
             .setContentText(track.artist)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(0)
+            .setOnlyAlertOnce(true)
             .setSilent(true)
             .setAutoCancel(true)
             .setTimeoutAfter(4_000L)
