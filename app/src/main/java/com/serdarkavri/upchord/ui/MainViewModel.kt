@@ -508,6 +508,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // untimed (an MP3's USLT nearly always is), and ending the lookup
             // on them would cost every such file the synced lyrics it got
             // before the file's own words were read at all.
+            if (aiCached != null) {
+                _lyrics.value = aiCached
+                _lyricsSource.value = null
+                _lyricsChecked.value = true
+                com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                    getApplication(), videoId, aiCached,
+                )
+            }
             var embeddedPlain: List<LyricLine>? = null
             if (localUri != null) {
                 EmbeddedLyrics.forUri(getApplication(), localUri)?.let { embedded ->

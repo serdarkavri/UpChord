@@ -34,6 +34,9 @@ object AiLyricsCoordinator {
     @Volatile
     var onLyricsUpdated: ((videoId: String, lines: List<LyricLine>) -> Unit)? = null
 
+    @Volatile
+    var playbackPositionMsProvider: (() -> Long)? = null
+
     fun resetForTrack(videoId: String?) {
         if (activeVideoId != null && activeVideoId != videoId) {
             activeJob?.cancel()
@@ -72,7 +75,7 @@ object AiLyricsCoordinator {
                 song = song,
                 durationMs = durationMs,
                 targetLanguage = targetLang,
-                currentPositionMsProvider = { MusicVideoEngine.lastKnownPositionMs },
+                currentPositionMsProvider = { playbackPositionMsProvider?.invoke() ?: MusicVideoEngine.lastKnownPositionMs },
                 onModelProgress = { frac ->
                     _state.value = AiLyricsUiState.DownloadingModel(frac)
                 },

@@ -2704,6 +2704,11 @@ private fun UpChordApp(
                 )
             }
             ?: effectiveSong
+        androidx.compose.runtime.SideEffect {
+            com.serdarkavri.upchord.playback.smart.AiLyricsCoordinator.playbackPositionMsProvider = {
+                player.position.positionMs
+            }
+        }
         NowPlayingScreen(
             song = displayedSong,
             accountName = account?.name,

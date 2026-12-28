@@ -11,6 +11,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.lyrics.YouTubeCaptions
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.download.Downloads
 import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.playback.audio.RustDsp
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
 
@@ -34,8 +36,8 @@ object AiLyricsEngine {
 
     private const val TAG = "AiLyricsEngine"
     private const val CACHE_DIR = "ai_lyrics_cache"
-    private const val INITIAL_CHUNK_SECONDS = 10.0
-    private const val CHUNK_SECONDS = 20.0
+    private const val INITIAL_CHUNK_SECONDS = 8.0
+    private const val CHUNK_SECONDS = 15.0
     private const val MAX_DURATION_SECONDS = 45 * 60.0
     private const val WHISPER_SYNC_LEAD_MS = 250L
     private const val MAX_BUFFER_WAITS_PER_CHUNK = 15
@@ -89,15 +91,18 @@ object AiLyricsEngine {
     ): Result<List<LyricLine>> = withContext(Dispatchers.Default) {
         runCatching {
             val cleanTargetLang = normalizeLang(targetLanguage)
-            val isLocal = !song.localUri.isNullOrBlank()
+            val savedDownloadUri = Downloads.verifiedSavedUri(song.videoId)
+            val isLocal = !song.localUri.isNullOrBlank() || !savedDownloadUri.isNullOrBlank()
 
-            // Zero-CPU fast path #1: fetch official/auto-generated YouTube captions in the chosen language
-            // before invoking on-device Whisper CPU inference.
-            if (!isLocal) {
-                onTranscribeProgress(0.25f)
-                val ytCaptions = runCatching {
-                    YouTubeCaptions.fetch(song.videoId, cleanTargetLang)
-                }.getOrNull()
+            // Zero-CPU fast path #1: try YouTube captions with a tight 3s timeout so offline
+            // songs never stall waiting on network before starting on-device Whisper.
+            if (song.localUri.isNullOrBlank()) {
+                onTranscribeProgress(0.05f)
+                val ytCaptions = withTimeoutOrNull(3_000L) {
+                    runCatching {
+                        YouTubeCaptions.fetch(song.videoId, cleanTargetLang)
+                    }.getOrNull()
+                }
                 if (!ytCaptions.isNullOrEmpty()) {
                     saveCached(context, song.videoId, ytCaptions, cleanTargetLang)
                     onPartialLines(ytCaptions)
@@ -119,8 +124,10 @@ object AiLyricsEngine {
                 }
             }
 
-            // Lower thread priority before heavy on-device Whisper inference so UI and audio stay smooth.
-            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+            // Use LESS_FAVORABLE instead of THREAD_PRIORITY_BACKGROUND: on Android big.LITTLE
+            // SoCs, BACKGROUND moves the thread into the ~5% CPU background cgroup and stalls
+            // song transcription for 30+ seconds per chunk.
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_LESS_FAVORABLE) }
 
             if (!RustDsp.available) {
                 error("Rust DSP kütüphanesi yüklenemedi")
@@ -134,6 +141,7 @@ object AiLyricsEngine {
                 )
                 ?: error("Whisper modeli indirilemedi")
 
+            onTranscribeProgress(0.08f)
             var dataSource: MediaDataSource? = waitForAudioSource(context, song, isLocal)
                 ?: error("Ses akışı henüz önbellekte hazır değil")
 
@@ -273,7 +281,7 @@ object AiLyricsEngine {
             TrackLog.d(TAG, "aiLyrics: finished Whisper pass with ${accumulated.size} lines", about = song.videoId)
 
             val rawLines = accumulated.toList()
-            val shouldCache = rawLines.size >= 4 || resolvedDurationSec <= 45.0
+            val shouldCache = rawLines.size >= 2 || resolvedDurationSec <= 45.0
             if (shouldCache) {
                 saveCached(context, song.videoId, rawLines, "auto")
             }
@@ -327,13 +335,22 @@ object AiLyricsEngine {
         }
     }
 
-    private fun openAudioSource(context: Context, song: Song) =
-        song.localUri
+    private fun openAudioSource(context: Context, song: Song): MediaDataSource? {
+        val local = song.localUri
             ?.takeIf { it.isNotBlank() }
             ?.let { Uri.parse(it) }
             ?.takeIf(LocalAudioSource::isLocal)
             ?.let { LocalAudioSource.open(context.contentResolver, it) }
-            ?: AudioCache.openCachedAudioSource(song.videoId)
+        if (local != null) return local
+
+        val downloaded = Downloads.verifiedSavedUri(song.videoId)
+            ?.let { Uri.parse(it) }
+            ?.takeIf(LocalAudioSource::isLocal)
+            ?.let { LocalAudioSource.open(context.contentResolver, it) }
+        if (downloaded != null) return downloaded
+
+        return AudioCache.openCachedAudioSource(song.videoId)
+    }
 
     private fun parseWhisperTsv(tsv: String): List<LyricLine> {
         val result = ArrayList<LyricLine>()
