@@ -887,7 +887,7 @@ pub(crate) fn compute_log_mel(pcm16k: &[f32], mel_filters: &[f32], n_mels: usize
 
     // Parallelize across frames using up to 4 threads
     let n_threads = std::thread::available_parallelism()
-        .map(|n| n.get().clamp(1, 2))
+        .map(|n| n.get().clamp(1, 4))
         .unwrap_or(2);
     let frames_per_chunk = N_FRAMES.div_ceil(n_threads);
 
@@ -966,7 +966,7 @@ fn conv1d_k3(
     let out_len = in_len / stride;
     let mut out = vec![0.0f32; out_c * out_len];
     let n_threads = std::thread::available_parallelism()
-        .map(|n| n.get().clamp(1, 2))
+        .map(|n| n.get().clamp(1, 4))
         .unwrap_or(2);
     let oc_per_thread = out_c.div_ceil(n_threads);
 
@@ -1029,7 +1029,7 @@ fn linear_proj_biased(
             return out;
         }
         let n_threads = std::thread::available_parallelism()
-            .map(|n| n.get().clamp(1, 2))
+            .map(|n| n.get().clamp(1, 4))
             .unwrap_or(2);
         let rows_per_thread = out_dim.div_ceil(n_threads);
         std::thread::scope(|s| {
@@ -1052,7 +1052,7 @@ fn linear_proj_biased(
 
     // seq > 1 (encoder): parallelize across output rows with NEON-accelerated dot products
     let n_threads = std::thread::available_parallelism()
-        .map(|n| n.get().clamp(1, 2))
+        .map(|n| n.get().clamp(1, 4))
         .unwrap_or(2);
     let rows_per_thread = out_dim.div_ceil(n_threads);
     // For seq > 1, dequantize row-by-row inside each thread

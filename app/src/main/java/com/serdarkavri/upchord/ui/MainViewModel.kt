@@ -538,7 +538,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ytCaptionsDeferred = if (aiCached == null && localUri.isNullOrBlank()) {
                 async {
                     runCatching {
-                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
+                        AiLyricsEngine.fetchCaptionsForTrack(
+                            song = Song(
+                                videoId = videoId,
+                                title = title,
+                                artist = artist,
+                                thumbnailUrl = null,
+                                albumName = album,
+                                localUri = localUri,
+                            ),
+                            durationMs = durationMs,
+                            targetLanguage = subLang,
+                        )
                     }.getOrNull()?.also { fetched ->
                         AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
                     }

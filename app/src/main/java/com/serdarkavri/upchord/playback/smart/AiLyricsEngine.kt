@@ -11,6 +11,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.lyrics.YouTubeCaptions
 import com.serdarkavri.upchord.data.model.Song
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import com.serdarkavri.upchord.download.Downloads
 import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.playback.audio.RustDsp
@@ -36,8 +37,8 @@ object AiLyricsEngine {
 
     private const val TAG = "AiLyricsEngine"
     private const val CACHE_DIR = "ai_lyrics_cache"
-    private const val INITIAL_CHUNK_SECONDS = 8.0
-    private const val CHUNK_SECONDS = 15.0
+    private const val INITIAL_CHUNK_SECONDS = 26.0
+    private const val CHUNK_SECONDS = 28.0
     private const val MAX_DURATION_SECONDS = 45 * 60.0
     private const val WHISPER_SYNC_LEAD_MS = 250L
     private const val MAX_BUFFER_WAITS_PER_CHUNK = 15
@@ -94,14 +95,14 @@ object AiLyricsEngine {
             val savedDownloadUri = Downloads.verifiedSavedUri(song.videoId)
             val isLocal = !song.localUri.isNullOrBlank() || !savedDownloadUri.isNullOrBlank()
 
-            // Zero-CPU fast path #1: try YouTube captions with a tight 3s timeout so offline
-            // songs never stall waiting on network before starting on-device Whisper.
+            // Zero-CPU fast path #1: try YouTube captions directly on song.videoId,
+            // and if it's an audio-only Topic track with no captionTracks, match its
+            // official YouTube video (same instant caption path as the Videos tab) and
+            // cache the result offline under song.videoId.
             if (song.localUri.isNullOrBlank()) {
                 onTranscribeProgress(0.05f)
-                val ytCaptions = withTimeoutOrNull(3_000L) {
-                    runCatching {
-                        YouTubeCaptions.fetch(song.videoId, cleanTargetLang)
-                    }.getOrNull()
+                val ytCaptions = withTimeoutOrNull(5_000L) {
+                    fetchCaptionsForTrack(song, durationMs, cleanTargetLang)
                 }
                 if (!ytCaptions.isNullOrEmpty()) {
                     saveCached(context, song.videoId, ytCaptions, cleanTargetLang)
@@ -162,7 +163,7 @@ object AiLyricsEngine {
                     ?: "auto"
 
                 val initialPosSec = (currentPositionMsProvider() / 1000.0).coerceIn(0.0, (totalSeconds - 5.0).coerceAtLeast(0.0))
-                var startSec = if (initialPosSec > 15.0) (initialPosSec - 2.0).coerceAtLeast(0.0) else 0.0
+                var startSec = if (initialPosSec > 5.0) (initialPosSec - 2.0).coerceAtLeast(0.0) else 0.0
                 var consecutiveGaps = 0
                 var bufferWaits = 0
                 var chunksDone = 0
@@ -179,7 +180,7 @@ object AiLyricsEngine {
                     // If the user seeked far ahead of where Whisper currently is, jump right to
                     // the live playback window so subtitles stay live instead of lagging minutes behind.
                     val livePosSec = (currentPositionMsProvider() / 1000.0).coerceAtLeast(0.0)
-                    if (livePosSec > startSec + 45.0 && livePosSec < totalSeconds - 2.0) {
+                    if (livePosSec > startSec + 15.0 && livePosSec < totalSeconds - 2.0) {
                         startSec = (livePosSec - 2.0).coerceAtLeast(0.0)
                         bufferWaits = 0
                         consecutiveGaps = 0
@@ -332,6 +333,68 @@ object AiLyricsEngine {
             is LyricsTranslation.Result.Translated -> res.lines
             is LyricsTranslation.Result.SameLanguage -> lines
             LyricsTranslation.Result.Unavailable -> lines
+        }
+    }
+
+    /**
+     * Fetches synced YouTube captions for [song]: tries [song.videoId] first, then
+     * falls back to the closest duration-matched official YouTube video so audio-only
+     * YouTube Music Topic tracks get the same instant synced captions as videos.
+     */
+    internal suspend fun fetchCaptionsForTrack(
+        song: Song,
+        durationMs: Long,
+        targetLanguage: String,
+    ): List<LyricLine>? {
+        val direct = runCatching {
+            YouTubeCaptions.fetch(song.videoId, targetLanguage)
+        }.getOrNull()
+        if (!direct.isNullOrEmpty()) return direct
+
+        val query = listOf(song.artist, song.title)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        if (query.isBlank()) return null
+
+        val searchPage = runCatching { YoutubeVideos.search(query).getOrNull() }.getOrNull()
+            ?: return null
+        val candidates = searchPage.videos
+            .asSequence()
+            .filter { it.videoId != song.videoId }
+            .filter { cand ->
+                if (durationMs <= 0L) true
+                else {
+                    val candMs = parseDurationMs(cand.durationText)
+                    candMs == null || kotlin.math.abs(candMs - durationMs) <= 20_000L
+                }
+            }
+            .take(3)
+            .toList()
+
+        for (cand in candidates) {
+            val lines = runCatching {
+                YouTubeCaptions.fetch(cand.videoId, targetLanguage)
+            }.getOrNull()
+            if (!lines.isNullOrEmpty()) {
+                TrackLog.d(
+                    TAG,
+                    "aiLyrics: matched video captions from ${cand.videoId} (${lines.size} lines)",
+                    about = song.videoId,
+                )
+                return lines
+            }
+        }
+        return null
+    }
+
+    private fun parseDurationMs(text: String?): Long? {
+        val clean = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val parts = clean.split(':').mapNotNull { it.toLongOrNull() }
+        return when (parts.size) {
+            2 -> (parts[0] * 60L + parts[1]) * 1000L
+            3 -> (parts[0] * 3600L + parts[1] * 60L + parts[2]) * 1000L
+            else -> null
         }
     }
 
