@@ -569,14 +569,14 @@ object AiLyricsEngine {
         val tokensB = b.split(' ').filter { it.length >= 2 }.toSet()
         val tokenSim = if (tokensA.isNotEmpty() && tokensB.isNotEmpty()) {
             val inter = tokensA.intersect(tokensB).size.toDouble()
-            inter / (tokensA.size + tokensB.size - inter).coerceAtLeast(1)
+            inter / (tokensA.size + tokensB.size - inter).coerceAtLeast(1.0)
         } else 0.0
 
         val triA = trigrams(a)
         val triB = trigrams(b)
         val triSim = if (triA.isNotEmpty() && triB.isNotEmpty()) {
             val inter = triA.intersect(triB).size.toDouble()
-            inter / (triA.size + triB.size - inter).coerceAtLeast(1)
+            inter / (triA.size + triB.size - inter).coerceAtLeast(1.0)
         } else 0.0
 
         return 0.55 * tokenSim + 0.45 * triSim
