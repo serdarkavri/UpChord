@@ -63,10 +63,12 @@ object AiLyricsCoordinator {
         val targetLang = AppSettings.aiLyricsSubtitleLanguage.value
 
         activeJob = scope.launch {
-            AiLyricsEngine.loadCached(context, song.videoId, targetLang)?.let { cached ->
-                onLyricsUpdated?.invoke(song.videoId, cached)
-                _state.value = AiLyricsUiState.Idle
-                return@launch
+            if (!forceRestart) {
+                AiLyricsEngine.loadCached(context, song.videoId, targetLang)?.let { cached ->
+                    onLyricsUpdated?.invoke(song.videoId, cached)
+                    _state.value = AiLyricsUiState.Idle
+                    return@launch
+                }
             }
 
             _state.value = AiLyricsUiState.Generating(progress = 0f)
