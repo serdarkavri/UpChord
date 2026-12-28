@@ -221,7 +221,8 @@ object AiLyricsEngine {
                 // Hybrid Fast Alignment: if we have verified cross-video reference lines,
                 // transcribe 1 vocal anchor window around the user's current playback position
                 // to measure the exact intro/edit offset and snap ALL lines into live sync.
-                if (!crossVideoReference.isNullOrEmpty()) {
+                val refLines = crossVideoReference
+                if (!refLines.isNullOrEmpty()) {
                     val livePosSec = (currentPositionMsProvider() / 1000.0)
                         .coerceIn(0.0, (totalSeconds - 8.0).coerceAtLeast(0.0))
                     val anchorStart = (livePosSec - 3.0).coerceAtLeast(0.0)
@@ -249,7 +250,7 @@ object AiLyricsEngine {
                         if (!rawAnchor.isNullOrBlank() && !rawAnchor.startsWith("ERR\t")) {
                             val anchorLines = parseWhisperTsv(rawAnchor)
                             val aligned = alignReferenceLinesWithWhisperAnchor(
-                                referenceLines = crossVideoReference,
+                                referenceLines = refLines,
                                 whisperAnchorLines = anchorLines,
                                 totalDurationMs = (totalSeconds * 1000.0).toLong(),
                             )
@@ -299,7 +300,7 @@ object AiLyricsEngine {
                     val chunkEnd = ((targetIdx + 1) * CHUNK_SECONDS).coerceAtMost(totalSeconds)
 
                     var bufferWaits = 0
-                    var decoded: Pair<AudioDecoder.DecodedPcm, Double>? = null
+                    var decoded: Pair<AudioDecoder.Pcm, Double>? = null
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         // Abort waiting on an old chunk if the user jumped to a different minute.
@@ -374,9 +375,9 @@ object AiLyricsEngine {
                         val chunkLines = parseWhisperTsv(raw)
                         if (chunkLines.isNotEmpty()) {
                             mergeLines(accumulated, chunkLines)
-                            val snapshot = if (!crossVideoReference.isNullOrEmpty()) {
+                            val snapshot = if (!refLines.isNullOrEmpty()) {
                                 alignReferenceLinesWithWhisperAnchor(
-                                    referenceLines = crossVideoReference,
+                                    referenceLines = refLines,
                                     whisperAnchorLines = accumulated,
                                     totalDurationMs = (totalSeconds * 1000.0).toLong(),
                                 ) ?: accumulated.toList()
@@ -399,9 +400,10 @@ object AiLyricsEngine {
                 runCatching { dataSource?.close() }
             }
 
-            val finalRawLines = if (!crossVideoReference.isNullOrEmpty() && accumulated.isNotEmpty()) {
+            val finalRefLines = crossVideoReference
+            val finalRawLines = if (!finalRefLines.isNullOrEmpty() && accumulated.isNotEmpty()) {
                 alignReferenceLinesWithWhisperAnchor(
-                    referenceLines = crossVideoReference,
+                    referenceLines = finalRefLines,
                     whisperAnchorLines = accumulated,
                     totalDurationMs = (resolvedDurationSec * 1000.0).toLong(),
                 ) ?: accumulated.toList()
