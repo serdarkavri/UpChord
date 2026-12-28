@@ -2051,4 +2051,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">ערוץ YouTube</string>
+    <string name="piper_dubbing_section_title">קולות דיבוב AI לא מקוונים (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">הורד חבילות קול נוירליות לדיבוב סרטונים ללא חיבור לאינטרנט.</string>
 </resources>

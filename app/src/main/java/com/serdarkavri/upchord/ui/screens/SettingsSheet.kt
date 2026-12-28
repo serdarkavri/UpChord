@@ -95,6 +95,7 @@ import androidx.compose.material3.OutlinedButton
 import com.serdarkavri.upchord.data.settings.AiLyricsModelVariant
 import com.serdarkavri.upchord.playback.smart.AiLyricsEngine
 import com.serdarkavri.upchord.playback.smart.AiLyricsModels
+import com.serdarkavri.upchord.playback.smart.PiperVoiceModels
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WebAssetOff
@@ -5250,6 +5251,86 @@ private fun AiLyricsSettingsSheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.ai_lyrics_delete_model))
+                    }
+                }
+            }
+
+            val piperDownloadState by PiperVoiceModels.downloadState.collectAsStateWithLifecycle()
+            val piperInstalledVer by PiperVoiceModels.installedVersion.collectAsStateWithLifecycle()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.piper_dubbing_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.piper_dubbing_section_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (piperDownloadState is PiperVoiceModels.DownloadState.Downloading) {
+                    val dl = piperDownloadState as PiperVoiceModels.DownloadState.Downloading
+                    LinearProgressIndicator(
+                        progress = { dl.fraction.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_lyrics_downloading_model, (dl.fraction * 100f).toInt().coerceIn(0, 100)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val anyDownloading = piperDownloadState is PiperVoiceModels.DownloadState.Downloading
+                PiperVoiceModels.CATALOG.forEach { pack ->
+                    val installed = remember(piperInstalledVer, pack.id) {
+                        PiperVoiceModels.isDownloaded(context, pack)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = pack.displayName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = if (installed) {
+                                    stringResource(R.string.ai_lyrics_downloaded_label)
+                                } else {
+                                    "~${pack.approxMb} MB • ONNX"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (installed) {
+                            OutlinedButton(
+                                onClick = { PiperVoiceModels.delete(context, pack) },
+                                enabled = !anyDownloading,
+                            ) {
+                                Text(stringResource(R.string.ai_lyrics_delete_model))
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        PiperVoiceModels.download(context, pack)
+                                    }
+                                },
+                                enabled = !anyDownloading,
+                            ) {
+                                Text(stringResource(R.string.ai_lyrics_download_button, pack.approxMb))
+                            }
+                        }
                     }
                 }
             }

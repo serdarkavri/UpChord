@@ -775,6 +775,9 @@ object AppSettings {
     /** Voice gender for live video dubbing (`female` or `male`). */
     val videoDubbingVoice = MutableStateFlow("female")
 
+    /** Dubbing engine mode (`ai` for Neural AI voice, `youtube` for YouTube native audio + fast fallback). */
+    val videoDubbingMode = MutableStateFlow("ai")
+
     /**
      * Music videos skip the spans SponsorBlock's community has marked as not
      * music — see [com.serdarkavri.upchord.data.sponsorblock.SponsorBlock].
@@ -1503,6 +1506,8 @@ object AppSettings {
             ?.trim()?.lowercase(java.util.Locale.ROOT)?.ifBlank { "auto" } ?: "auto"
         videoDubbingVoice.value = prefs.getString(KEY_VIDEO_DUBBING_VOICE, "female")
             ?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it == "male" || it == "female" } ?: "female"
+        videoDubbingMode.value = prefs.getString(KEY_VIDEO_DUBBING_MODE, "ai")
+            ?.trim()?.lowercase(java.util.Locale.ROOT)?.takeIf { it == "ai" || it == "youtube" } ?: "ai"
         sponsorBlockEnabled.value = prefs.getBoolean(KEY_SPONSOR_BLOCK_ENABLED, false)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
@@ -2158,6 +2163,12 @@ object AppSettings {
         val clean = if (voice.trim().equals("male", ignoreCase = true)) "male" else "female"
         videoDubbingVoice.value = clean
         prefs.edit().putString(KEY_VIDEO_DUBBING_VOICE, clean).apply()
+    }
+
+    fun setVideoDubbingMode(mode: String) {
+        val clean = if (mode.trim().equals("youtube", ignoreCase = true)) "youtube" else "ai"
+        videoDubbingMode.value = clean
+        prefs.edit().putString(KEY_VIDEO_DUBBING_MODE, clean).apply()
     }
 
     fun setSponsorBlockEnabled(value: Boolean) {
@@ -3696,6 +3707,7 @@ object AppSettings {
     private const val KEY_VIDEO_DUBBING_ENABLED = "video_dubbing_enabled"
     private const val KEY_VIDEO_DUBBING_LANGUAGE = "video_dubbing_language"
     private const val KEY_VIDEO_DUBBING_VOICE = "video_dubbing_voice"
+    private const val KEY_VIDEO_DUBBING_MODE = "video_dubbing_mode"
     private const val KEY_DOWNLOAD_FORMAT = "download_format"
     private const val KEY_SPONSOR_BLOCK_ENABLED = "sponsor_block_enabled"
     private const val KEY_HIDE_RECENTS = "hide_recents"

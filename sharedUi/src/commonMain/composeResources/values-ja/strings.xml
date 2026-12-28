@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">吹き替え音声</string>
     <string name="video_dubbing_voice_female">女性</string>
     <string name="video_dubbing_voice_male">男性</string>
+    <string name="video_dubbing_mode">吹き替えモード</string>
+    <string name="video_dubbing_mode_youtube">YouTube / 高速</string>
+    <string name="video_dubbing_mode_ai">AI ニューラル音声</string>
 </resources>

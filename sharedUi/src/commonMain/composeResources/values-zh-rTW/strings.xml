@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">配音聲音</string>
     <string name="video_dubbing_voice_female">女聲</string>
     <string name="video_dubbing_voice_male">男聲</string>
+    <string name="video_dubbing_mode">配音模式</string>
+    <string name="video_dubbing_mode_youtube">YouTube / 快速</string>
+    <string name="video_dubbing_mode_ai">AI 神經語音</string>
 </resources>

@@ -1952,4 +1952,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">Kênh YouTube</string>
+    <string name="piper_dubbing_section_title">Giọng lồng tiếng AI ngoại tuyến (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">Tải gói giọng nói nơ-ron để lồng tiếng video hoàn toàn ngoại tuyến.</string>
 </resources>

@@ -289,4 +289,7 @@
     <string name="video_dubbing_voice">더빙 음성</string>
     <string name="video_dubbing_voice_female">여성</string>
     <string name="video_dubbing_voice_male">남성</string>
+    <string name="video_dubbing_mode">더빙 모드</string>
+    <string name="video_dubbing_mode_youtube">YouTube / 빠름</string>
+    <string name="video_dubbing_mode_ai">AI 뉴럴 음성</string>
 </resources>

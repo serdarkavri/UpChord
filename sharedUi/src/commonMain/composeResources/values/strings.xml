@@ -291,4 +291,7 @@
     <string name="video_dubbing_voice">Dubbing voice</string>
     <string name="video_dubbing_voice_female">Female</string>
     <string name="video_dubbing_voice_male">Male</string>
+    <string name="video_dubbing_mode">Dubbing mode</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Fast</string>
+    <string name="video_dubbing_mode_ai">AI Neural Voice</string>
 </resources>

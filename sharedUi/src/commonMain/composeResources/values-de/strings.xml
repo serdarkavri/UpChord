@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">Synchronstimme</string>
     <string name="video_dubbing_voice_female">Weiblich</string>
     <string name="video_dubbing_voice_male">Männlich</string>
+    <string name="video_dubbing_mode">Synchronisationsmodus</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Schnell</string>
+    <string name="video_dubbing_mode_ai">KI-Neuralstimme</string>
 </resources>

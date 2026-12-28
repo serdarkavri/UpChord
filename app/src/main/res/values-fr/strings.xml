@@ -2047,4 +2047,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">Chaîne YouTube</string>
+    <string name="piper_dubbing_section_title">Voix de doublage IA hors ligne (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">Téléchargez des packs vocaux neuronaux pour doubler toute vidéo hors ligne.</string>
 </resources>

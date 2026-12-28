@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">डबिंग आवाज़</string>
     <string name="video_dubbing_voice_female">महिला</string>
     <string name="video_dubbing_voice_male">पुरुष</string>
+    <string name="video_dubbing_mode">डबिंग मोड</string>
+    <string name="video_dubbing_mode_youtube">YouTube / तेज़</string>
+    <string name="video_dubbing_mode_ai">AI न्यूरल वॉइस</string>
 </resources>

@@ -2908,7 +2908,37 @@ private fun UpChordApp(
             // picture, and the page fills its own in once loaded.
             onOpenArtist = { id, name ->
                 dismissPlayer()
-                if (id != null) {
+                val fromVideos = player.song?.let(YoutubeVideos::isFromVideosTab) == true
+                if (fromVideos) {
+                    if (id != null && id.startsWith("UC")) {
+                        viewModel.openDetail(
+                            YoutubeVideos.CHANNEL_PAGE_PREFIX + id,
+                            name,
+                            context.getString(R.string.videos_channel),
+                            null,
+                            BrowseType.ARTIST,
+                        )
+                    } else {
+                        scope.launch {
+                            val found = YoutubeVideos.findChannelId(name).getOrNull()
+                            if (found != null) {
+                                viewModel.openDetail(
+                                    YoutubeVideos.CHANNEL_PAGE_PREFIX + found,
+                                    name,
+                                    context.getString(R.string.videos_channel),
+                                    null,
+                                    BrowseType.ARTIST,
+                                )
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.couldnt_find, name),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+                } else if (id != null) {
                     viewModel.openDetail(
                         id,
                         name,
@@ -3443,16 +3473,28 @@ private fun UpChordApp(
                             // page snapshot; Cast deliberately keeps the old full
                             // queue path.
                             fun playDetailSongs(songs: List<Song>, index: Int) {
-                                val source = QueueSource(
-                                    page.title,
-                                    PlaybackSourceType.BROWSE,
-                                    page.browseId,
-                                )
+                                val isYtChannel = page.browseId.startsWith(YoutubeVideos.CHANNEL_PAGE_PREFIX)
                                 val selected = songs.getOrNull(index)
+                                if (isYtChannel && selected != null) {
+                                    MusicVideoEngine.prefetch(selected.videoId)
+                                }
+                                val source = if (isYtChannel) {
+                                    QueueSource(
+                                        page.title,
+                                        PlaybackSourceType.SEARCH,
+                                        YoutubeVideos.QUEUE_SOURCE_ID,
+                                    )
+                                } else {
+                                    QueueSource(
+                                        page.title,
+                                        PlaybackSourceType.BROWSE,
+                                        page.browseId,
+                                    )
+                                }
                                 val pageKeys =
                                     (page.songs as? UiState.Success)?.data.orEmpty().map { it.contextEntryKey() }
                                 val pageSongKeys = pageKeys.toHashSet()
-                                val useBounded =
+                                val useBounded = !isYtChannel &&
                                     (page.type == BrowseType.ALBUM || page.type == BrowseType.PLAYLIST) &&
                                         selected?.contextEntryKey()?.let(pageSongKeys::contains) == true &&
                                         // A sorted list plays as sorted, not in the page's order.
@@ -3720,6 +3762,15 @@ private fun UpChordApp(
                                 },
                                 onSongLongPress = openSongMenu,
                                 onSongSwipe = onSongSwipe,
+                                onChannelClick = { channelId, name, avatarUrl, subscriberCount ->
+                                    viewModel.openDetail(
+                                        browseId = YoutubeVideos.CHANNEL_PAGE_PREFIX + channelId,
+                                        title = name,
+                                        subtitle = subscriberCount ?: context.getString(R.string.videos_channel),
+                                        thumbnailUrl = avatarUrl,
+                                        type = BrowseType.ARTIST,
+                                    )
+                                },
                                 contentPadding = listPadding,
                             )
                             TAB_SEARCH -> SearchScreen(
@@ -4153,7 +4204,7 @@ private fun UpChordApp(
                             SearchField(
                                 query = videosState.field,
                                 onQueryChange = { videosState.field = it },
-                                onSubmit = { videosState.open(videosState.field) },
+                                onSubmit = { videosState.open(videosState.field, isUserSearch = true) },
                                 placeholder = stringResource(R.string.search_videos_hint),
                             )
                         }
@@ -4903,7 +4954,16 @@ private fun UpChordApp(
                     )
                 },
                 onOpenArtist = { id ->
-                    openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
+                    if (YoutubeVideos.isFromVideosTab(song) || (selectedTab == TAB_VIDEOS && song.isVideo && id.startsWith("UC"))) {
+                        openPage(
+                            YoutubeVideos.CHANNEL_PAGE_PREFIX + id,
+                            song.artist,
+                            context.getString(R.string.videos_channel),
+                            BrowseType.ARTIST,
+                        )
+                    } else {
+                        openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
+                    }
                 },
                 // The player backfills its own track; any other row is
                 // looked up as the menu opens — see `needsLinks` above.

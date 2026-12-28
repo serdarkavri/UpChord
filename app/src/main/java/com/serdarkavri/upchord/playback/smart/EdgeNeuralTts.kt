@@ -42,7 +42,7 @@ internal object EdgeNeuralTts {
 
     private const val TAG = "Dubbing"
     private const val TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
-    private const val CHROMIUM_FULL_VERSION = "130.0.2849.68"
+    private const val CHROMIUM_FULL_VERSION = "143.0.3650.75"
     private const val SEC_MS_GEC_VERSION = "1-$CHROMIUM_FULL_VERSION"
     private const val WIN_EPOCH_SEC = 11_644_473_600L
     private const val WS_TIMEOUT_MS = 5_500L
@@ -132,6 +132,7 @@ internal object EdgeNeuralTts {
     ): ByteArray? {
         val connId = UUID.randomUUID().toString().replace("-", "")
         val reqId = UUID.randomUUID().toString().replace("-", "")
+        val muid = UUID.randomUUID().toString().replace("-", "").uppercase(Locale.ROOT)
         val secMsGec = generateSecMsGec()
         val url = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
             "?TrustedClientToken=$TRUSTED_CLIENT_TOKEN" +
@@ -143,6 +144,7 @@ internal object EdgeNeuralTts {
             .url(url)
             .header("Pragma", "no-cache")
             .header("Cache-Control", "no-cache")
+            .header("Cookie", "MUID=$muid")
             .header("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold")
             .header(
                 "User-Agent",

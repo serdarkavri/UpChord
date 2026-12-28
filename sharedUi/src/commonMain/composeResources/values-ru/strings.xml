@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">Голос дубляжа</string>
     <string name="video_dubbing_voice_female">Женский</string>
     <string name="video_dubbing_voice_male">Мужской</string>
+    <string name="video_dubbing_mode">Режим дубляжа</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Быстрый</string>
+    <string name="video_dubbing_mode_ai">ИИ-нейроголос</string>
 </resources>

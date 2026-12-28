@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">Voix du doublage</string>
     <string name="video_dubbing_voice_female">Femme</string>
     <string name="video_dubbing_voice_male">Homme</string>
+    <string name="video_dubbing_mode">Mode de doublage</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Rapide</string>
+    <string name="video_dubbing_mode_ai">Voix neuronale IA</string>
 </resources>

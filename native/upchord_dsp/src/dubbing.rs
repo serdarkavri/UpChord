@@ -103,9 +103,9 @@ fn apply_voice_polish(samples: &mut [f32], sample_rate: u32) {
     }
     let sr = sample_rate as f32;
     let mut hpf = Biquad::high_pass(sr, 85.0, 0.707);
-    let mut warmth = Biquad::peaking_eq(sr, 210.0, 0.85, 2.0);
-    let mut clarity = Biquad::peaking_eq(sr, 2_800.0, 1.1, 1.5);
-    let mut smooth = Biquad::high_shelf(sr, 6_800.0, 0.707, -2.5);
+    let mut warmth = Biquad::peaking_eq(sr, 210.0, 0.85, 2.4);
+    let mut clarity = Biquad::peaking_eq(sr, 2_800.0, 1.05, 1.8);
+    let mut smooth = Biquad::high_shelf(sr, 6_200.0, 0.707, -3.2);
 
     for s in samples.iter_mut() {
         let y = hpf.process_sample(*s);
@@ -334,6 +334,7 @@ struct QueueState {
 pub struct DubMixer {
     sample_rate: u32,
     env: f32,
+    hold_samples: usize,
     active: Vec<f32>,
     cursor: usize,
     queue: Mutex<QueueState>,
@@ -344,6 +345,7 @@ impl DubMixer {
         Self {
             sample_rate: 48_000,
             env: 1.0,
+            hold_samples: 0,
             active: Vec::new(),
             cursor: 0,
             queue: Mutex::new(QueueState {
@@ -356,6 +358,7 @@ impl DubMixer {
     pub fn reset(&mut self, sample_rate: u32) {
         self.sample_rate = sample_rate.max(8_000);
         self.env = 1.0;
+        self.hold_samples = 0;
         self.active.clear();
         self.cursor = 0;
         if let Ok(mut q) = self.queue.lock() {
@@ -402,6 +405,7 @@ impl DubMixer {
             if q.clear_active {
                 self.active.clear();
                 self.cursor = 0;
+                self.hold_samples = 0;
                 q.clear_active = false;
             }
             if self.cursor >= self.active.len() {
@@ -412,26 +416,35 @@ impl DubMixer {
             }
         }
 
-        if self.cursor >= self.active.len() && self.env >= 0.999 {
+        if self.cursor >= self.active.len() && self.hold_samples == 0 && self.env >= 0.999 {
             self.env = 1.0;
             return false;
         }
 
         let sr = self.sample_rate.max(8_000) as f32;
-        let attack_coeff = (-1.0 / (0.025 * sr)).exp(); // 25 ms fast duck attack
-        let release_coeff = (-1.0 / (0.180 * sr)).exp(); // 180 ms smooth release
-        let target_duck = duck_gain.clamp(0.05, 0.85);
+        let attack_coeff = (-1.0 / (0.020 * sr)).exp(); // 20 ms fast duck attack
+        let release_coeff = (-1.0 / (0.450 * sr)).exp(); // 450 ms smooth release
+        let hold_frames = ((sr * 0.70) as usize).max(1); // 700 ms hold between sentences
+        let target_duck = duck_gain.clamp(0.04, 0.85);
 
         for frame in 0..frame_count {
             let dub_sample = if self.cursor < self.active.len() {
                 let s = self.active[self.cursor];
                 self.cursor += 1;
+                self.hold_samples = hold_frames;
                 Some(s)
             } else {
+                if self.hold_samples > 0 {
+                    self.hold_samples -= 1;
+                }
                 None
             };
 
-            let target = if dub_sample.is_some() { target_duck } else { 1.0 };
+            let target = if dub_sample.is_some() || self.hold_samples > 0 {
+                target_duck
+            } else {
+                1.0
+            };
             let coeff = if target < self.env { attack_coeff } else { release_coeff };
             self.env = target + coeff * (self.env - target);
 
@@ -443,9 +456,9 @@ impl DubMixer {
                 let r = samples[base + 1];
                 let mid = 0.5 * (l + r);
                 let side = 0.5 * (l - r);
-                // Suppress center-panned original dialogue stronger than stereo music/ambience
-                let mid_gain = self.env * 0.65;
-                let side_gain = 0.45 + 0.55 * self.env;
+                // Strongly suppress center-panned original dialogue to prevent double-voice clash
+                let mid_gain = self.env * 0.16;
+                let side_gain = 0.28 + 0.72 * self.env;
                 let out_l = mid * mid_gain + side * side_gain + dub;
                 let out_r = mid * mid_gain - side * side_gain + dub;
                 samples[base] = soft_limit(out_l);

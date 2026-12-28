@@ -8735,6 +8735,11 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        // LockScreenPlayerActivity runs in its own taskAffinity; closing or
+        // unlocking it must never stop background audio playback.
+        if (rootIntent?.component?.className?.endsWith("LockScreenPlayerActivity") == true) {
+            return
+        }
         if (AppSettings.stopOnTaskRemoved.value) {
             crossfade?.cancelAutoMixVisual()
             // A receiver left playing with nothing on the phone to drive it

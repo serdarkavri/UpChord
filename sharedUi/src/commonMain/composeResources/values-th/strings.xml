@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">เสียงพากย์</string>
     <string name="video_dubbing_voice_female">หญิง</string>
     <string name="video_dubbing_voice_male">ชาย</string>
+    <string name="video_dubbing_mode">Dubbing mode</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Fast</string>
+    <string name="video_dubbing_mode_ai">AI Neural Voice</string>
 </resources>

@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">Dublaj sesi</string>
     <string name="video_dubbing_voice_female">Kadın</string>
     <string name="video_dubbing_voice_male">Erkek</string>
+    <string name="video_dubbing_mode">Dublaj modu</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Hızlı</string>
+    <string name="video_dubbing_mode_ai">AI Nöral Ses</string>
 </resources>

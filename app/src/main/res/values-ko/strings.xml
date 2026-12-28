@@ -1888,4 +1888,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">YouTube 채널</string>
+    <string name="piper_dubbing_section_title">오프라인 AI 더빙 음성 (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">신경망 음성 팩을 다운로드하여 오프라인으로 동영상을 더빙하세요.</string>
 </resources>

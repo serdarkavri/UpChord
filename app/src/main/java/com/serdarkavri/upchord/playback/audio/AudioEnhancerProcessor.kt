@@ -189,7 +189,7 @@ class AudioEnhancerProcessor : FloatAudioProcessor {
                 RustDsp.resetDubMixer(dubMixerHandle, sampleRate)
                 activeDubMixerHandle = dubMixerHandle
             }
-            if (RustDsp.processDubMixer(dubMixerHandle, block.samples, frames, channelCount, 0.20f)) {
+            if (RustDsp.processDubMixer(dubMixerHandle, block.samples, frames, channelCount, 0.06f)) {
                 modified = true
             }
         }

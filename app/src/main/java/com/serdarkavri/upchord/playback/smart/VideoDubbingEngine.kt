@@ -47,9 +47,9 @@ object VideoDubbingEngine {
     private const val POLL_MS = 80L
     private const val PREFETCH_AHEAD_LINES = 2
     private const val MAX_SYNTH_TIMEOUT_MS = 6_000L
-    private const val MERGE_MAX_GAP_MS = 450L
-    private const val MERGE_MAX_DURATION_MS = 7_500L
-    private const val MERGE_MAX_CHARS = 150
+    private const val MERGE_MAX_GAP_MS = 650L
+    private const val MERGE_MAX_DURATION_MS = 9_000L
+    private const val MERGE_MAX_CHARS = 190
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ttsMutex = Mutex()
@@ -104,6 +104,14 @@ object VideoDubbingEngine {
         }
         scope.launch {
             AppSettings.videoDubbingVoice.collect {
+                if (AppSettings.videoDubbingEnabled.value) {
+                    EdgeNeuralTts.resetBackoff()
+                    startForCurrentTrack(forceRebuild = true)
+                }
+            }
+        }
+        scope.launch {
+            AppSettings.videoDubbingMode.collect {
                 if (AppSettings.videoDubbingEnabled.value) {
                     EdgeNeuralTts.resetBackoff()
                     startForCurrentTrack(forceRebuild = true)
@@ -186,9 +194,16 @@ object VideoDubbingEngine {
 
         val targetLang = resolveTargetLanguage(AppSettings.videoDubbingLanguage.value)
         val voiceGender = resolveVoiceGender(AppSettings.videoDubbingVoice.value)
-        val configKey = "$targetLang:$voiceGender"
+        val dubMode = resolveDubMode(AppSettings.videoDubbingMode.value)
+        val configKey = "$targetLang:$voiceGender:$dubMode"
         if (!forceRebuild && preparedKey == configKey && dubbedLyrics.isNotEmpty() && loopJob?.isActive == true) {
             return
+        }
+
+        // In YouTube mode, align preferred audio track language so YouTube's
+        // native multi-audio dub track is requested whenever available.
+        if (dubMode == "youtube" && AppSettings.preferredAudioLanguage.value != targetLang) {
+            AppSettings.setPreferredAudioLanguage(targetLang)
         }
 
         stopPlayback()
@@ -197,7 +212,7 @@ object VideoDubbingEngine {
         loggedEngineForTrack = ""
 
         prepareJob = scope.launch {
-            TrackLog.d(TAG, "dub: preparing live dubbing (lang=$targetLang, voice=$voiceGender)", about = videoId)
+            TrackLog.d(TAG, "dub: preparing live dubbing (lang=$targetLang, voice=$voiceGender, mode=$dubMode)", about = videoId)
             val rawLines = resolveDubLines(videoId, targetLang)
             if (rawLines.isNullOrEmpty()) {
                 TrackLog.w(TAG, "dub: no timed captions/lyrics available to dub", about = videoId)
@@ -211,10 +226,10 @@ object VideoDubbingEngine {
             dubbedLyrics = lines
             TrackLog.d(
                 TAG,
-                "dub: ready (${rawLines.size} cues -> ${lines.size} fluid sentences, lang=$targetLang, voice=$voiceGender)",
+                "dub: ready (${rawLines.size} cues -> ${lines.size} fluid sentences, lang=$targetLang, voice=$voiceGender, mode=$dubMode)",
                 about = videoId,
             )
-            launchDubbingLoop(ctx, videoId, lines, targetLang, voiceGender)
+            launchDubbingLoop(ctx, videoId, lines, targetLang, voiceGender, dubMode)
         }
     }
 
@@ -300,6 +315,7 @@ object VideoDubbingEngine {
         lines: List<LyricLine>,
         targetLang: String,
         voiceGender: String,
+        dubMode: String,
     ) {
         loopJob?.cancel()
         loopJob = scope.launch {
@@ -337,7 +353,7 @@ object VideoDubbingEngine {
                             .coerceIn(800L, 14_000L)
                             .toInt()
                         val clip = synthCache.remove(idx)
-                            ?: synthesizeAndPrepare(context, line.text, maxDurMs, targetLang, voiceGender)
+                            ?: synthesizeAndPrepare(context, line.text, maxDurMs, targetLang, voiceGender, dubMode)
                         if (clip != null && clip.isNotEmpty() && MusicVideoEngine.playing.value) {
                             AudioEnhancerProcessor.pushDubClip(clip)
                         }
@@ -354,7 +370,7 @@ object VideoDubbingEngine {
                             ?: afterNext
                             ?: (nextLine.timeMs + 5_000L)
                         val durMs = (nextEnd - nextLine.timeMs).coerceIn(800L, 14_000L).toInt()
-                        synthesizeAndPrepare(context, nextLine.text, durMs, targetLang, voiceGender)?.let { prepared ->
+                        synthesizeAndPrepare(context, nextLine.text, durMs, targetLang, voiceGender, dubMode)?.let { prepared ->
                             synthCache[nextIdx] = prepared
                         }
                     }
@@ -368,7 +384,7 @@ object VideoDubbingEngine {
                         ?: lines.getOrNull(1)?.timeMs
                         ?: (first.timeMs + 5_000L)
                     val durMs = (firstEnd - first.timeMs).coerceIn(800L, 14_000L).toInt()
-                    synthesizeAndPrepare(context, first.text, durMs, targetLang, voiceGender)?.let { prepared ->
+                    synthesizeAndPrepare(context, first.text, durMs, targetLang, voiceGender, dubMode)?.let { prepared ->
                         synthCache[0] = prepared
                     }
                 }
@@ -384,24 +400,37 @@ object VideoDubbingEngine {
         maxDurationMs: Int,
         langCode: String,
         voiceGender: String,
+        dubMode: String,
     ): FloatArray? {
         val text = rawText.replace(Regex("""\[[^\]]*]"""), "").trim()
         if (text.isEmpty()) return null
         val outSampleRate = AudioEnhancerProcessor.activeSampleRate.takeIf { it >= 8_000 } ?: 48_000
 
-        // Estimate natural prosody speed boost so Neural TTS speaks smoothly faster when needed
-        // (~14 chars/sec is natural comfortable speech across Latin/Cyrillic languages)
+        // Keep speech pace calm and natural so diction never sounds rushed or robotic
         val estNaturalMs = ((text.length / 14.0) * 1000.0).toInt().coerceAtLeast(600)
         val neededRatio = estNaturalMs.toFloat() / maxDurationMs.coerceAtLeast(700).toFloat()
         val neuralRatePct = when {
-            neededRatio > 1.35f -> 20
-            neededRatio > 1.18f -> 12
-            neededRatio > 1.05f -> 6
-            else -> 2
+            neededRatio > 1.38f -> 14
+            neededRatio > 1.20f -> 8
+            neededRatio > 1.06f -> 4
+            else -> 0
         }
 
-        // 1) Primary: Studio Neural Voice (EdgeNeuralTts — natural diction, Female/Male)
-        val neural = if (EdgeNeuralTts.isAvailable()) {
+        // 1) AI mode primary: 100% offline on-device Piper VITS ONNX voice pack (if downloaded)
+        val piper = if (dubMode == "ai") {
+            PiperOnnxTts.synthesize(
+                context = context,
+                text = text,
+                langCode = langCode,
+                gender = voiceGender,
+                ratePercent = neuralRatePct,
+            )
+        } else {
+            null
+        }
+
+        // 2) AI mode online fallback: Studio Neural Voice (EdgeNeuralTts)
+        val neural = if (piper == null && dubMode == "ai" && EdgeNeuralTts.isAvailable()) {
             EdgeNeuralTts.synthesize(
                 context = context,
                 text = text,
@@ -414,16 +443,28 @@ object VideoDubbingEngine {
             null
         }
 
-        val decoded = if (neural != null && neural.first.isNotEmpty()) {
-            val engineTag = "neural:${EdgeNeuralTts.voiceFor(langCode, voiceGender)}"
-            if (loggedEngineForTrack != engineTag) {
-                loggedEngineForTrack = engineTag
-                TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
+        val decoded = when {
+            piper != null && piper.first.isNotEmpty() -> {
+                val packId = PiperVoiceModels.bestInstalledFor(context, langCode, voiceGender)?.id ?: langCode
+                val engineTag = "piper-onnx:$packId"
+                if (loggedEngineForTrack != engineTag) {
+                    loggedEngineForTrack = engineTag
+                    TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
+                }
+                piper
             }
-            neural
-        } else {
-            // 2) Fallback: Android HD / Network Voice with gender selection
-            synthesizeAndroidFallback(context, text, langCode, voiceGender, neuralRatePct)
+            neural != null && neural.first.isNotEmpty() -> {
+                val engineTag = "neural:${EdgeNeuralTts.voiceFor(langCode, voiceGender)}"
+                if (loggedEngineForTrack != engineTag) {
+                    loggedEngineForTrack = engineTag
+                    TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
+                }
+                neural
+            }
+            else -> {
+                // 3) Fallback: Android HD / Network Voice with gender selection
+                synthesizeAndroidFallback(context, text, langCode, voiceGender, neuralRatePct)
+            }
         }
 
         if (decoded == null || decoded.first.isEmpty()) return null
@@ -453,7 +494,7 @@ object VideoDubbingEngine {
 
         val queued = ttsMutex.withLock {
             val engine = tts ?: return@withLock false
-            engine.setSpeechRate((1.0f + ratePercent / 100f).coerceIn(0.95f, 1.25f))
+            engine.setSpeechRate((0.98f + ratePercent / 100f).coerceIn(0.96f, 1.14f))
             val params = Bundle()
             engine.synthesizeToFile(text, params, wavFile, utteranceId) == TextToSpeech.SUCCESS
         }
@@ -656,6 +697,9 @@ object VideoDubbingEngine {
 
     private fun resolveVoiceGender(setting: String): String =
         if (setting.trim().equals("male", ignoreCase = true)) "male" else "female"
+
+    private fun resolveDubMode(setting: String): String =
+        if (setting.trim().equals("youtube", ignoreCase = true)) "youtube" else "ai"
 
     private val SENTENCE_END_CHARS = setOf('.', '!', '?', '…', '。', '！', '？')
 

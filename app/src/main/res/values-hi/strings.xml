@@ -2041,4 +2041,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">YouTube चैनल</string>
+    <string name="piper_dubbing_section_title">ऑफ़लाइन AI डबिंग आवाज़ें (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">किसी भी वीडियो को ऑफ़लाइन डब करने के लिए न्यूरल वॉइस पैक डाउनलोड करें।</string>
 </resources>

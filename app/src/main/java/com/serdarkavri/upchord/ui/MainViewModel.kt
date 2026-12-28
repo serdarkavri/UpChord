@@ -39,6 +39,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsRepository
 import com.serdarkavri.upchord.data.lyrics.LyricsSource
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.data.videos.YoutubeVideos
 import com.serdarkavri.upchord.data.SongInfoRepository
 import com.serdarkavri.upchord.playback.audio.AiSongGuard
 import com.serdarkavri.upchord.ui.navigation.AppNavigator
@@ -3206,6 +3207,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
             return
         }
+        if (browseId.startsWith(YoutubeVideos.CHANNEL_PAGE_PREFIX)) {
+            openYoutubeChannelPage(browseId, title, subtitle, thumbnailUrl)
+            return
+        }
         val resolved = browseTypeOf(browseId, type)
         _detailStack.value += DetailPage(
             browseId = browseId,
@@ -3378,6 +3383,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * then arrive in order and swap the rows in place, so the page is usable
      * before the last song has been found.
      */
+    /**
+     * Opens a full YouTube creator channel page showing its uploaded videos
+     * (rather than YouTube Music's artist catalogue of singles/albums).
+     */
+    private fun openYoutubeChannelPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
+        _detailStack.value += DetailPage(
+            browseId = browseId,
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = thumbnailUrl,
+            songs = UiState.Loading,
+            type = BrowseType.ARTIST,
+        )
+        viewModelScope.launch {
+            val channelId = browseId.removePrefix(YoutubeVideos.CHANNEL_PAGE_PREFIX)
+            val first = YoutubeVideos.fetchChannelVideos(channelId).getOrElse { err ->
+                _detailStack.value = _detailStack.value.map {
+                    if (it.browseId == browseId) it.copy(songs = UiState.Error(err.message ?: text(R.string.failed)))
+                    else it
+                }
+                return@launch
+            }
+            val resolvedName = first.name?.takeIf { it.isNotBlank() } ?: title
+            val resolvedAvatar = first.avatarUrl ?: thumbnailUrl
+            val resolvedSub = first.subscriberCount ?: subtitle
+            val initialVideos = first.videos.map { video ->
+                if (video.artist.isBlank()) video.copy(artist = resolvedName, artistId = channelId)
+                else video
+            }
+            _detailStack.value = _detailStack.value.map {
+                if (it.browseId == browseId) {
+                    it.copy(
+                        title = resolvedName,
+                        subtitle = resolvedSub,
+                        thumbnailUrl = resolvedAvatar,
+                        subscriberCountText = first.subscriberCount,
+                        description = first.description,
+                        songs = UiState.Success(initialVideos),
+                        continuation = first.continuation,
+                    )
+                } else {
+                    it
+                }
+            }
+
+            // Fill up to 4 additional pages of the channel's uploads in the background.
+            var nextToken = first.continuation
+            var pages = 0
+            while (nextToken != null && pages < 4) {
+                pages++
+                delay(150)
+                if (_detailStack.value.none { it.browseId == browseId }) break
+                val more = YoutubeVideos.fetchChannelVideos(channelId, nextToken).getOrNull() ?: break
+                val appended = more.videos.map { video ->
+                    if (video.artist.isBlank()) video.copy(artist = resolvedName, artistId = channelId)
+                    else video
+                }
+                if (appended.isEmpty()) break
+                var progressed = false
+                _detailStack.value = _detailStack.value.map { current ->
+                    if (current.browseId != browseId) return@map current
+                    val existing = (current.songs as? UiState.Success)?.data ?: return@map current
+                    val known = existing.mapTo(HashSet()) { it.videoId }
+                    val added = appended.filter { known.add(it.videoId) }
+                    if (added.isEmpty()) return@map current
+                    progressed = true
+                    current.copy(
+                        songs = UiState.Success(existing + added),
+                        continuation = more.continuation,
+                    )
+                }
+                if (!progressed) break
+                nextToken = more.continuation
+            }
+        }
+    }
+
     private fun openSpotifyPage(browseId: String, title: String, subtitle: String, thumbnailUrl: String?) {
         _detailStack.value += DetailPage(
             browseId = browseId,

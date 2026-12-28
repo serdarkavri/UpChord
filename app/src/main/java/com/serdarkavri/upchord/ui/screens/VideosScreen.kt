@@ -1,6 +1,8 @@
 package com.serdarkavri.upchord.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +24,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -103,26 +115,41 @@ class VideosState(private val scope: CoroutineScope) {
     var loadingMore by mutableStateOf(false)
         private set
 
+    /** Matching YouTube channel card shown at the top of user search results. */
+    var matchedChannel by mutableStateOf<YoutubeVideos.ChannelHit?>(null)
+        private set
+
     private var continuation: String? = null
     private var moreFailed = false
     private var job: Job? = null
+    private var channelJob: Job? = null
     private var aiVerifyJob: Job? = null
 
     /**
      * Replaces the list with the results for [query]. A search in flight is
      * dropped rather than allowed to land on top of this one.
      */
-    fun open(query: String) {
+    fun open(query: String, isUserSearch: Boolean = false) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return
         job?.cancel()
+        channelJob?.cancel()
         aiVerifyJob?.cancel()
         shown = trimmed
         activeTopics = null
+        matchedChannel = null
         list = UiState.Loading
         loadingMore = false
         continuation = null
         moreFailed = false
+        if (isUserSearch) {
+            channelJob = scope.launch {
+                val hit = YoutubeVideos.findChannel(trimmed).getOrNull()
+                if (shown == trimmed && hit != null) {
+                    matchedChannel = hit
+                }
+            }
+        }
         job = scope.launch {
             YoutubeVideos.search(trimmed).fold(
                 onSuccess = { page ->
@@ -141,9 +168,11 @@ class VideosState(private val scope: CoroutineScope) {
     fun openCustomCategory(category: CustomVideoCategory) {
         val key = "custom:${category.id}"
         job?.cancel()
+        channelJob?.cancel()
         aiVerifyJob?.cancel()
         shown = key
         activeTopics = category.topics
+        matchedChannel = null
         list = UiState.Loading
         loadingMore = false
         continuation = null
@@ -251,6 +280,7 @@ fun VideosScreen(
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
     contentPadding: PaddingValues,
+    onChannelClick: (channelId: String, name: String, avatarUrl: String?, subscriberCount: String?) -> Unit = { _, _, _, _ -> },
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     modifier: Modifier = Modifier,
@@ -354,6 +384,92 @@ fun VideosScreen(
                             )
                         },
                     )
+                }
+            }
+        }
+
+        val channel = state.matchedChannel
+        if (channel != null && state.field.isNotBlank()) {
+            item(key = "videos:channel:${channel.channelId}") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            onChannelClick(
+                                channel.channelId,
+                                channel.name,
+                                channel.avatarUrl,
+                                channel.subscriberCount,
+                            )
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (!channel.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = channel.avatarUrl,
+                                contentDescription = channel.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayCircleOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = channel.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = buildString {
+                                    append(stringResource(R.string.videos_channel))
+                                    channel.subscriberCount?.takeIf { it.isNotBlank() }?.let {
+                                        append(" • ")
+                                        append(it)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

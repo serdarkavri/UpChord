@@ -2018,4 +2018,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">ช่อง YouTube</string>
+    <string name="piper_dubbing_section_title">เสียงพากย์ AI ออฟไลน์ (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">ดาวน์โหลดแพ็กเสียงนิวรัลเพื่อพากย์วิดีโอแบบออฟไลน์</string>
 </resources>

@@ -2012,4 +2012,7 @@
     <string name="lock_screen_perm_battery_subtitle">Prevents the system from sleeping UpChord in the background</string>
     <string name="lock_screen_perm_granted">Active ✓</string>
     <string name="lock_screen_perm_open">Allow →</string>
+    <string name="videos_channel">YouTube 頻道</string>
+    <string name="piper_dubbing_section_title">離線 AI 配音語音包 (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">下載神經語音包，即使 YouTube 不支援原生配音亦可離線配音。</string>
 </resources>

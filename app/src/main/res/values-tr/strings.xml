@@ -1998,4 +1998,7 @@
     <string name="lock_screen_perm_battery_subtitle">Sistemin UpChord\'u arka planda uyutmasını engeller</string>
     <string name="lock_screen_perm_granted">Açık ✓</string>
     <string name="lock_screen_perm_open">İzin Ver →</string>
+    <string name="videos_channel">YouTube kanalı</string>
+    <string name="piper_dubbing_section_title">Çevrim dışı AI dublaj sesleri (Piper ONNX)</string>
+    <string name="piper_dubbing_section_summary">YouTube yerel dublaj desteklemese bile videoları çevrim dışı doğal sesle dublajlamak için ses paketi indirin.</string>
 </resources>

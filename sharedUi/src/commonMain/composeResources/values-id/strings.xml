@@ -209,4 +209,7 @@
     <string name="video_dubbing_voice">Suara sulih suara</string>
     <string name="video_dubbing_voice_female">Wanita</string>
     <string name="video_dubbing_voice_male">Pria</string>
+    <string name="video_dubbing_mode">Mode sulih suara</string>
+    <string name="video_dubbing_mode_youtube">YouTube / Cepat</string>
+    <string name="video_dubbing_mode_ai">Suara Neural AI</string>
 </resources>

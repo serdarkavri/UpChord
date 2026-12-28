@@ -71,7 +71,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
                     if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                        finishAndRemoveTask()
+                        finish()
                     }
                 }
             }
@@ -105,7 +105,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
         val km = getSystemService(KeyguardManager::class.java)
         if (km == null || !km.isKeyguardLocked) {
             if (openPlayer) launchMainPlayer()
-            finishAndRemoveTask()
+            finish()
             return
         }
 
@@ -118,7 +118,7 @@ class LockScreenPlayerActivity : ComponentActivity() {
                 override fun onDismissSucceeded() {
                     dismissInProgress = false
                     if (openPlayer) launchMainPlayer()
-                    finishAndRemoveTask()
+                    finish()
                 }
 
                 override fun onDismissCancelled() {
