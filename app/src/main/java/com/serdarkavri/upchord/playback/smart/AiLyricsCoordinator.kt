@@ -46,6 +46,15 @@ object AiLyricsCoordinator {
         }
     }
 
+    fun cancelForTrack(videoId: String?) {
+        if (videoId == null || activeVideoId == videoId) {
+            activeJob?.cancel()
+            activeJob = null
+            activeVideoId = null
+            _state.value = AiLyricsUiState.Idle
+        }
+    }
+
     fun generateForCurrent(context: Context, forceRestart: Boolean = false) {
         val (song, durationMs) = currentTrackProvider?.invoke() ?: return
         generate(context, song, durationMs, forceRestart = forceRestart)

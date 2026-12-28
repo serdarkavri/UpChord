@@ -16,6 +16,8 @@ import com.serdarkavri.upchord.download.Downloads
 import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.playback.audio.RustDsp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -128,7 +130,7 @@ object AiLyricsEngine {
             var crossVideoReference: List<LyricLine>? = null
             if (song.localUri.isNullOrBlank()) {
                 onTranscribeProgress(0.05f)
-                val captionFetch = withTimeoutOrNull(5_000L) {
+                val captionFetch = withTimeoutOrNull(8_000L) {
                     fetchCaptionsWithOrigin(song, durationMs, cleanTargetLang)
                 }
                 if (captionFetch != null && captionFetch.lines.isNotEmpty()) {
@@ -139,9 +141,15 @@ object AiLyricsEngine {
                         return@runCatching captionFetch.lines
                     } else {
                         crossVideoReference = captionFetch.lines
+                        // Show matched video captions immediately (same instant UX as Videos tab)
+                        // while Whisper runs a single anchor chunk in the background to snap any
+                        // intro/edit timestamp offset.
+                        saveCached(context, song.videoId, captionFetch.lines, cleanTargetLang)
+                        onPartialLines(captionFetch.lines)
+                        onTranscribeProgress(0.5f)
                         TrackLog.d(
                             TAG,
-                            "aiLyrics: cross-video captions fetched (${captionFetch.lines.size} lines); running Whisper audio anchor alignment",
+                            "aiLyrics: cross-video captions displayed immediately (${captionFetch.lines.size} lines); running Whisper audio anchor alignment",
                             about = song.videoId,
                         )
                     }
@@ -594,9 +602,9 @@ object AiLyricsEngine {
     private suspend fun waitForAudioSource(context: Context, song: Song, isLocal: Boolean): MediaDataSource? {
         openAudioSource(context, song)?.let { return it }
         if (isLocal) return null
-        repeat(8) {
+        repeat(10) { attempt ->
             currentCoroutineContext().ensureActive()
-            delay(600L)
+            delay(if (attempt < 4) 300L else 600L)
             openAudioSource(context, song)?.let { return it }
         }
         return null
@@ -650,8 +658,8 @@ object AiLyricsEngine {
             return CaptionFetchResult(lines = direct, isDirectTrackMatch = true)
         }
 
-        val query = listOf(song.artist, song.title)
-            .map { it.trim() }
+        val cleanArtist = song.artist.trim().replace(Regex("\s*-\s*Topic$", RegexOption.IGNORE_CASE), "")
+        val query = listOf(cleanArtist, song.title.trim())
             .filter { it.isNotEmpty() }
             .joinToString(" ")
         if (query.isBlank()) return null
@@ -665,26 +673,36 @@ object AiLyricsEngine {
                 if (durationMs <= 0L) true
                 else {
                     val candMs = parseDurationMs(cand.durationText)
-                    candMs == null || abs(candMs - durationMs) <= 20_000L
+                    candMs == null || abs(candMs - durationMs) <= 35_000L
                 }
             }
-            .take(3)
+            .take(4)
             .toList()
+        if (candidates.isEmpty()) return null
 
-        for (cand in candidates) {
-            val lines = runCatching {
-                YouTubeCaptions.fetch(cand.videoId, targetLanguage)
-            }.getOrNull()
-            if (!lines.isNullOrEmpty()) {
-                TrackLog.d(
-                    TAG,
-                    "aiLyrics: matched cross-video captions from ${cand.videoId} (${lines.size} lines)",
-                    about = song.videoId,
-                )
-                return CaptionFetchResult(lines = lines, isDirectTrackMatch = false)
+        // Probe top video candidates in parallel so a captionless first result never stalls matching.
+        return coroutineScope {
+            val probes = candidates.map { cand ->
+                cand to async(Dispatchers.IO) {
+                    runCatching { YouTubeCaptions.fetch(cand.videoId, targetLanguage) }.getOrNull()
+                }
             }
+            var matched: CaptionFetchResult? = null
+            for ((cand, deferred) in probes) {
+                val lines = runCatching { deferred.await() }.getOrNull()
+                if (!lines.isNullOrEmpty()) {
+                    TrackLog.d(
+                        TAG,
+                        "aiLyrics: matched cross-video captions from ${cand.videoId} (${lines.size} lines)",
+                        about = song.videoId,
+                    )
+                    matched = CaptionFetchResult(lines = lines, isDirectTrackMatch = false)
+                    break
+                }
+            }
+            probes.forEach { it.second.cancel() }
+            matched
         }
-        return null
     }
 
     private fun parseDurationMs(text: String?): Long? {

@@ -94,6 +94,11 @@ object YouTubeCaptions {
         val isTranslatable: Boolean,
     )
 
+    private data class PlayerCaptionProbe(
+        val tracks: List<CaptionTrack>,
+        val playableWithoutCaptions: Boolean,
+    )
+
     suspend fun fetch(
         videoId: String,
         targetLanguage: String = "auto",
@@ -106,12 +111,21 @@ object YouTubeCaptions {
 
         // Try native InnerTube clients first (ANDROID_VR / ANDROID / IOS / TVHTML5),
         // verifying that caption download actually yields lines before stopping.
+        // If a playable response explicitly reports zero captionTracks (common on
+        // YouTube Music audio-only Topic tracks), exit immediately instead of making
+        // 4 additional sequential HTTP requests + a full watch HTML scrape.
         for (client in PLAYER_CLIENTS) {
-            val tracks = fetchCaptionTracksFromPlayer(cleanId, client, target, visitorData)
-            if (tracks.isEmpty()) continue
+            val probe = fetchCaptionTracksFromPlayer(cleanId, client, target, visitorData)
+            if (probe.tracks.isEmpty()) {
+                if (probe.playableWithoutCaptions) {
+                    TrackLog.d(TAG, "captions: playable track has no captionTracks (${client.clientName})", about = cleanId)
+                    return@withContext null
+                }
+                continue
+            }
             val lines = resolveLinesFromTracks(
                 videoId = cleanId,
-                tracks = tracks,
+                tracks = probe.tracks,
                 target = target,
                 userAgent = client.userAgent,
                 visitorData = visitorData,
@@ -274,7 +288,7 @@ object YouTubeCaptions {
         client: ClientProfile,
         targetLanguage: String,
         visitorData: String?,
-    ): List<CaptionTrack> {
+    ): PlayerCaptionProbe {
         val hl = if (targetLanguage != "auto") targetLanguage else Innertube.currentAudioLanguage
         val gl = Innertube.currentRegion
         val payload = buildJsonObject {
@@ -316,18 +330,29 @@ object YouTubeCaptions {
                 if (!resp.isSuccessful) "" else resp.body?.string().orEmpty()
             }
         }.getOrNull().orEmpty()
-        if (body.isBlank()) return emptyList()
+        if (body.isBlank()) return PlayerCaptionProbe(emptyList(), playableWithoutCaptions = false)
 
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
+            ?: return PlayerCaptionProbe(emptyList(), playableWithoutCaptions = false)
+        val playabilityOk = root["playabilityStatus"]
+            ?.jsonObject
+            ?.get("status")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            .equals("OK", ignoreCase = true)
         val tracksArr = root["captions"]
             ?.jsonObject
             ?.get("playerCaptionsTracklistRenderer")
             ?.jsonObject
             ?.get("captionTracks")
             ?.jsonArray
-            ?: return emptyList()
+            ?: return PlayerCaptionProbe(emptyList(), playableWithoutCaptions = playabilityOk)
 
-        return parseCaptionTracksArray(tracksArr)
+        val parsed = parseCaptionTracksArray(tracksArr)
+        return PlayerCaptionProbe(
+            tracks = parsed,
+            playableWithoutCaptions = parsed.isEmpty() && playabilityOk,
+        )
     }
 
     private fun parseCaptionTracksArray(tracksArr: JsonArray): List<CaptionTrack> {

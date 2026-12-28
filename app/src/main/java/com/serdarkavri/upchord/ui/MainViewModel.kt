@@ -483,7 +483,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (sources.isEmpty()) {
                 val ytCaptions = if (aiCached == null && localUri.isNullOrBlank()) {
                     runCatching {
-                        com.serdarkavri.upchord.data.lyrics.YouTubeCaptions.fetch(videoId, subLang)
+                        AiLyricsEngine.fetchCaptionsForTrack(
+                            song = Song(
+                                videoId = videoId,
+                                title = title,
+                                artist = artist,
+                                thumbnailUrl = null,
+                                albumName = album,
+                                localUri = localUri,
+                            ),
+                            durationMs = durationMs,
+                            targetLanguage = subLang,
+                        )
                     }.getOrNull()?.also { fetched ->
                         AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
                     }
@@ -497,6 +508,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
                     getApplication(), videoId, resolved,
                 )
+                if (
+                    resolved == null &&
+                    AppSettings.aiLyricsAutoGenerate.value &&
+                    AiLyricsModels.bestAvailableModel(getApplication()) != null
+                ) {
+                    AiLyricsCoordinator.generate(
+                        context = getApplication(),
+                        song = Song(
+                            videoId = videoId,
+                            title = title,
+                            artist = artist,
+                            thumbnailUrl = null,
+                            albumName = album,
+                            localUri = localUri,
+                        ),
+                        durationMs = durationMs,
+                    )
+                }
                 return@launch
             }
             // The file first, and without the duration gate below: a length is
@@ -533,11 +562,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lyricsFor = null
                 return@launch
             }
-            // Fetch YouTube captions concurrently with music lyrics providers so
-            // videos don't wait for all 8 music providers to time out before subtitles appear.
-            val ytCaptionsDeferred = if (aiCached == null && localUri.isNullOrBlank()) {
-                async {
-                    runCatching {
+            // Fetch YouTube captions concurrently with music lyrics providers and show
+            // them immediately when ready instead of blocking on all 8 music providers.
+            var ytCaptionsShown = false
+            val ytCaptionsJob = if (aiCached == null && localUri.isNullOrBlank()) {
+                launch {
+                    val fetched = runCatching {
                         AiLyricsEngine.fetchCaptionsForTrack(
                             song = Song(
                                 videoId = videoId,
@@ -550,13 +580,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             durationMs = durationMs,
                             targetLanguage = subLang,
                         )
-                    }.getOrNull()?.also { fetched ->
+                    }.getOrNull()
+                    if (!fetched.isNullOrEmpty()) {
                         AiLyricsEngine.saveCached(getApplication(), videoId, fetched, subLang)
+                        if (
+                            lyricsGeneration == generation &&
+                            selectedLyricsSource == null &&
+                            _lyrics.value == null
+                        ) {
+                            ytCaptionsShown = true
+                            _lyrics.value = fetched
+                            _lyricsSource.value = null
+                            _lyricsChecked.value = true
+                            com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                                getApplication(), videoId, fetched,
+                            )
+                        }
                     }
                 }
             } else {
                 null
             }
+
+            // Start offline Rust AiLyrics promptly when offline or when online sources
+            // have not answered quickly, instead of waiting 10-30s for every provider timeout.
+            val earlyAiJob = if (
+                aiCached == null &&
+                embeddedPlain == null &&
+                AppSettings.aiLyricsAutoGenerate.value &&
+                AiLyricsModels.bestAvailableModel(getApplication()) != null
+            ) {
+                launch {
+                    if (ytCaptionsJob != null) {
+                        withTimeoutOrNull(2_500L) { ytCaptionsJob.join() }
+                    } else {
+                        delay(2_000L)
+                    }
+                    if (
+                        lyricsGeneration == generation &&
+                        selectedLyricsSource == null &&
+                        _lyrics.value == null &&
+                        !ytCaptionsShown
+                    ) {
+                        AiLyricsCoordinator.generate(
+                            context = getApplication(),
+                            song = Song(
+                                videoId = videoId,
+                                title = title,
+                                artist = artist,
+                                thumbnailUrl = null,
+                                albumName = album,
+                                localUri = localUri,
+                            ),
+                            durationMs = durationMs,
+                        )
+                    }
+                }
+            } else {
+                null
+            }
+
             val found = LyricsRepository.lyrics(
                 videoId, title, artist, durationMs, album, sources,
                 AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
@@ -572,27 +655,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
             if (selected != null) {
-                ytCaptionsDeferred?.cancel()
+                ytCaptionsJob?.cancel()
+                earlyAiJob?.cancel()
+                AiLyricsCoordinator.cancelForTrack(videoId)
             }
             if (selected == null && embeddedPlain != null) {
-                ytCaptionsDeferred?.cancel()
+                ytCaptionsJob?.cancel()
+                earlyAiJob?.cancel()
                 _lyrics.value = embeddedPlain
                 _lyricsSource.value = null
             } else if (selected == null) {
-                val ytCaptions = ytCaptionsDeferred?.await()
-                val resolvedSubtitles = aiCached ?: ytCaptions
-                if (resolvedSubtitles != null) {
-                    _lyrics.value = resolvedSubtitles
-                    _lyricsSource.value = null
-                    com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
-                        getApplication(), videoId, resolvedSubtitles,
-                    )
-                } else {
-                    _lyrics.value = null
-                    _lyricsSource.value = null
-                    if (
+                ytCaptionsJob?.join()
+                if (_lyrics.value == null) {
+                    val resolvedSubtitles = aiCached
+                    if (resolvedSubtitles != null) {
+                        _lyrics.value = resolvedSubtitles
+                        _lyricsSource.value = null
+                        com.serdarkavri.upchord.playback.smart.VideoDubbingEngine.onTrackLyricsUpdated(
+                            getApplication(), videoId, resolvedSubtitles,
+                        )
+                    } else if (
                         AppSettings.aiLyricsAutoGenerate.value &&
-                        AiLyricsModels.bestAvailableModel(getApplication()) != null
+                        AiLyricsModels.bestAvailableModel(getApplication()) != null &&
+                        AiLyricsCoordinator.state.value is com.serdarkavri.upchord.ui.player.AiLyricsUiState.Idle
                     ) {
                         AiLyricsCoordinator.generate(
                             context = getApplication(),
