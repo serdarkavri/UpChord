@@ -660,7 +660,7 @@ object AiLyricsEngine {
             return CaptionFetchResult(lines = direct, isDirectTrackMatch = true)
         }
 
-        val cleanArtist = song.artist.trim().replace(Regex("\s*-\s*Topic$", RegexOption.IGNORE_CASE), "")
+        val cleanArtist = song.artist.trim().replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
         val query = listOf(cleanArtist, song.title.trim())
             .filter { it.isNotEmpty() }
             .joinToString(" ")
