@@ -794,6 +794,28 @@ class PlaybackService : MediaLibraryService() {
     private var discordPresenceUp = false
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var idleShutdownJob: Job? = null
+
+    private fun cancelIdleShutdown() {
+        idleShutdownJob?.cancel()
+        idleShutdownJob = null
+    }
+
+    private fun scheduleIdleShutdown() {
+        idleShutdownJob?.cancel()
+        idleShutdownJob = scope.launch {
+            delay(PAUSED_IDLE_STOP_MS)
+            val p = player
+            val stillPlaying = p?.isPlaying == true || p?.playWhenReady == true
+            if (stillPlaying || castPlayback.active) return@launch
+            p?.let {
+                saveQueueSnapshot(it)
+                savePlaybackState(it)
+            }
+            cancelPrefetch()
+            stopSelf()
+        }
+    }
 
     /** Canonical context owner for the active local bounded album/playlist. */
     private val boundedContextRegistry = ContextRegistry { snapshot ->
@@ -1025,7 +1047,13 @@ class PlaybackService : MediaLibraryService() {
             if (isPlaying) registerCurrentPlay()
             // Nothing to read ahead for while paused, and a pause is often
             // the last thing that happens before the process goes idle.
-            if (isPlaying) prefetchAround(exoPlayer) else cancelPrefetch()
+            if (isPlaying) {
+                cancelIdleShutdown()
+                prefetchAround(exoPlayer)
+            } else {
+                cancelPrefetch()
+                scheduleIdleShutdown()
+            }
             if (isPlaying) lookForBetterCopy(exoPlayer)
             savePlaybackState(exoPlayer)
             // Not strictly needed for the glyph — onPlayWhenReadyChanged has
@@ -8784,6 +8812,7 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob?.cancel()
         serviceLyricsJob = null
         serviceLyrics = null
+        cancelIdleShutdown()
         cancelPrefetch()
         trackAnalyzer.release()
         replayGain.shutdown()
@@ -10574,6 +10603,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        private const val PAUSED_IDLE_STOP_MS = 20L * 60L * 1000L
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_RECENTS_ID = "recents"
         const val MEDIA_QUICK_PICKS_ID = "quick_picks"

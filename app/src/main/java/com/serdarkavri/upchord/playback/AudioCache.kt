@@ -598,6 +598,18 @@ object AudioCache {
     }
 
     /**
+     * Whether the active network is metered (cellular 4G/5G or hotspot).
+     * Used to keep background prefetch lightweight on mobile data.
+     */
+    fun isMeteredNetwork(): Boolean {
+        if (!::appContext.isInitialized) return false
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
+        val capabilities = runCatching { connectivity.getNetworkCapabilities(connectivity.activeNetwork) }
+            .getOrNull() ?: return false
+        return !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
+    /**
      * Splits the `#alt` bucket in two along whatever this process currently
      * believes about Dolby Atmos, so a listener who turns the setting off
      * cannot be handed an Atmos file back out of the cache.
@@ -1478,17 +1490,23 @@ object AudioCache {
                 // Safe to fill for the same reason in both cases: either nothing
                 // outranks YouTube and read-ahead is the only writer, or a
                 // source has been pinned and every writer now resolves to it.
+                val metered = isMeteredNetwork()
                 val cacheBytes = (!substitutable || warmed != null) && !pinnedToYouTube
                 if (cacheBytes) {
                     launch(TrackLog.about(next)) {
                         delay(PREFETCH_DELAY_MS)
                         fetch(next, 0, PRELOAD_BYTES)
-                        fetchWhole(next)
+                        // On metered mobile data (4G/5G), keep only the head preloaded for instant
+                        // start instead of downloading entire upcoming tracks in the background.
+                        if (!metered) {
+                            fetchWhole(next)
+                        }
                     }
                 }
                 launch {
                     delay(PREFETCH_DELAY_MS)
-                    for (id in videoIds.take(QUEUE_LOOKAHEAD + 1).let { if (cacheBytes) it.drop(1) else it }) {
+                    val lookaheadCount = if (metered) 2 else QUEUE_LOOKAHEAD + 1
+                    for (id in videoIds.take(lookaheadCount).let { if (cacheBytes) it.drop(1) else it }) {
                         // A track already pinned to another source has no use
                         // for a YouTube URL: nothing will ask for one, and
                         // minting it spends a client walk to fill a cache entry
