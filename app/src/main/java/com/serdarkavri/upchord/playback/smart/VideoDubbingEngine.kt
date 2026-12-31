@@ -10,6 +10,7 @@ import com.serdarkavri.upchord.data.lyrics.LyricLine
 import com.serdarkavri.upchord.data.lyrics.LyricsTranslation
 import com.serdarkavri.upchord.data.lyrics.YouTubeCaptions
 import com.serdarkavri.upchord.data.settings.AppSettings
+import com.serdarkavri.upchord.playback.AudioCache
 import com.serdarkavri.upchord.playback.audio.AudioEnhancerProcessor
 import com.serdarkavri.upchord.playback.audio.RustDsp
 import com.serdarkavri.upchord.ui.player.MusicVideoEngine
@@ -416,21 +417,8 @@ object VideoDubbingEngine {
             else -> 0
         }
 
-        // 1) AI mode primary: 100% offline on-device Piper VITS ONNX voice pack (if downloaded)
-        val piper = if (dubMode == "ai") {
-            PiperOnnxTts.synthesize(
-                context = context,
-                text = text,
-                langCode = langCode,
-                gender = voiceGender,
-                ratePercent = neuralRatePct,
-            )
-        } else {
-            null
-        }
-
-        // 2) AI mode online fallback: Studio Neural Voice (EdgeNeuralTts)
-        val neural = if (piper == null && dubMode == "ai" && EdgeNeuralTts.isAvailable()) {
+        // 1) AI mode online primary: free studio-grade Edge Neural Voice (24 kHz, Sec-MS-GEC v2, cached)
+        val neural = if (dubMode == "ai" && !AudioCache.isOffline() && EdgeNeuralTts.isAvailable()) {
             EdgeNeuralTts.synthesize(
                 context = context,
                 text = text,
@@ -443,7 +431,28 @@ object VideoDubbingEngine {
             null
         }
 
+        // 2) AI mode offline / instant fallback: 100% on-device Piper VITS ONNX voice pack
+        val piper = if (neural == null && dubMode == "ai") {
+            PiperOnnxTts.synthesize(
+                context = context,
+                text = text,
+                langCode = langCode,
+                gender = voiceGender,
+                ratePercent = neuralRatePct,
+            )
+        } else {
+            null
+        }
+
         val decoded = when {
+            neural != null && neural.first.isNotEmpty() -> {
+                val engineTag = "neural:${EdgeNeuralTts.voiceFor(langCode, voiceGender)}"
+                if (loggedEngineForTrack != engineTag) {
+                    loggedEngineForTrack = engineTag
+                    TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
+                }
+                neural
+            }
             piper != null && piper.first.isNotEmpty() -> {
                 val packId = PiperVoiceModels.bestInstalledFor(context, langCode, voiceGender)?.id ?: langCode
                 val engineTag = "piper-onnx:$packId"
@@ -453,16 +462,8 @@ object VideoDubbingEngine {
                 }
                 piper
             }
-            neural != null && neural.first.isNotEmpty() -> {
-                val engineTag = "neural:${EdgeNeuralTts.voiceFor(langCode, voiceGender)}"
-                if (loggedEngineForTrack != engineTag) {
-                    loggedEngineForTrack = engineTag
-                    TrackLog.d(TAG, "dub: active voice=$engineTag", about = currentVideoId)
-                }
-                neural
-            }
             else -> {
-                // 3) Fallback: Android HD / Network Voice with gender selection
+                // 3) Fallback: Android HD / local TTS with gender selection
                 synthesizeAndroidFallback(context, text, langCode, voiceGender, neuralRatePct)
             }
         }
