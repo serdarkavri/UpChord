@@ -2,6 +2,7 @@ package com.serdarkavri.upchord.playback.smart
 
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -45,8 +46,9 @@ import java.util.concurrent.atomic.AtomicInteger
 object VideoDubbingEngine {
 
     private const val TAG = "Dubbing"
-    private const val POLL_MS = 80L
-    private const val PREFETCH_AHEAD_LINES = 2
+    private const val POLL_MS = 60L
+    private const val PREFETCH_AHEAD_LINES = 3
+    private const val SENTENCE_BREATH_MS = 350L
     private const val MAX_SYNTH_TIMEOUT_MS = 6_000L
     private const val MERGE_MAX_GAP_MS = 650L
     private const val MERGE_MAX_DURATION_MS = 9_000L
@@ -78,6 +80,7 @@ object VideoDubbingEngine {
     private var prepareJob: Job? = null
     private val pendingUtterances = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private val synthCache = ConcurrentHashMap<Int, FloatArray>()
+    private val prefetchJobs = ConcurrentHashMap<Int, Job>()
 
     @Volatile
     private var loggedEngineForTrack: String = ""
@@ -176,11 +179,17 @@ object VideoDubbingEngine {
         stopPlayback()
     }
 
+    private fun cancelPrefetchJobs() {
+        prefetchJobs.values.forEach { it.cancel() }
+        prefetchJobs.clear()
+    }
+
     private fun stopPlayback() {
         prepareJob?.cancel()
         prepareJob = null
         loopJob?.cancel()
         loopJob = null
+        cancelPrefetchJobs()
         AudioEnhancerProcessor.clearDubMixer()
     }
 
@@ -310,6 +319,59 @@ object VideoDubbingEngine {
         return merged
     }
 
+    private fun sentenceWindowEnd(lines: List<LyricLine>, idx: Int): Long {
+        val line = lines[idx]
+        val nextStart = lines.getOrNull(idx + 1)?.timeMs
+        val rawEnd = line.sungUntilMs?.takeIf { it > line.timeMs }
+            ?: nextStart
+            ?: (line.timeMs + 5_000L)
+        return if (nextStart != null && nextStart > rawEnd) {
+            (rawEnd + SENTENCE_BREATH_MS).coerceAtMost(nextStart)
+        } else {
+            rawEnd
+        }
+    }
+
+    private fun schedulePrefetch(
+        context: Context,
+        videoId: String,
+        lines: List<LyricLine>,
+        fromIdx: Int,
+        targetLang: String,
+        voiceGender: String,
+        dubMode: String,
+    ) {
+        for (ahead in 0 until PREFETCH_AHEAD_LINES) {
+            val nextIdx = fromIdx + ahead
+            if (nextIdx !in lines.indices) break
+            if (synthCache.containsKey(nextIdx) || prefetchJobs.containsKey(nextIdx)) continue
+            val nextLine = lines[nextIdx]
+            val nextEnd = sentenceWindowEnd(lines, nextIdx)
+            val durMs = (nextEnd - nextLine.timeMs).coerceIn(1_200L, 14_000L).toInt()
+            val job = scope.launch {
+                try {
+                    val prepared = synthesizeAndPrepare(
+                        context = context,
+                        rawText = nextLine.text,
+                        maxDurationMs = durMs,
+                        langCode = targetLang,
+                        voiceGender = voiceGender,
+                        dubMode = dubMode,
+                    )
+                    if (prepared != null && prepared.isNotEmpty() && currentVideoId == videoId) {
+                        synthCache[nextIdx] = prepared
+                    }
+                } finally {
+                    prefetchJobs.remove(nextIdx)
+                }
+            }
+            prefetchJobs[nextIdx] = job
+        }
+        if (synthCache.size > 8) {
+            synthCache.keys.filter { it < fromIdx - 1 }.forEach { synthCache.remove(it) }
+        }
+    }
+
     private fun launchDubbingLoop(
         context: Context,
         videoId: String,
@@ -319,9 +381,11 @@ object VideoDubbingEngine {
         dubMode: String,
     ) {
         loopJob?.cancel()
+        cancelPrefetchJobs()
         loopJob = scope.launch {
             var lastTriggeredIdx = -1
             var lastPosMs = -1L
+            var lastWallMs = -1L
 
             while (isActive && AppSettings.videoDubbingEnabled.value && currentVideoId == videoId && isActiveVideo(videoId)) {
                 val isPlaying = MusicVideoEngine.playing.value
@@ -329,65 +393,68 @@ object VideoDubbingEngine {
 
                 if (!isPlaying) {
                     AudioEnhancerProcessor.clearDubMixer()
-                    delay(150L)
+                    lastWallMs = -1L
+                    delay(120L)
                     continue
                 }
 
-                // Detect manual seek (backward or large forward jump)
-                if (lastPosMs >= 0L && kotlin.math.abs(posMs - lastPosMs) > 2_000L) {
-                    AudioEnhancerProcessor.clearDubMixer()
-                    lastTriggeredIdx = -1
+                // Detect real user seeks using wall-clock drift so normal playback or cold synthesis
+                // never falsely clears the dub mixer mid-sentence.
+                val nowWallMs = SystemClock.elapsedRealtime()
+                if (lastPosMs >= 0L && lastWallMs >= 0L) {
+                    val posDelta = posMs - lastPosMs
+                    val wallDelta = (nowWallMs - lastWallMs).coerceAtLeast(0L)
+                    val jumpedBackward = posDelta < -450L
+                    val jumpedForward = posDelta - wallDelta > 1_800L
+                    if (jumpedBackward || jumpedForward) {
+                        AudioEnhancerProcessor.clearDubMixer()
+                        cancelPrefetchJobs()
+                        lastTriggeredIdx = -1
+                    }
                 }
                 lastPosMs = posMs
+                lastWallMs = nowWallMs
 
-                // Find active sentence at current playhead (200 ms lookahead for crisp lip-sync)
-                val idx = lines.indexOfLast { it.timeMs <= posMs + 200L }
+                // Find active sentence at current playhead (180 ms lookahead for crisp lip-sync)
+                val idx = lines.indexOfLast { it.timeMs <= posMs + 180L }
                 if (idx >= 0 && idx != lastTriggeredIdx) {
                     val line = lines[idx]
-                    val nextStart = lines.getOrNull(idx + 1)?.timeMs
-                    val windowEnd = line.sungUntilMs?.takeIf { it > line.timeMs }
-                        ?: nextStart
-                        ?: (line.timeMs + 5_000L)
+                    val windowEnd = sentenceWindowEnd(lines, idx)
+                    val fullDurMs = (windowEnd - line.timeMs).coerceAtLeast(1_200L)
+                    val remainingMs = windowEnd - posMs.coerceAtLeast(line.timeMs)
 
-                    if (posMs <= windowEnd - 250L) {
-                        val maxDurMs = (windowEnd - posMs.coerceAtLeast(line.timeMs))
-                            .coerceIn(800L, 14_000L)
-                            .toInt()
-                        val clip = synthCache.remove(idx)
-                            ?: synthesizeAndPrepare(context, line.text, maxDurMs, targetLang, voiceGender, dubMode)
-                        if (clip != null && clip.isNotEmpty() && MusicVideoEngine.playing.value) {
-                            AudioEnhancerProcessor.pushDubClip(clip)
+                    // Skip late mid-sentence entries (initial start or seek landing near the end of a cue)
+                    // instead of cramming a full sentence into a tiny sliver at accelerated speed.
+                    val lateEntry = posMs > line.timeMs + 350L &&
+                        (remainingMs < 1_200L || remainingMs < (fullDurMs * 0.55).toLong())
+
+                    if (!lateEntry && posMs <= windowEnd - 300L) {
+                        val targetDurMs = fullDurMs.coerceIn(1_200L, 14_000L).toInt()
+                        val cached = synthCache.remove(idx)
+                        if (cached != null && cached.isNotEmpty()) {
+                            AudioEnhancerProcessor.pushDubClip(cached)
+                        } else {
+                            val inflight = prefetchJobs[idx]
+                            if (inflight != null) {
+                                withTimeoutOrNull(1_200L) { inflight.join() }
+                            }
+                            val clip = synthCache.remove(idx)
+                                ?: synthesizeAndPrepare(context, line.text, targetDurMs, targetLang, voiceGender, dubMode)
+                            val livePosMs = MusicVideoEngine.lastKnownPositionMs
+                            if (clip != null && clip.isNotEmpty() &&
+                                MusicVideoEngine.playing.value &&
+                                livePosMs <= windowEnd - 250L
+                            ) {
+                                AudioEnhancerProcessor.pushDubClip(clip)
+                            }
                         }
                     }
                     lastTriggeredIdx = idx
 
-                    // Pre-synthesize the next 1..2 sentences ahead of time for 0 ms trigger latency
-                    for (ahead in 1..PREFETCH_AHEAD_LINES) {
-                        val nextIdx = idx + ahead
-                        if (nextIdx >= lines.size || synthCache.containsKey(nextIdx)) continue
-                        val nextLine = lines[nextIdx]
-                        val afterNext = lines.getOrNull(nextIdx + 1)?.timeMs
-                        val nextEnd = nextLine.sungUntilMs?.takeIf { it > nextLine.timeMs }
-                            ?: afterNext
-                            ?: (nextLine.timeMs + 5_000L)
-                        val durMs = (nextEnd - nextLine.timeMs).coerceIn(800L, 14_000L).toInt()
-                        synthesizeAndPrepare(context, nextLine.text, durMs, targetLang, voiceGender, dubMode)?.let { prepared ->
-                            synthCache[nextIdx] = prepared
-                        }
-                    }
-
-                    if (synthCache.size > 6) {
-                        synthCache.keys.filter { it < idx }.forEach { synthCache.remove(it) }
-                    }
-                } else if (idx < 0 && lines.isNotEmpty() && !synthCache.containsKey(0)) {
-                    val first = lines[0]
-                    val firstEnd = first.sungUntilMs?.takeIf { it > first.timeMs }
-                        ?: lines.getOrNull(1)?.timeMs
-                        ?: (first.timeMs + 5_000L)
-                    val durMs = (firstEnd - first.timeMs).coerceIn(800L, 14_000L).toInt()
-                    synthesizeAndPrepare(context, first.text, durMs, targetLang, voiceGender, dubMode)?.let { prepared ->
-                        synthCache[0] = prepared
-                    }
+                    // Non-blocking background prefetch of upcoming sentences for 0 ms trigger latency
+                    schedulePrefetch(context, videoId, lines, idx + 1, targetLang, voiceGender, dubMode)
+                } else if (idx < 0 && lines.isNotEmpty()) {
+                    schedulePrefetch(context, videoId, lines, 0, targetLang, voiceGender, dubMode)
                 }
 
                 delay(POLL_MS)
@@ -407,13 +474,12 @@ object VideoDubbingEngine {
         if (text.isEmpty()) return null
         val outSampleRate = AudioEnhancerProcessor.activeSampleRate.takeIf { it >= 8_000 } ?: 48_000
 
-        // Keep speech pace calm and natural so diction never sounds rushed or robotic
-        val estNaturalMs = ((text.length / 14.0) * 1000.0).toInt().coerceAtLeast(600)
-        val neededRatio = estNaturalMs.toFloat() / maxDurationMs.coerceAtLeast(700).toFloat()
+        // Keep speech pace calm and natural so TTS + Rust WSOLA never double-accelerate
+        val estNaturalMs = ((text.length / 13.5) * 1000.0).toInt().coerceAtLeast(700)
+        val neededRatio = estNaturalMs.toFloat() / maxDurationMs.coerceAtLeast(1_000).toFloat()
         val neuralRatePct = when {
-            neededRatio > 1.38f -> 14
-            neededRatio > 1.20f -> 8
-            neededRatio > 1.06f -> 4
+            neededRatio > 1.35f -> 6
+            neededRatio > 1.18f -> 3
             else -> 0
         }
 
@@ -495,7 +561,7 @@ object VideoDubbingEngine {
 
         val queued = ttsMutex.withLock {
             val engine = tts ?: return@withLock false
-            engine.setSpeechRate((0.98f + ratePercent / 100f).coerceIn(0.96f, 1.14f))
+            engine.setSpeechRate((0.98f + ratePercent / 100f).coerceIn(0.96f, 1.08f))
             val params = Bundle()
             engine.synthesizeToFile(text, params, wavFile, utteranceId) == TextToSpeech.SUCCESS
         }

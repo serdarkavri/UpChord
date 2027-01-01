@@ -6,7 +6,7 @@ const SILENCE_THRESHOLD: f32 = 0.004;
 const TARGET_PEAK: f32 = 0.86;
 const MAX_NORM_GAIN: f32 = 4.0;
 // Keep WSOLA time-compression gentle so human voice timbre never sounds metallic.
-const MAX_WSOLA_SPEED: f32 = 1.32;
+const MAX_WSOLA_SPEED: f32 = 1.14;
 
 #[inline]
 fn soft_limit(x: f32) -> f32 {
@@ -491,11 +491,11 @@ mod tests {
             let t = (i as f32) / (in_rate as f32);
             pcm[i] = 0.35 * (2.0 * PI * 220.0 * t).sin();
         }
-        // Compress 2.0s speech into 1.5s window at 48 kHz (~72000 samples)
+        // Compress 2.0s speech toward 1.5s window (clamped by MAX_WSOLA_SPEED = 1.14 -> ~1.75s = ~84000 samples)
         let prepared = prepare_dub_clip(&pcm, in_rate, out_rate, 1500);
         assert!(
-            prepared.len() > 60_000 && prepared.len() < 80_000,
-            "expected compressed length around 72000, got {}",
+            prepared.len() > 75_000 && prepared.len() < 92_000,
+            "expected gently compressed length around 84000, got {}",
             prepared.len()
         );
         let max_amp = prepared.iter().fold(0.0f32, |acc, &v| acc.max(v.abs()));
