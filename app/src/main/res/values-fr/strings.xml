@@ -2050,4 +2050,7 @@
     <string name="videos_channel">Chaîne YouTube</string>
     <string name="piper_dubbing_section_title">Voix de doublage IA hors ligne (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Téléchargez des packs vocaux neuronaux pour doubler toute vidéo hors ligne.</string>
+    <string name="full_liquid_glass">Verre liquide intégral</string>
+    <string name="full_liquid_glass_subtitle">Style tout en verre avec bulle de recherche séparée, barre de recherche inférieure et cartes givrées.</string>
+    <string name="glass_search_placeholder">Artistes, titres, paroles...</string>
 </resources>

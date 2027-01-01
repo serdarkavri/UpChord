@@ -2054,4 +2054,7 @@
     <string name="videos_channel">Canal do YouTube</string>
     <string name="piper_dubbing_section_title">Vozes de dublagem IA offline (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Baixe pacotes de voz neural para dublar qualquer vídeo offline.</string>
+    <string name="full_liquid_glass">Vidro líquido total</string>
+    <string name="full_liquid_glass_subtitle">Estilo totalmente em vidro com botão flutuante de busca, barra inferior e cartões foscos.</string>
+    <string name="glass_search_placeholder">Artistas, músicas, letras...</string>
 </resources>

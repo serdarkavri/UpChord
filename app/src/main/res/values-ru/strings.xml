@@ -2088,4 +2088,7 @@
     <string name="videos_channel">Канал YouTube</string>
     <string name="piper_dubbing_section_title">Офлайн ИИ-голоса дубляжа (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Загрузите нейронные голосовые пакеты для офлайн-дубляжа любых видео.</string>
+    <string name="full_liquid_glass">Полное жидкое стекло</string>
+    <string name="full_liquid_glass_subtitle">Полностью стеклянный стиль с отдельной кнопкой поиска, нижней строкой поиска и матовыми карточками.</string>
+    <string name="glass_search_placeholder">Исполнители, треки, тексты...</string>
 </resources>

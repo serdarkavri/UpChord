@@ -279,6 +279,7 @@ import com.serdarkavri.upchord.ui.components.floatingtabbar.rememberFloatingTabB
 import com.serdarkavri.upchord.ui.components.FrostedTopBar
 import com.serdarkavri.upchord.ui.components.LastfmLoginAlert
 import com.serdarkavri.upchord.ui.components.LocalAppBackdrop
+import com.serdarkavri.upchord.ui.components.LocalFullGlassStyle
 import com.serdarkavri.upchord.ui.components.LocalLiquidGlassEnabled
 import com.serdarkavri.upchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.serdarkavri.upchord.ui.components.backdrop.backdrops.layerBackdrop
@@ -474,6 +475,8 @@ class MainActivity : AppCompatActivity() {
             val expressivePlus = materialExpressive && expressivePlusSetting
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+            val fullGlassStyle by AppSettings.fullGlassStyle.collectAsStateWithLifecycle()
+            val fullGlass = fullGlassStyle && !expressivePlus
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
@@ -494,7 +497,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 style = expressive,
             )
-            UpChordTheme(darkTheme = darkTheme, font = appFont, expressive = expressive) {
+            UpChordTheme(darkTheme = darkTheme, font = appFont, expressive = expressive, fullGlass = fullGlass) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for UpChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -516,7 +519,8 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     // Expressive+ draws solid tonal bars, so the glass bar and its
                     // backdrop recording stand down under it.
-                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && !expressivePlus),
+                    LocalLiquidGlassEnabled provides ((liquidGlassEnabled || fullGlass) && !expressivePlus),
+                    LocalFullGlassStyle provides fullGlass,
                     LocalAppBackdrop provides appBackdrop,
                     LocalExpressivePlus provides expressivePlus,
                 ) {
@@ -656,7 +660,7 @@ private fun UpChordApp(
     val hazeState = remember { HazeState() }
     // Recording the backdrop layer costs a draw pass, so it only runs when a
     // liquid-glass surface (the nav bar or artwork-page back button) can sample it.
-    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val glassActive = LocalLiquidGlassEnabled.current && (isGlassSupported() || LocalFullGlassStyle.current)
     // "Reduce dynamic blur" keeps the glass bar's *shape* — the folding
     // now-playing-and-tabs component is a layout, not an effect, and dropping
     // back to the two stacked bars would be answering a question about material
@@ -671,6 +675,8 @@ private fun UpChordApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var lastNonSearchTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    LaunchedEffect(selectedTab) { if (selectedTab != TAB_SEARCH) lastNonSearchTab = selectedTab }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -4598,6 +4604,12 @@ private fun UpChordApp(
                         modifier = Modifier.fillMaxWidth(),
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
+                        searchActive = LocalFullGlassStyle.current && selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null,
+                        searchQuery = query,
+                        onSearchQueryChange = viewModel::onQueryChange,
+                        onExitSearch = { selectedTab = lastNonSearchTab },
+                        previousTabIcon = allTabsById[lastNonSearchTab]?.icon,
+                        searchPlaceholder = stringResource(R.string.glass_search_placeholder),
                     )
                 } else Column(
                     modifier = Modifier

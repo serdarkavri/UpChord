@@ -2015,4 +2015,7 @@
     <string name="videos_channel">Channel YouTube</string>
     <string name="piper_dubbing_section_title">Suara sulih suara AI offline (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Unduh paket suara neural untuk sulih suara video secara offline.</string>
+    <string name="full_liquid_glass">Full Liquid Glass</string>
+    <string name="full_liquid_glass_subtitle">Gaya kaca penuh dengan tombol Cari terpisah, bilah pencarian bawah, dan kartu kaca buram.</string>
+    <string name="glass_search_placeholder">Artis, Lagu, Lirik...</string>
 </resources>

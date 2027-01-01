@@ -823,6 +823,12 @@ object AppSettings {
     val liquidGlass = MutableStateFlow(false)
 
     /**
+     * Full Liquid Glass (iOS 26 / Apple Music style): detached floating Search orb,
+     * bottom morphing glass search bar, coral accent, and frosted glass cards/controls app-wide.
+     */
+    val fullGlassStyle = MutableStateFlow(false)
+
+    /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
      * much for: the bar's rim, shadow, tint and motion all stay. A Liquid Glass
      * option, honoured only while [liquidGlass] is on.
@@ -1520,6 +1526,7 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        fullGlassStyle.value = prefs.getBoolean(KEY_FULL_GLASS_STYLE, false)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
@@ -2077,7 +2084,10 @@ object AppSettings {
 
     fun setExpressivePlus(value: Boolean) {
         expressivePlus.value = value
-        prefs.edit().putBoolean(KEY_EXPRESSIVE_PLUS, value).apply()
+        if (value) fullGlassStyle.value = false
+        val editor = prefs.edit().putBoolean(KEY_EXPRESSIVE_PLUS, value)
+        if (value) editor.putBoolean(KEY_FULL_GLASS_STYLE, false)
+        editor.apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2228,6 +2238,18 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+    }
+
+    fun setFullGlassStyle(value: Boolean) {
+        fullGlassStyle.value = value
+        val editor = prefs.edit().putBoolean(KEY_FULL_GLASS_STYLE, value)
+        if (value) {
+            liquidGlass.value = true
+            expressivePlus.value = false
+            editor.putBoolean(KEY_LIQUID_GLASS, true)
+            editor.putBoolean(KEY_EXPRESSIVE_PLUS, false)
+        }
+        editor.apply()
     }
 
     fun setGlassPerformance(value: Boolean) {
@@ -3720,6 +3742,7 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_FULL_GLASS_STYLE = "full_glass_style"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"

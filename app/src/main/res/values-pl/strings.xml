@@ -2096,4 +2096,7 @@
     <string name="videos_channel">Kanał YouTube</string>
     <string name="piper_dubbing_section_title">Głosy dubbingu AI offline (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Pobierz pakiety głosów neuronowych do dubbingu filmów offline.</string>
+    <string name="full_liquid_glass">Pełne płynne szkło</string>
+    <string name="full_liquid_glass_subtitle">W pełni szklany styl z osobnym przyciskiem szukania, dolnym paskiem wyszukiwania i matowymi kartami.</string>
+    <string name="glass_search_placeholder">Wykonawcy, utwory, teksty...</string>
 </resources>

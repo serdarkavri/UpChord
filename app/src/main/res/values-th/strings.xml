@@ -2021,4 +2021,7 @@
     <string name="videos_channel">ช่อง YouTube</string>
     <string name="piper_dubbing_section_title">เสียงพากย์ AI ออฟไลน์ (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">ดาวน์โหลดแพ็กเสียงนิวรัลเพื่อพากย์วิดีโอแบบออฟไลน์</string>
+    <string name="full_liquid_glass">กระจกเหลวเต็มรูปแบบ</string>
+    <string name="full_liquid_glass_subtitle">สไตล์กระจกเต็มรูปแบบพร้อมปุ่มค้นหาแยก แถบค้นหาด้านล่าง และการ์ดกระจกฝ้า</string>
+    <string name="glass_search_placeholder">ศิลปิน เพลง เนื้อเพลง...</string>
 </resources>

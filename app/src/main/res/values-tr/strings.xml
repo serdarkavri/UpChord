@@ -2001,4 +2001,7 @@
     <string name="videos_channel">YouTube kanalı</string>
     <string name="piper_dubbing_section_title">Çevrim dışı AI dublaj sesleri (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">YouTube yerel dublaj desteklemese bile videoları çevrim dışı doğal sesle dublajlamak için ses paketi indirin.</string>
+    <string name="full_liquid_glass">Tamamen Cam (Glass+)</string>
+    <string name="full_liquid_glass_subtitle">Ayrık Arama küresi, alta yerleşen cam arama çubuğu, mercan vurgu ve buzlu cam kartlarla tam cam tasarım.</string>
+    <string name="glass_search_placeholder">Sanatçılar, Şarkılar, Sözler...</string>
 </resources>

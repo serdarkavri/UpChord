@@ -1988,4 +1988,7 @@
     <string name="videos_channel">Canale YouTube</string>
     <string name="piper_dubbing_section_title">Voci doppiaggio IA offline (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Scarica pacchetti vocali neurali per doppiare qualsiasi video offline.</string>
+    <string name="full_liquid_glass">Vetro liquido completo</string>
+    <string name="full_liquid_glass_subtitle">Stile interamente in vetro con pulsante Cerca separato, barra di ricerca inferiore e schede satinate.</string>
+    <string name="glass_search_placeholder">Artisti, brani, testi...</string>
 </resources>

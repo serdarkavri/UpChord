@@ -1955,4 +1955,7 @@
     <string name="videos_channel">Kênh YouTube</string>
     <string name="piper_dubbing_section_title">Giọng lồng tiếng AI ngoại tuyến (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Tải gói giọng nói nơ-ron để lồng tiếng video hoàn toàn ngoại tuyến.</string>
+    <string name="full_liquid_glass">Kính lỏng toàn phần</string>
+    <string name="full_liquid_glass_subtitle">Phong cách kính toàn diện với nút Tìm kiếm tách rời, thanh tìm kiếm dưới cùng và thẻ kính mờ.</string>
+    <string name="glass_search_placeholder">Nghệ sĩ, bài hát, lời bài hát...</string>
 </resources>

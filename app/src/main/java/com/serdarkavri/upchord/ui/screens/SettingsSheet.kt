@@ -179,6 +179,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.serdarkavri.upchord.ui.components.PillSegmentedControl
+import com.serdarkavri.upchord.ui.components.fullGlassSurface
 import com.serdarkavri.upchord.ui.components.isGlassSupported
 import com.serdarkavri.upchord.ui.components.languageDisplayNameRes
 import com.serdarkavri.upchord.ui.components.MessageState
@@ -304,6 +305,7 @@ fun SettingsScreen(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val fullGlassStyle by AppSettings.fullGlassStyle.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
@@ -2447,6 +2449,21 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDisableBlendEffects(!disableBlendEffects) },
                 )
             }
+            val fullGlassTitle = stringResource(R.string.full_liquid_glass)
+            row(fullGlassTitle, "glass", "cam", "liquid", "ios", "style", "stil", "blur") {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = fullGlassTitle,
+                    subtitle = stringResource(R.string.full_liquid_glass_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = fullGlassStyle,
+                            onCheckedChange = AppSettings::setFullGlassStyle,
+                        )
+                    },
+                    onClick = { AppSettings.setFullGlassStyle(!fullGlassStyle) },
+                )
+            }
             val liquidGlassTitle = stringResource(R.string.liquid_glass)
             row(liquidGlassTitle, "glass", "blur") {
                 SettingsRow(
@@ -4219,8 +4236,7 @@ internal fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .fullGlassSurface(GroupShape, MaterialTheme.colorScheme.surfaceVariant),
     ) {
         content()
     }

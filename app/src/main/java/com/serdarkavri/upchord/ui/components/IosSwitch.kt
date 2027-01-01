@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.serdarkavri.upchord.ui.haptics.Haptic
 import com.serdarkavri.upchord.ui.haptics.rememberHaptics
 import com.serdarkavri.upchord.ui.player.LocalExpressivePlus
+import com.serdarkavri.upchord.ui.theme.AccentRed
 
 /**
  * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
@@ -86,8 +87,12 @@ fun IosSwitch(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 900f),
         label = "iosSwitchStretch",
     )
+    val fullGlass = LocalFullGlassStyle.current
     val track by animateColorAsState(
         targetValue = when {
+            fullGlass && checked -> AccentRed.copy(alpha = 0.84f)
+            fullGlass && dark -> Color.White.copy(alpha = 0.16f)
+            fullGlass -> Color.Black.copy(alpha = 0.12f)
             checked && dark -> Color(0xFF30D158)
             checked -> Color(0xFF34C759)
             else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
@@ -137,7 +142,18 @@ fun IosSwitch(
             )
             .size(TrackWidth, TrackHeight)
             .clip(CircleShape)
-            .background(track),
+            .background(track)
+            .then(
+                if (fullGlass) {
+                    Modifier.border(
+                        0.6.dp,
+                        Color.White.copy(alpha = if (dark) 0.26f else 0.55f),
+                        CircleShape,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(

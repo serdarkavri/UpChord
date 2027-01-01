@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.dp
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
+/** Whether the Full Liquid Glass app-wide style is active — see [AppSettings.fullGlassStyle]. */
+val LocalFullGlassStyle = staticCompositionLocalOf { false }
+
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
@@ -121,12 +124,14 @@ fun glassContentColor(): Color =
  * raised out of the bar, as on iOS, not sunk.
  */
 @Composable
-fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color.White.copy(alpha = 0.5f)
+fun glassIndicatorColor(): Color {
+    val fullGlass = LocalFullGlassStyle.current
+    return if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color.White.copy(alpha = if (fullGlass) 0.68f else 0.5f)
     } else {
-        Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
+        Color.White.copy(alpha = if (fullGlass) 0.18f else DARK_INDICATOR_OPACITY)
     }
+}
 
 /** The selected tab's pill in dark theme, a step whiter than the bar. */
 private const val DARK_INDICATOR_OPACITY = 0.14f
@@ -179,6 +184,33 @@ fun Modifier.lightweightLiquidGlass(
  * that reads as glass. No backdrop capture, so it costs a stroke. Nothing at
  * all while Liquid Glass is off or unsupported.
  */
+/**
+ * Translucent frosted glass card surface for [LocalFullGlassStyle] containers
+ * (settings cards, sheets, chips). Falls back to [fallbackColor] when Full Glass is off.
+ */
+@Composable
+fun Modifier.fullGlassSurface(
+    shape: CornerBasedShape,
+    fallbackColor: Color,
+): Modifier {
+    if (!LocalFullGlassStyle.current) {
+        return clip(shape).background(fallbackColor, shape)
+    }
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val fill = if (light) Color.White.copy(alpha = 0.72f) else Color(0xFF1A1A1F).copy(alpha = 0.58f)
+    val rimColor = if (light) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.16f)
+    val shapeProvider = remember(shape) { ShapeProvider { shape } }
+    return clip(shape)
+        .background(fill, shape)
+        .then(
+            HighlightElement(
+                shapeProvider = shapeProvider,
+                highlight = { Highlight.Default },
+            ),
+        )
+        .border(0.6.dp, rimColor, shape)
+}
+
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
@@ -217,7 +249,13 @@ fun Modifier.liquidGlass(
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
 ): Modifier {
-    if (!isGlassSupported()) return this
+    if (!isGlassSupported()) {
+        return if (LocalFullGlassStyle.current) {
+            fullGlassSurface(shape, MaterialTheme.colorScheme.surface)
+        } else {
+            this
+        }
+    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {
         return background(MaterialTheme.colorScheme.surface, shape)

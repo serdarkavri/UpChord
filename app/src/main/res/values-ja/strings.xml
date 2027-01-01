@@ -2016,4 +2016,7 @@
     <string name="videos_channel">YouTube チャンネル</string>
     <string name="piper_dubbing_section_title">オフライン AI 吹き替え音声 (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">ニューラル音声パックをダウンロードして、オフラインで動画を吹き替えます。</string>
+    <string name="full_liquid_glass">フルリキッドグラス</string>
+    <string name="full_liquid_glass_subtitle">独立した検索ボタン、下部ガラス検索バー、すりガラスカードを備えた全面ガラススタイル。</string>
+    <string name="glass_search_placeholder">アーティスト、曲、歌詞...</string>
 </resources>

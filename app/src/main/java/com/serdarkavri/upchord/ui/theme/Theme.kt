@@ -58,6 +58,34 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
+private val FullGlassDarkColors = darkColorScheme(
+    primary = AccentRed,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF3A1219),
+    onPrimaryContainer = Color(0xFFFFD9DF),
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color(0xFF141418),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF1B1B20),
+    onSurfaceVariant = Color(0xFFA0A0A8),
+    outline = Color(0xFF2E2E36),
+)
+
+private val FullGlassLightColors = lightColorScheme(
+    primary = AccentRed,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE5E9),
+    onPrimaryContainer = Color(0xFF41000B),
+    background = Color(0xFFF4F5F9),
+    onBackground = Color.Black,
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color.Black,
+    surfaceVariant = Color(0xFFEBEBF2),
+    onSurfaceVariant = Color(0xFF5F5F68),
+    outline = Color(0xFFD6D6E0),
+)
+
 /**
  * SF Pro Display, the face Apple Music itself is set in, drawn one weight
  * lighter than it is asked for.
@@ -333,25 +361,37 @@ fun UpChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
     expressive: ExpressiveStyle? = null,
+    fullGlass: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val typography = when (font) {
         AppFont.DEFAULT -> UpChordTypography
         AppFont.LEGACY -> LegacyTypography
     }
-    if (expressive == null) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = typography,
-            content = content,
-        )
-    } else {
-        MaterialTheme(
-            colorScheme = expressiveColors(darkTheme, expressive),
-            shapes = ExpressiveShapes,
-            typography = typography,
-            content = content,
-        )
+    when {
+        expressive != null -> {
+            MaterialTheme(
+                colorScheme = expressiveColors(darkTheme, expressive),
+                shapes = ExpressiveShapes,
+                typography = typography,
+                content = content,
+            )
+        }
+        fullGlass -> {
+            MaterialTheme(
+                colorScheme = if (darkTheme) FullGlassDarkColors else FullGlassLightColors,
+                shapes = ExpressiveShapes,
+                typography = typography,
+                content = content,
+            )
+        }
+        else -> {
+            MaterialTheme(
+                colorScheme = if (darkTheme) DarkColors else LightColors,
+                typography = typography,
+                content = content,
+            )
+        }
     }
 }
 

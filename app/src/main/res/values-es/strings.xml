@@ -2021,4 +2021,7 @@
     <string name="videos_channel">Canal de YouTube</string>
     <string name="piper_dubbing_section_title">Voces de doblaje IA sin conexión (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Descarga paquetes de voz neuronal para doblar videos sin conexión aunque YouTube no tenga audio nativo.</string>
+    <string name="full_liquid_glass">Cristal líquido total</string>
+    <string name="full_liquid_glass_subtitle">Estilo completamente de cristal con botón flotante de búsqueda, barra inferior y tarjetas traslúcidas.</string>
+    <string name="glass_search_placeholder">Artistas, canciones, letras...</string>
 </resources>

@@ -9,8 +9,26 @@
 
 package com.serdarkavri.upchord.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import com.serdarkavri.upchord.ui.theme.AccentRed
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -113,14 +131,21 @@ fun GlassNavBar(
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
+    searchActive: Boolean = false,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+    onExitSearch: () -> Unit = {},
+    previousTabIcon: ImageVector? = null,
+    searchPlaceholder: String = "",
 ) {
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val fullGlass = LocalFullGlassStyle.current
     val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val selectedColor = if (fullGlass) AccentRed else contentColor
+    val unselectedColor = contentColor.copy(alpha = if (fullGlass) 0.72f else 0.65f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -140,10 +165,40 @@ fun GlassNavBar(
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
 
+    AnimatedContent(
+        targetState = fullGlass && searchActive,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "fullGlassNavOrSearch",
+        modifier = modifier,
+    ) { inGlassSearch ->
+        if (inGlassSearch) {
+            GlassBottomSearchDock(
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                animationsActive = animationsActive,
+                contentColor = contentColor,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onExpand = onExpand,
+                dock = dock,
+                pull = pull,
+                autoMixArtwork = autoMixArtwork,
+                searchQuery = searchQuery,
+                onSearchQueryChange = onSearchQueryChange,
+                onExitSearch = onExitSearch,
+                previousTabIcon = previousTabIcon ?: Icons.Rounded.Home,
+                searchPlaceholder = searchPlaceholder,
+                pillShape = pillShape,
+            )
+            return@AnimatedContent
+        }
+
     FloatingTabBar(
         selectedTabKey = selectedIndex,
         scrollConnection = scrollConnection,
-        modifier = modifier
+        modifier = Modifier
             .windowInsetsPadding(floatingBarInsets)
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
@@ -227,12 +282,12 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, fullGlass) {
+            listOf(selectedIndex, tabs, contentColor, fullGlass)
         },
-        // Expanded, Search shares the tab pill; collapsed, it is the circle at
-        // the end of the row.
-        mergeStandaloneWhenExpanded = true,
+        // In Full Glass style, Search stays a detached floating glass orb even
+        // when expanded (iOS 26 / Apple Music layout).
+        mergeStandaloneWhenExpanded = !fullGlass,
     ) {
         tabs.forEachIndexed { index, tab ->
             val isSelected = index == selectedIndex
@@ -271,6 +326,143 @@ fun GlassNavBar(
                 standaloneTab(key = index, icon = icon, onClick = onClick, title = title)
             } else {
                 tab(key = index, icon = icon, title = title, onClick = onClick)
+            }
+        }
+    }
+    }
+}
+
+/**
+ * iOS 26 Full Liquid Glass bottom search dock: floating glass mini-player on top,
+ * circular glass back-to-tab orb on the left, and live glass search pill on the right.
+ */
+@Composable
+private fun GlassBottomSearchDock(
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    animationsActive: Boolean,
+    contentColor: Color,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    dock: PlayerDock?,
+    pull: MiniPlayerPull?,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onExitSearch: () -> Unit,
+    previousTabIcon: ImageVector,
+    searchPlaceholder: String,
+    pillShape: RoundedCornerShape,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val haptics = rememberHaptics()
+    Column(
+        modifier = Modifier
+            .windowInsetsPadding(floatingBarInsets)
+            .padding(horizontal = NAV_BAR_GUTTER)
+            .padding(bottom = NAV_BAR_LIFT)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (song != null) {
+            GlassNowPlaying(
+                song = song,
+                isInline = false,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                animationsActive = animationsActive,
+                contentColor = contentColor,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onExpand = onExpand,
+                dock = dock,
+                pull = pull,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlass(shape = pillShape),
+                autoMixArtwork = autoMixArtwork,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .liquidGlass(shape = CircleShape)
+                    .clip(CircleShape)
+                    .clickable {
+                        haptics.play(Haptic.Select)
+                        keyboard?.hide()
+                        onExitSearch()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = previousTabIcon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .liquidGlass(shape = pillShape)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.7f),
+                    modifier = Modifier.size(20.dp),
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = searchPlaceholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = contentColor.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = contentColor),
+                        cursorBrush = SolidColor(AccentRed),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onSearchQueryChange("") },
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = contentColor.copy(alpha = 0.75f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
     }

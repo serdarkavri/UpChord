@@ -2044,4 +2044,7 @@
     <string name="videos_channel">YouTube-Kanal</string>
     <string name="piper_dubbing_section_title">Offline-KI-Synchronstimmen (Piper ONNX)</string>
     <string name="piper_dubbing_section_summary">Laden Sie neuronale Stimmpakete herunter, um Videos offline ohne YouTube-Audiospur zu synchronisieren.</string>
+    <string name="full_liquid_glass">Voll-Flüssigglas</string>
+    <string name="full_liquid_glass_subtitle">Komplettes Glasdesign mit separater Such-Kugel, unterer Glas-Suchleiste und mattierten Glaskarten.</string>
+    <string name="glass_search_placeholder">Künstler, Titel, Songtexte...</string>
 </resources>
